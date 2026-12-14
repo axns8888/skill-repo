@@ -45,3 +45,6 @@ coverage/
 
 # Private BaoTa runtime records and local connection data
 .ops-bt-agent/
+
+# Local DSH/Multica task requests and runtime state
+.dsh-multica/

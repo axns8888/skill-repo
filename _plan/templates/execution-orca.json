@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "execution": {
+    "enabled": false,
+    "adapter": "command",
+    "require_units": true,
+    "timeout_seconds": 30,
+    "command": {
+      "file": "<本机 node 可执行文件绝对路径>",
+      "args": [
+        "<实际加载的 autopilot 技能目录>/scripts/adapters/orca-bridge.cjs"
+      ]
+    }
+  }
+}

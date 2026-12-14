@@ -5,6 +5,7 @@
 | 入口 | 唯一职责 |
 | --- | --- |
 | [flow.md](flow.md) | 阶段顺序、阶段出口和下一步入口 |
+| [templates](templates/README.md) | 默认关闭的 session/Orca 示例，按执行接入指南合并，不是生效配置 |
 | [guides](guides/README.md) | 跨任务阶段规则、质量门禁和任务记录模板 |
 | [prompts](prompts/README.md) | 项目现行开发约定与可复制阶段提示词 |
 | [project](project/README.md) | 项目维护的技能使用方式、工具协作和补充约束 |

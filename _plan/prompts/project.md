@@ -80,7 +80,7 @@
 
 接入分工与流程见 [工具协作](../guides/tool-integration.md)，以下仅记录本项目选择。
 
-- 主要执行平台及已核实版本：仓库源码主要在 Git/Node 环境维护；DSH、Orca 等平台版本和账号状态待具体环境核验；本仓库未声明自动唤醒入口。
+- 执行能力与工具：仓库源码在 Git/Node 环境维护；DSH 为可选工具，平台版本及账号状态待具体环境核验。新会话、持续调度和结果收取按 [项目工具协作](../project/coordination.md) 分工；当前执行配置不证明自动唤醒或控制器已运行。
 - 原生清单沿用项目 task-id 并组织当前阶段步骤；范围、成功标准和证据入口仍以原任务计划为准，不重复维护清单历史。
 - IDE 按维护者环境使用；项目命令统一依据本基线与 `package.json`，切换执行者前协调现有写入权。
 - 跨平台先结束原派发再切换唤醒入口；启用 autopilot 时以 owner / dispatch_id 和 request.cwd 为准。平台投递或清单完成不等于任务验收。
@@ -89,5 +89,5 @@
 
 - 本轮沿用 `.planning/.active_plan` 及其选定任务目录；不要在 `_plan/process/` 重建同一活动计划。新任务记录载体需按项目现状明确选择。
 - 可复制的窗口协议从 [P0 开窗](window/P0-open.md) 开始，P1–P4 共用，P5 仅 worktree 扩展启用时使用。
-- 仓库根无 `AGENTS.md`，没有声明启用 worktree/autopilot；不得仅凭扩展源码存在而推断已启用，不创建相应运行状态。
+- 仓库根 `AGENTS.md` 已启用 worktree/autopilot、指定 integration_branch=main 及 `_plan/autopilot.json`。配置与实际平台运行分别核实；项目维护不强制登记业务任务，正式隔离任务按扩展协议执行，不因模板更新自动派发。
 - 修改后提交/同步/发布各自依用户明确授权和 `docs/local-development.md` 执行；常规验证不隐含同步技能副本或创建发布标记。
