@@ -7,8 +7,8 @@
     "渠道名称已按用户指定设置为 Codex、Claude Code；Claude 模型名仍待填写，填写后再设 enabled=true。",
     "presets.default 为该预设的默认模型；presets.scenarios 中仅填写需要例外处理的场景。",
     "直接修改 active_preset 选择 codex_only、claude_only、deepseek_only、mixed、dsh_native、dsh_team；dsh_native 使用普通原生子智能体，dsh_team 使用实验性Team。修改只作用于后续新会话。",
-    "DSH原生子智能体可直接调配多线任务，不要求Orca。按当前上下文总量、下一动作成本和执行状态判断继续、派发fresh子会话或交接主会话；不按单条消息大小决定换窗。",
-    "DSH 原生多线调配无需 Orca；独立启动可用 DSH 自身入口。若选 Orca 桥自动更换主进程，需要配置 --dsh-bin；实际推理需对应渠道可用。",
+    "按任务能力选择工具组合，DSH 是可选执行工具；原生子任务不能代替新根会话与持续调度。自动换窗采用已核实的会话提供者，无需先接通 DSH。",
+    "选择 Orca 会话管理时可直接使用已选 Codex/Claude 等代理，无需 DSH；仅选择 DSH 执行者时配置 --dsh-bin。模型/渠道选择与控制器、结果收取分别核实，工具替换不静默改路由。",
     "若直接编辑本文件后出现校验错误，调度会停止派发；可先用 model-config.cjs show/preview 检查。",
     "dsh 配置只在纯DSH普通subagent会话中生成场景工具。child_preset选择成员使用的预设；native_reasoning_models明确允许外部Codex/Claude Code沿用原生强度，不代表与reasoning字段一致。",
     "擅长能力与范围是常用模板的角色分工；搜索取决于开发工具与权限，图像识别沿用已声明值，不代表本机真实调用或效果已验证。"

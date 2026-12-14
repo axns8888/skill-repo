@@ -89,7 +89,7 @@ npm run models:assign -- --preset dsh_team --scenario implementation --model dee
 ["--dsh-bin", "D:/App/FlyEnv-Data/env/node/node_modules/@deepseek-ai/dsh/lib/bin.js", "--dsh-profile", "headless"]
 ```
 
-保留原有 Orca 参数和需要的 Codex/Claude 绑定；实际 DSH 路径按本机填写。executor=dsh 不需要 provider 绑定参数，DSH 的临时 overlay 直接选择请求中的已配置 provider/model/reasoning/team。工作区须预先登记在本机 Orca。启动 `orca-controller.cjs --watch` 后，控制器负责每份短工单一个新 DSH 进程与 Orca 执行终端；profile 预设 sessionId 时拒绝启动，不恢复旧会话。
+保留原有 Orca 参数和需要的 Codex/Claude 绑定；实际 DSH 路径按本机填写。executor=dsh 不需要 provider 绑定参数，DSH 的临时 overlay 直接选择请求中的已配置 provider/model/reasoning/team。工作区须预先登记在本机 Orca。启动 `controller.cjs --watch` 后，控制器负责每份短工单一个新 DSH 进程与 Orca 执行终端；profile 预设 sessionId 时拒绝启动，不恢复旧会话。
 
 桥先落盘不可变 request、临时 patch、manifest 和启动意图，再让 Orca 创建运行 dsh-worker.cjs 的命令终端。监督进程校验哈希，在实际启动环境重新合成验证配置，并从 DSH JSON session 事件核对真实会话 ID 和 cwd，执行 runner takeover。模型只有在 process.json 的 takeover_confirmed/work_permitted 为 true 时才开始业务写入。监督进程不替模型声明业务成功。
 

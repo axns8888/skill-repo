@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const controller = require('../skills/axns-devflow-ext-autopilot/scripts/orca-controller.cjs');
+const controller = require('../skills/axns-devflow-ext-autopilot/scripts/controller.cjs');
 const native = require('../skills/axns-devflow-ext-autopilot/scripts/adapters/orca-bridge.cjs');
 const dispatch = require('../skills/axns-devflow-ext-autopilot/scripts/lib/dispatch.cjs');
 const { acquire } = require('../skills/axns-devflow-ext-autopilot/scripts/lib/process-lock.cjs');
@@ -276,5 +276,32 @@ test('DSH requires an explicit entry and invalid executors cannot reserve a work
   assert.equal(fs.existsSync(f.windowFile), false); assert.equal(get(f.state).launches, 0);
   f.config.models.build.executor = 'typo'; put(f.configFile, f.config);
   assert.throws(() => controller.step(f.root, id), /executor/);
+  assert.equal(get(f.state).launches, 0);
+});
+
+
+test('legacy Orca entry delegates to the generic controller and both CLI help paths describe configured bridges', () => {
+  const legacy = require('../skills/axns-devflow-ext-autopilot/scripts/orca-controller.cjs');
+  assert.equal(legacy.step, controller.step);
+  assert.equal(legacy.run, controller.run);
+  assert.equal(legacy.options, controller.options);
+  for (const entry of ['controller.cjs', 'orca-controller.cjs']) {
+    const result = spawnSync(process.execPath, [path.join(scripts, entry), '--help'], { encoding: 'utf8', windowsHide: true });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /node controller\.cjs/);
+    assert.match(result.stdout, /execution\.command/);
+  }
+});
+
+test('generic naming does not allow session mode or an unapproved command bridge', t => {
+  const f = fixture(t);
+  f.config.execution.adapter = 'session'; delete f.config.execution.command;
+  put(f.configFile, f.config);
+  assert.throws(() => controller.step(f.root, id), /execution\.adapter=command/);
+  f.config.execution.adapter = 'command';
+  f.config.execution.command = { file: process.execPath, args: [__filename] };
+  put(f.configFile, f.config);
+  assert.throws(() => controller.step(f.root, id), /随附/);
+  assert.equal(fs.existsSync(f.windowFile), false);
   assert.equal(get(f.state).launches, 0);
 });

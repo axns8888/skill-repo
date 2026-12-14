@@ -37,7 +37,8 @@ test('new project has three mandatory scenes, user model spellings and independe
   const doc=project.read(result.file);assert.deepEqual(Object.keys(doc.models),['codex_main','claude_main','deepseek_main']);for(const id of project.REQUIRED)assert.ok(doc.scenarios[id]);
   assert.equal(catalog.preview(doc,doc.active_preset,'planning').route.model,'gpt-6.2-sol');
   assert.equal(catalog.preview(doc,doc.active_preset,'implementation').route.model,'gpt-6.2-sol');
-  const simple=catalog.preview(doc,doc.active_preset,'simple_execution');assert.equal(simple.route.model,'deepseek-v4.1-flash');assert.equal(simple.route.executor,'dsh');assert.equal(simple.route.reasoning,undefined);
+  const simple=catalog.preview(doc,doc.active_preset,'simple_execution');assert.equal(simple.route.model,'gpt-6.2-sol');assert.equal(simple.route.executor,'codex');
+  for(const scene of Object.keys(doc.scenarios))assert.equal(catalog.preview(doc,doc.active_preset,scene).route.executor,'codex','new project must not implicitly require DSH: '+scene);
   doc.models.codex_main.reasoning='medium';fs.writeFileSync(result.file,JSON.stringify(doc));assert.equal(project.read(project.TEMPLATE).models.codex_main.reasoning,'high');
 });
 test('new and old projects reuse the one existing table byte for byte and do not replace a preset',t=>{
@@ -63,7 +64,9 @@ test('personal defaults copy custom scenes and missing baseline without mutating
   const result=project.initialize(target,source),copy=project.read(result.file);assert.ok(copy.scenarios.simple_execution);assert.equal(copy.presets.project_balanced.scenarios.project_api.tier,'codex_main');assert.deepEqual(fs.readFileSync(source),before);
 });
 test('autopilot consumes the project table for a future stage and unit scene override, execution stays disabled',t=>{
-  const root=fixture(t);project.initialize(root);enable(root);
+  const root=fixture(t),created=project.initialize(root),selected=project.read(created.file);
+  selected.presets.project_balanced.scenarios.simple_execution={tier:'deepseek_main'};
+  fs.writeFileSync(created.file,JSON.stringify(selected));enable(root);
   let ctx=core.context(root);assert.equal(ctx.cfg.execution.enabled,false);assert.equal(ctx.cfg.model_catalog.preset,'project_balanced');
   const plan=policy.resolve(ctx.cfg,'261120-model-page','P1');assert.equal(plan.model.model,'gpt-6.2-sol');
   assert.equal(policy.resolve(ctx.cfg,'261120-model-page','P2').model.model,'gpt-6.2-sol');
@@ -151,6 +154,22 @@ test('project settings explicitly enable extensions, keep execution off, separat
     executionEnabled:false,adapter:'session',modelAssociation:null
   })});assert.equal(stale.status,409);
 });
+test('new execution settings use bounded units while an existing project retains its explicit choice',t=>{
+  const root=fixture(t);
+  function settings(){const state=page.autopilotStatus(root);return {agentsRevision:state.agentsRevision,configRevision:state.configRevision,
+    worktreeEnabled:false,autopilotEnabled:true,executionEnabled:false,adapter:'command',integrationBranch:'',
+    commandFile:process.execPath,commandArgs:['<autopilot>/scripts/adapters/orca-bridge.cjs'],projectSettingsRevision:'missing'};}
+  page.saveProjectSettings(root,settings());
+  const file=path.join(root,'_plan/autopilot.json'),config=JSON.parse(fs.readFileSync(file,'utf8'));
+  assert.equal(config.execution.require_units,true);assert.equal(config.execution.enabled,false);
+  assert.deepEqual(config.execution.command.args,['<autopilot>/scripts/adapters/orca-bridge.cjs']);
+  config.execution.require_units=false;config.capabilities={finish_task:{enabled:false}};
+  fs.writeFileSync(file,JSON.stringify(config));
+  page.saveProjectSettings(root,settings());
+  const preserved=JSON.parse(fs.readFileSync(file,'utf8'));
+  assert.equal(preserved.execution.require_units,false);assert.equal(preserved.capabilities.finish_task.enabled,false);
+  assert.ok(!fs.existsSync(path.join(root,'_plan/autopilot')));
+});
 test('worktree mode requires an existing configured integration branch and stays independent from model routing',async t=>{
   const root=fixture(t),{spawnSync}=require('node:child_process');
   assert.equal(spawnSync('git',['init','-b','release/2026-q4',root],{encoding:'utf8'}).status,0);
@@ -182,7 +201,7 @@ test('worktree mode requires an existing configured integration branch and stays
   body.integrationBranch='release/2026-q4';
   response=await fetch(running.origin+'/api/project-settings',{method:'PUT',headers:{'x-devflow-token':running.token,'Content-Type':'application/json'},body:JSON.stringify(body)});
   assert.equal(response.status,200);const agents=fs.readFileSync(path.join(root,'AGENTS.md'),'utf8');
-  assert.match(agents,/extensions: \[worktree\]/);assert.match(agents,/integration_branch: release\/2026-q4/);
+  assert.match(agents,/extensions: \[worktree\]/);assert.match(agents,/task_workspace: worktree/);assert.match(agents,/integration_branch: release\/2026-q4/);
   assert.deepEqual(fs.readFileSync(modelFile),modelBefore);
 });
 test('project settings preserve a missing branch and can save a new integration branch before enabling worktree',async t=>{
@@ -208,6 +227,22 @@ test('project settings preserve a missing branch and can save a new integration 
   assert.equal(saved.autopilot.integrationBranch,'main');
   assert.equal(saved.autopilot.branchExists,true);
   assert.equal(saved.autopilot.worktreeEnabled,false);
+});
+test('saving single-task policy keeps worktree capability declared for an active registered task',async t=>{
+  const root=fixture(t),{execFileSync}=require('node:child_process');
+  const git=(...args)=>execFileSync('git',['-C',root,...args],{stdio:'pipe'});
+  git('init','-b','main');git('-c','user.name=Test','-c','user.email=test@example.invalid','commit','--allow-empty','-m','initial');
+  put(root,'AGENTS.md','extensions: [autopilot, worktree]\ntask_workspace: worktree\nintegration_branch: main\nautopilot_config: _plan/prompts/autopilot.json\n');
+  put(root,'_plan/prompts/autopilot.json',{version:1});
+  put(root,'_plan/active/261214-A01-test.pointer',{task_id:'261214-A01-test',status:'claimed',worktree:path.join(root,'.worktrees','261214-A01-test')});
+  const running=await editor(t,root),loaded=(await running.call()).body;
+  const response=await fetch(running.origin+'/api/project-settings',{method:'PUT',headers:{'x-devflow-token':running.token,'Content-Type':'application/json'},body:JSON.stringify({
+    agentsRevision:loaded.autopilot.agentsRevision,configRevision:loaded.autopilot.configRevision,projectSettingsRevision:loaded.projectSettingsRevision,
+    worktreeEnabled:false,autopilotEnabled:true,executionEnabled:false,adapter:'session',integrationBranch:'main',modelAssociation:null,
+  })});
+  assert.equal(response.status,200);
+  const agents=fs.readFileSync(path.join(root,'AGENTS.md'),'utf8');
+  assert.match(agents,/extensions: \[autopilot, worktree\]/);assert.match(agents,/task_workspace: single/);
 });
 test('preset usage text survives editor save and leaves routing unchanged',async t=>{
   const running=await editor(t,fixture(t)),draft=(await running.call()).body;

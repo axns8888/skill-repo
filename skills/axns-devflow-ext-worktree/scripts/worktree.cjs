@@ -82,11 +82,17 @@ function context(opts) {
   const block = agents.match(/^extensions:\s*\r?\n((?:[ \t]+-[^\r\n]*\r?\n?)+)/m);
   const enabled = inline ? inline[1].split(',').some(x => x.trim().replace(/['"]/g, '') === 'worktree')
     : !!block?.[1].match(/^[ \t]+-\s*worktree\s*$/m);
+  if ((agents.match(/^task_workspace:/gm) || []).length > 1) reject('AGENTS.md task_workspace 重复');
+  const taskWorkspaceMatch = agents.match(/^task_workspace:[ \t]*(single|worktree)[ \t]*$/m);
+  if (/^task_workspace:/m.test(agents) && !taskWorkspaceMatch) reject('AGENTS.md task_workspace 必须为 single 或 worktree');
+  const taskWorkspace = taskWorkspaceMatch?.[1] ?? 'single';
+  if (taskWorkspace === 'worktree' && !enabled) reject('AGENTS.md task_workspace: worktree 需要 extensions 包含 worktree');
   const branch = agents.match(/^integration_branch:\s*([\w./-]+)\s*$/m)?.[1];
   const timeout = Number(agents.match(/^lock_timeout_minutes:\s*(\d+)\s*$/m)?.[1] || 120);
-  const ctx = { cwd, root, common, enabled, branch, timeout, command: opts.command, task_id: opts.id || null, lock: path.join(common, 'axns-devflow.lock') };
+  const ctx = { cwd, root, common, enabled, taskWorkspace, branch, timeout, command: opts.command, task_id: opts.id || null, lock: path.join(common, 'axns-devflow.lock') };
   if (!['status', 'doctor'].includes(opts.command)) {
     if (!enabled) reject('AGENTS.md 未声明 extensions 包含 worktree，保持单任务模式');
+    if (opts.command === 'register' && taskWorkspace !== 'worktree') reject('AGENTS.md task_workspace: single 禁止登记新的 worktree 任务；仅在确有隔离需要时显式设为 worktree');
     if (!branch || git(root, ['check-ref-format', '--branch', branch], true).status !== 0 ||
         git(root, ['show-ref', '--verify', `refs/heads/${branch}`], true).status !== 0) reject('AGENTS.md 需要有效的本地 integration_branch');
     if (!Number.isSafeInteger(timeout) || timeout < 1) reject('lock_timeout_minutes 必须为正整数');
@@ -152,7 +158,7 @@ function doctor(ctx) {
     return rel && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel) &&
       !tasks.some(t => t.worktree && samePath(t.worktree, x.path));
   });
-  return { enabled: ctx.enabled, primary_root: ctx.root, consistent_snapshot: false,
+  return { enabled: ctx.enabled, task_workspace: ctx.taskWorkspace, primary_root: ctx.root, consistent_snapshot: false,
     coordination_lock: lock, tasks, worktrees: listing, unregistered_worktrees: unregistered };
 }
 function pointer(ctx, id, archived = false) {
@@ -168,7 +174,7 @@ function records(ctx, archived = false) {
   });
 }
 function status(ctx, opts) {
-  const common = { enabled: ctx.enabled, primary_root: ctx.root, integration_branch: ctx.branch, lock_timeout_minutes: ctx.timeout };
+  const common = { enabled: ctx.enabled, task_workspace: ctx.taskWorkspace, primary_root: ctx.root, integration_branch: ctx.branch, lock_timeout_minutes: ctx.timeout };
   const overdue = x => !!x.waiting_since && Date.now() - Date.parse(x.waiting_since) > ctx.timeout * 60000;
   if (!opts.summary) return { ...common, tasks: records(ctx).map(x => ({ ...x, wait_exceeded: overdue(x) })), archived: records(ctx, true) };
   const narrow = x => ({ task_id: x.task_id, status: x.status, worktree: x.worktree, holds_claims: x.holds_claims,

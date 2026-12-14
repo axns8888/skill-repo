@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "description": "项目模型与场景配置。Orca作为主要执行层；模型名称由用户维护，保存不代表已经验证可调用。",
+  "description": "项目模型与场景配置；执行工具与会话管理按所需能力选择，模型名称由用户维护，保存不代表已经验证可调用。",
   "notes": [
     "模型名称为用户提供的配置示例，渠道是否接受以及账号权限需要单独验证；enabled只表示允许路由。",
-    "Orca执行层由项目autopilot execution.command配置，不由本文件自动启用。",
+    "按任务能力选择工具组合，DSH 是可选执行工具；Orca执行层由项目autopilot execution.command配置，不由模型表自动启用。新会话、持续调度与结果收取分别核实，工具替换保留用户模型/渠道。",
     "配置仅用于后续派发的新会话；不修改已运行会话。",
     "必备场景为planning、implementation、simple_execution；项目可增加自定义场景。",
     "擅长能力与范围是常用模板的角色分工；搜索取决于开发工具与权限，图像识别沿用已声明值，不代表本机真实调用或效果已验证。"
@@ -282,8 +282,8 @@
       "scenarios": {}
     },
     "project_balanced": {
-      "label": "dsh&Orca",
-      "description": "默认使用 Codex，简单任务使用 DSH / DeepSeek；可增加模型并按场景调整分配。",
+      "label": "项目按需执行",
+      "description": "默认沿用 Codex 执行各场景，其他工具按需选择；DSH 不作为默认前置。模型路由与会话管理、持续调度和结果收取分别配置。",
       "default": {
         "tier": "codex_main"
       },
@@ -304,16 +304,16 @@
           "tier": "codex_main"
         },
         "simple_execution": {
-          "tier": "deepseek_main"
+          "tier": "codex_main"
         },
         "documentation": {
-          "tier": "deepseek_main"
+          "tier": "codex_main"
         },
         "handoff": {
-          "tier": "deepseek_main"
+          "tier": "codex_main"
         },
         "research": {
-          "tier": "deepseek_main"
+          "tier": "codex_main"
         }
       }
     }

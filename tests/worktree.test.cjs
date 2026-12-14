@@ -25,7 +25,7 @@ function fixture(t, enabled = true) {
   git(root, 'config', 'user.email', 'test@example.invalid');
   git(root, 'config', 'core.autocrlf', 'false');
   git(root, 'config', 'commit.gpgsign', 'false');
-  put(root, 'AGENTS.md', enabled ? 'extensions: [worktree]\nintegration_branch: main\nlock_timeout_minutes: 120\n' : '# Disabled\n');
+  put(root, 'AGENTS.md', enabled ? 'extensions: [worktree]\ntask_workspace: worktree\nintegration_branch: main\nlock_timeout_minutes: 120\n' : '# Disabled\n');
   put(root, '.gitignore', '/.worktrees/\n/_plan/active/\n/_plan/archive/\n/_plan/registry.jsonl\n*.cache\n');
   put(root, 'src/a.txt', 'alpha\n'); put(root, 'src/b.txt', 'beta\n'); put(root, 'shared.lock', 'baseline\n');
   git(root, 'add', '.'); git(root, 'commit', '-m', 'initial');
@@ -52,6 +52,34 @@ function wt(f, id) { return path.join(f.root, '.worktrees', id); }
 function commit(root, id, message = 'implementation') { git(root, 'add', '.'); git(root, 'commit', '-m', `${id}: ${message}`); return git(root, 'rev-parse', 'HEAD'); }
 function events(f) { return fs.readFileSync(path.join(f.root, '_plan/registry.jsonl'), 'utf8').trim().split('\n').map(JSON.parse); }
 function pointers(f) { return ok(run(f.root, 'status')).tasks; }
+
+test('explicit single-task policy allows inspection but rejects new worktree registration', t => {
+  const f = fixture(t);
+  put(f.root, 'AGENTS.md', 'extensions: [worktree]\ntask_workspace: single\nintegration_branch: main\nlock_timeout_minutes: 120\n');
+  const state = ok(run(f.root, 'status'));
+  assert.equal(state.enabled, true);
+  assert.equal(state.task_workspace, 'single');
+  assert.equal(ok(run(f.root, 'doctor')).task_workspace, 'single');
+  fail(register(f, a, ['src/a.txt']), /task_workspace: single.*禁止登记新的 worktree 任务/);
+  assert.equal(fs.existsSync(path.join(f.root, '.worktrees')), false);
+  assert.equal(fs.existsSync(path.join(f.root, '_plan/registry.jsonl')), false);
+});
+
+test('switching new-task policy to single preserves active worktree lifecycle and claims', t => {
+  const f = fixture(t); const registered = ok(register(f, a, ['src/a.txt']));
+  const taskRoot = wt(f, a), accepted = `_plan/process/${a}/acceptance.md`;
+  put(taskRoot, 'src/a.txt', 'implementation');
+  let head = commit(taskRoot, a);
+  put(taskRoot, accepted, '验证与验收证据已记录。\n'); head = commit(taskRoot, a, 'acceptance');
+  git(f.root, 'merge', '--ff-only', `task/${a}`);
+
+  put(f.root, 'AGENTS.md', 'extensions: [worktree]\ntask_workspace: single\nintegration_branch: main\nlock_timeout_minutes: 120\n');
+  assert.equal(ok(run(taskRoot, 'check', a)).head, head);
+  assert.equal(ok(run(f.root, 'status')).tasks.find(task => task.task_id === a).holds_claims, true);
+  assert.equal(ok(run(f.root, 'finish', a, '--accepted-head', head)).status, 'completed');
+  fail(register(f, b, ['src/b.txt']), /task_workspace: single.*禁止登记新的 worktree 任务/);
+  assert.equal(registered.worktree, taskRoot);
+});
 
 test('narrow status preserves full status and looks up a single task without expanding scope', t => {
   const f = fixture(t);

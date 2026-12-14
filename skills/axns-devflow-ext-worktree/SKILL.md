@@ -16,7 +16,7 @@ metadata:
 
 扩展开关允许任务隔离，不要求为只读查询、无冲突的项目级维护另开业务 worktree。摘要优先用 `status --summary [--id TASK]`，旧完整 JSON 保持不变。维护模型表或仅保全现场时，按[项目维护与快照](references/maintenance.md)操作，不使用业务任务持权或 finish 代办。
 
-1. 项目 AGENTS.md 必须明确声明 `extensions` 包含 `worktree`；没有声明时停止扩展动作，回宿主单任务模式。项目需指定本地 `integration_branch`。
+1. 项目 AGENTS.md 需声明 `extensions` 包含 `worktree`，并显式设置 `task_workspace: worktree` 才允许新任务登记；缺省 `single`。策略只约束新任务，已登记任务按 registry 中原工作区续接，直到完成/结案；不能因默认值变化迁移或丢弃其持权。没有能力声明或策略为 `single` 时不得新建隔离工作区。status/doctor 只读诊断仍可使用。项目需指定本地 `integration_branch`。
 2. 阅读 [协议与命令](references/protocol.md)，定位主检出目录的共享登记；使用宿主 `prompts/window/P0-open.md` 至 P5 的唯一提示词，不复制第二套。
 3. 一轮执行绑定一个 task-id 和 `task/<task-id>` 分支、`.worktrees/<task-id>`；跨窗口通过主检出目录 `_plan/active/`、`_plan/registry.jsonl` 通信。任务计划与证据只在本任务 `_plan/process/<task-id>/` 维护。会话在结案或完成执行权交接后可复用；切换任务时重新核实登记、目录、分支和持权，不把上一任务的修改权带入新任务。
 4. 用 `scripts/worktree.cjs` 登记、重新仲裁、检查、自动提交、升级及结案；遗留锁或工作区异常用只读 `doctor` 排查。脚本只依赖 Node.js 与 Git，批次 1（生命周期/登记）和批次 2（scope/修改权）同时启用。退出码 0 成功、2 已登记但 blocked、1 拒绝或错误。

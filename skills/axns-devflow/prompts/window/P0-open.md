@@ -8,7 +8,7 @@
 
 按序读取：适用的 AGENTS.md → 项目基线中与本目标相关的规范 → 原唯一计划/活动任务索引 → 当前执行者和持权 → 本次必要的源码与工作区状态。已登记执行者使用派发材料和摘要，只核对未确认或失效的事实；不重读全项目历史或无关计划。Git 项目在写入/提交检查点核实 `git status`、暂存及未暂存 diff；非 Git 项目核实当前目录、相关文件和已有变更，不把缺少 Git 当成阻断。路径和记录映射以权威计划及项目基线为准。
 
-工作区模式仅取项目 AGENTS.md 的 `extensions` 是否包含 `worktree`；autopilot 单独按其开关与执行配置核实，不要求同时启用 worktree。未启用时读取 `_plan/.active_plan`；启用时先加载 axns-devflow-ext-worktree，按其协议定位**主检出目录**的 `_plan/active/`、`_plan/registry.jsonl`，不要读取任务 worktree 中过时的副本。没有 active 目录时检查旧单指针，并报告迁移状态，不自动切换模式。
+工作区策略以项目 AGENTS.md 的 `task_workspace` 为准，缺省 `single`；只有 `extensions` 包含 `worktree` 且 `task_workspace: worktree` 时才为新任务创建隔离工作区。autopilot 单独按其开关与执行配置核实。单任务读取 `_plan/.active_plan`；worktree 策略下先加载 axns-devflow-ext-worktree，再按协议定位**主检出目录**的 `_plan/active/`、`_plan/registry.jsonl`，不要读取任务 worktree 中过时副本。没有 active 目录时检查旧单指针，并报告迁移状态，不自动切换模式。
 
 先读取并简短回报以下适用信息；核实期间不修改文件，之后按已有授权继续。长阶段按可验收短工单执行；协调窗口只保留状态和证据索引，达到可见预算或保守轮换边界时，先落盘并停止写入，再由新会话核实身份与接管：
 
@@ -19,7 +19,7 @@
 - 扩展启用时：初步 scope、shared_claims、depends_on、owner。
 - 工作区已有变更、尚需确认的项目决策。
 - 上下文预算：可见剩余量/压缩信号或“未知”，评估是否可在当前执行者内连续完成有限任务链；仅在恢复成本、上下文或授权边界要求时拆窗。按 [上下文预算与交接](../../references/context-handoff.md) 核实原记录与执行权，不因换窗再建 worktree。
-- 需要跨工具时：DSH/Orca 安装与实际可调用条件、用户允许的平台和并发范围；缺少可选执行端时使用当前可用工具，指定平台或独立复核不能完成则如实保留待办。
+- 需要跨工具或自动换窗时：按 [执行接入](../../references/execution-setup.md) 分别核实工单执行、新根会话、持续调度、状态查询与结果收取的提供者，显示真实主检出/任务目录、controller 运行与上限、收取者和替代路径。DSH 非必选；可选工具缺失时采用已授权且兼容的可用组合，保留原模型/渠道，只阻塞受影响工单。已有活动派发先核实执行权，不重复启动。
 
 全程不变量：
 

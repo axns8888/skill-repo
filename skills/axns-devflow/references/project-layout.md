@@ -18,6 +18,7 @@
    ├─ ledger/                   # 任务台账、结案摘要与验收归档索引
    ├─ process/                  # 进行中任务的计划、证据、复核与待验收项
    ├─ project/                  # 项目自有的技能使用、工具协作与补充约束
+   ├─ templates/                # 默认关闭的可选执行配置示例，不是生效配置
    │  ├─ README.md
    │  ├─ skill-usage.md
    │  └─ coordination.md

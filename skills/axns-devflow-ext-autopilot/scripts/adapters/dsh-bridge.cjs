@@ -28,7 +28,15 @@ function handle(payload, opts) {
   core.id(request.task_id);
   if (!/^[a-f0-9]{64}$/.test(request.dispatch_id)) throw Error('无效dispatch_id');
   const response = value => ({ version: 1, dispatch_id: request.dispatch_id, ...value });
-  const ctx = core.context(request.project), task = runtime.task(ctx, request.task_id);
+  let ctx, task;
+  try {
+    ctx = core.context(request.project);
+    task = runtime.task(ctx, request.task_id);
+  } catch (error) {
+    if (['AXNS_COORDINATION_BUSY', 'AXNS_OBSERVATION_CHANGED'].includes(error.code))
+      return response({ state: 'unknown', reason: error.message });
+    throw error;
+  }
   runtime.writable(ctx, payload.operation === 'start');
   const window = runtime.matching(task, request.owner, request.dispatch_id);
   if (window.adapter !== 'command' || JSON.stringify(window.request) !== JSON.stringify(request) ||

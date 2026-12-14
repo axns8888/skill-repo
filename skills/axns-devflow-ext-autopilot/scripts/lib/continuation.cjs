@@ -3,6 +3,7 @@ const path = require('node:path');
 const core = require('./core.cjs');
 const r = require('./runtime.cjs');
 const units = require('./units.cjs');
+const plan = require('./plan.cjs');
 function finishYield(ctx, d, window, receipt) {
   r.atomic(r.file(ctx, d.task.task_id, 'stage.json'), { task_id: d.task.task_id, stage: window.stage, state: 'ready', owner: window.owner,
     updated_at: receipt.at, attempts: d.stage.attempts ?? 0, last_dispatch_id: window.dispatch_id, last_session_id: receipt.session_id,
@@ -19,6 +20,7 @@ function brief(project, opts) {
     runner: path.resolve(__dirname, '../runner.cjs'),
     stage: d.stage?.stage ?? null, state: d.stage?.state ?? null,
     decision: assessment.result.decisions.find(value => value.task_id === opts.id),
+    execution_plan: plan.summary(ctx, d),
     work_unit: unit ? { file: unit.file, sha256: unit.sha256, id: unit.spec.id, goal: unit.spec.goal, budget: unit.spec.budget } : null,
     window: window ? { owner: window.owner, dispatch_id: window.dispatch_id, session_id: window.session_id ?? null,
       phase: window.phase, takeover_confirmed: !!window.acknowledged_at,
@@ -49,7 +51,7 @@ function prepare(project, opts) {
     const next = assessment.result.decisions.find(v => v.task_id === opts.id &&
       (v.action === 'advance' || v.reason === 'work_unit_required'));
     if (!next) core.fail('当前阶段不可派发；prepare 不跳过失败、证据或验收门禁');
-    const unit = units.load(ctx, d, opts.unit); core.verify(ctx);
+    const unit = units.load(ctx, d, opts.unit); plan.assertListed(ctx, d, unit); plan.assertReady(ctx, d, unit); core.verify(ctx);
     r.atomic(r.file(ctx, opts.id, 'stage.json'), { ...d.stage, next_unit: unit, next_unit_stage: next.next_stage });
     return { code: 0, result: { action: 'unit_prepared', stage: next.next_stage, work_unit: unit } };
   });
@@ -126,10 +128,11 @@ function yieldUnit(project, opts) {
     if (opts['confirmed-stopped'] && !w.request.work_unit) core.fail('resume-yield 只恢复有界短工单；旧式窗口使用 interrupt/retry');
     const evidence = core.safe(d.taskRoot, '_plan/process/' + opts.id + '/' + core.relativePath(opts.evidence));
     if (!ctx.read.text(evidence)?.trim()) core.fail('yield 需要非空的完成/接续证据；--evidence 相对任务记录目录，实际读取：' + evidence);
-    const next = units.load(ctx, d, opts['next-unit']); core.verify(ctx);
+    const next = units.load(ctx, d, opts['next-unit']); plan.assertListed(ctx, d, next); plan.assertReady(ctx, d, next, [w.unit_id ?? w.request.work_unit?.spec?.id].filter(Boolean)); core.verify(ctx);
     r.event(d, 'yield', { owner: opts.owner, dispatch_id: opts.dispatch, stage: w.stage, evidence: opts.evidence, next_unit: next.file });
     const receipt = { task_id: opts.id, owner: opts.owner, dispatch_id: opts.dispatch, stage: w.stage, outcome: 'yield',
-      evidence: opts.evidence, next_unit: next, session_id: w.session_id, head: d.head,
+      unit_id: w.unit_id ?? w.request.work_unit?.spec?.id ?? null, window_index: w.window_index ?? null,
+       evidence: opts.evidence, next_unit: next, session_id: w.session_id, head: d.head,
       ...(opts['confirmed-stopped'] ? { recovery: 'confirmed_stopped' } : {}),
       worktree_snapshot: core.projectState(d.taskRoot, ctx.root, !!ctx.common), at: new Date().toISOString() };
     r.atomic(r.receiptFile(ctx, opts.id, opts.dispatch), receipt, true);

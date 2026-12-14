@@ -2,6 +2,10 @@
 
 目标：根据用户已有渠道、模型强度要求、上下文及执行状态选择执行路径。原生多智能体和根会话轮换分别落实；普通短任务不强制引入 Orca。适用本机核对版本 DSH 0.2.2-rc.1；升级后复核包接口。
 
+DSH 只是可选执行工具，不构成其他路径的前置。按任务所需的新根会话、持续调度、状态查询与结果收取逐项选择；选择 Orca 直接执行时无需 DSH。下列方案的源码支持不代替目标环境真实验收，工具失效只阻塞依赖它的工单。
+
+本页及 execution-guide.cjs 只比较已选择使用的直接 DSH 与 Orca 两条实现路径，不替整个项目决定默认工具；CLI 是终端执行方式，Multica 属工具但暂无随附自动桥。通用 controller.cjs 的桥白名单不因工具文档增加而放宽。
+
 ## 能力与选择
 
 | 用户需要 | 推荐路径 | 必须核实 |
@@ -34,12 +38,12 @@ Orca 本身不消除模型上下文；纯 DSH 原生子智能体也不能替代�
 个人模型文件中主预设选择 `dsh_native` 等 executor=dsh 的路由。随后启动：
 
 ```text
-node "<技能目录>/scripts/dsh-controller.cjs" --project "<项目>" --id "<原任务ID>" --watch
+node "<技能目录>/scripts/controller.cjs" --project "<项目>" --id "<原任务ID>" --watch
 ```
 
 该进程不是模型协调会话，没有对话历史，循环、启动次数和恢复次数均有边界。直接桥用隐藏的独立监督进程执行 dsh-worker，不要求 Orca 工作区登记。这里创建的是新的 headless 后台会话和上下文；当前实现不自动打开或替换 DSH Desktop 的可见标签，也不迁移正在运行的桌面会话。停止控制器不会抢占或释放仍在工作的执行者。重启控制器先查同派发记录；不存在或模糊记录不推断“可以重新启动”。
 
-`dsh-session.cjs` 仍是准备/独立运行入口；它的 `--run` 不登记 runner 执行权。不要把它与 `dsh-controller` 混为一谈。原生 `execution.adapter=session` 仍适合由当前宿主主动 claim/callback 的接入，但不提供独立的自动新主进程启动。
+`dsh-session.cjs` 仍是准备/独立运行入口；它的 `--run` 不登记 runner 执行权。不要把它与 `controller.cjs` 混为一谈。原生 `execution.adapter=session` 仍适合由当前宿主主动 claim/callback 的接入，但不提供独立的自动新主进程启动。
 
 ## 一个文件选择主模型与成员场景
 

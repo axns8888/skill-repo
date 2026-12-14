@@ -84,14 +84,19 @@ function observer() {
 }
 function agents(text) {
   text = (text || '').replace(/^\uFEFF/, '');
-  for (const key of ['extensions', 'autopilot_config', 'lock_timeout_minutes']) {
+  for (const key of ['extensions', 'autopilot_config', 'lock_timeout_minutes', 'task_workspace']) {
     if ((text.match(new RegExp(`^${key}:`, 'gm')) || []).length > 1) fail(`AGENTS.md 重复字段：${key}`);
   }
   const inline = text.match(/^extensions:\s*\[([^\]\r\n]*)\]\s*$/m);
   const block = text.match(/^extensions:\s*\r?\n((?:[ \t]+-[^\r\n]*\r?\n?)+)/m);
   const unquote = s => s.trim().replace(/^(['"])(.*)\1$/, '$2');
   const list = inline ? inline[1].split(',').map(unquote) : block ? block[1].trim().split(/\r?\n/).map(s => unquote(s.replace(/^\s*-\s*/, ''))) : [];
-  return { enabled: list.includes('autopilot'), worktree: list.includes('worktree'),
+  const worktreeDeclared = list.includes('worktree');
+  const taskWorkspaceMatch = text.match(/^task_workspace:[ \t]*(single|worktree)[ \t]*$/m);
+  if (/^task_workspace:/m.test(text) && !taskWorkspaceMatch) fail('AGENTS.md task_workspace 必须为 single 或 worktree');
+  const taskWorkspace = taskWorkspaceMatch?.[1] ?? 'single';
+  if (taskWorkspace === 'worktree' && !worktreeDeclared) fail('AGENTS.md task_workspace: worktree 需要 extensions 包含 worktree');
+  return { enabled: list.includes('autopilot'), worktreeDeclared, worktree: worktreeDeclared && taskWorkspace === 'worktree', taskWorkspace,
     config: unquote(text.match(/^autopilot_config:[ \t]*(.+?)\s*$/m)?.[1] || ''),
     timeout: positive(Number(text.match(/^lock_timeout_minutes:[ \t]*(\d+)[ \t]*$/m)?.[1] || 120), 'lock_timeout_minutes') };
 }
@@ -221,6 +226,12 @@ function context(project, lockToken = null) {
   const { root, common } = locate(project);
   const read = observer(); const settings = agents(read.text(safe(root, 'AGENTS.md')));
   if (!settings.enabled) return { root, enabled: false, read };
+  if (settings.worktreeDeclared && !settings.worktree) {
+    const activeWorktreeTasks = read.names(safe(root, '_plan/active')).filter(name => name.endsWith('.pointer'));
+    // A default-policy change applies to new tasks only. Existing registered tasks keep
+    // their recorded worktree until their lifecycle closes.
+    if (activeWorktreeTasks.length) settings.worktree = true;
+  }
   if (!settings.config) fail('AGENTS.md 必须显式指定 autopilot_config');
   const cfgPath = safe(root, settings.config), raw = read.json(cfgPath);
   let catalog = null;
@@ -269,6 +280,10 @@ function context(project, lockToken = null) {
     transient('AXNS_COORDINATION_BUSY', '协调锁被占用：' + lock + '；保留现场，稍后重新判定');
   }
   unlocked();
+  if (settings.worktreeDeclared && !settings.worktree) {
+    const active = read.names(safe(root, '_plan/active')).filter(name => name.endsWith('.pointer'));
+    if (active.length) fail('AGENTS.md task_workspace: single 与现存 worktree 活动任务冲突；将 task_workspace 临时设为 worktree 后再接续或结案');
+  }
   if (settings.worktree && !common) fail('worktree 模式需要 Git 仓库');
   if (settings.worktree && read.text(safe(root, '_plan/.active_plan'))?.trim()) fail('存在非空单任务指针，请先完成或迁移');
   const recordList = archived => {

@@ -60,6 +60,7 @@ function initialize(opts) {
     [path.join(skill, 'references', 'quality-gates.md'), '_plan/guides/quality-gates.md'],
     [path.join(skill, 'references', 'acceptance.md'), '_plan/guides/acceptance.md'],
     [path.join(skill, 'references', 'tool-integration.md'), '_plan/guides/tool-integration.md'],
+    [path.join(skill, 'references', 'execution-setup.md'), '_plan/guides/execution-setup.md'],
     [path.join(skill, 'references', 'context-handoff.md'), '_plan/guides/context-handoff.md'],
     [path.join(skill, 'references', 'model-routing.md'), '_plan/guides/model-routing.md'],
   );
@@ -129,6 +130,7 @@ function initialize(opts) {
   }
   console.log(`${opts.dryRun ? '预览' : '完成'}：${created} 个新文件，保留 ${skipped} 个已有文件。项目：${root}`);
   console.log('下一步：核实 _plan/prompts/project.md，选择 _plan/prompts/stages.md 中的阶段指令。');
+  console.log('执行接入：按 _plan/guides/execution-setup.md 填写能力分工，选择 _plan/templates 的 session/Orca 示例；默认不启用执行，DSH 非必选。');
   console.log('更新技能后：使用 _plan/prompts/project-upgrade.md 执行项目增量升级，或在配置中心检查模板更新。');
   const autopilotPage = path.resolve(__dirname, '../../axns-devflow-ext-autopilot/scripts/model-page.cjs');
   console.log(fs.existsSync(autopilotPage)

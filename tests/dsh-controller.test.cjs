@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { spawnSync, spawn } = require('node:child_process');
 const scripts = path.resolve(__dirname, '../skills/axns-devflow-ext-autopilot/scripts');
-const controller = require(path.join(scripts, 'orca-controller.cjs'));
+const controller = require(path.join(scripts, 'controller.cjs'));
 const native = require(path.join(scripts, 'adapters/orca-bridge.cjs'));
 const bridge = require(path.join(scripts, 'lib/dsh-bridge.cjs'));
 const get = file => JSON.parse(fs.readFileSync(file, 'utf8'));

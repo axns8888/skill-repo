@@ -69,10 +69,20 @@ function tick(project, opts) {
   return reconcile(project, { id: request.task_id, owner: request.owner, dispatch: request.dispatch_id }, response);
 }
 function recover(project, opts) {
-  const ctx = context(project), d = task(ctx, opts.id), w = matching(d, opts.owner, opts.dispatch);
-  if (w.adapter !== 'command') fail('session 窗口须核实原会话后用 interrupt 交接；不得按心跳自动接管');
-  verify(ctx);
-  const response = bridge.invoke(w.execution, 'query', w.request);
-  return reconcile(project, opts, response);
+  const ctx = context(project), d = task(ctx, opts.id);
+  try {
+    const w = matching(d, opts.owner, opts.dispatch);
+    if (w.adapter !== 'command') fail('session 窗口须核实原会话后用 interrupt 交接；不得按心跳自动接管');
+    verify(ctx);
+    const response = bridge.invoke(w.execution, 'query', w.request);
+    return reconcile(project, opts, response);
+  } catch (error) {
+    // A worker may finish yield between the controller snapshot and this query.
+    // The next controller cycle must read the new window instead of treating the old
+    // dispatch identity as a failed platform response.
+    if (error.message === '窗口 owner 或 dispatch 不匹配；拒绝旧回调')
+      return { code: 0, result: { action: 'stale_window', reason: 'window_changed', dispatch_id: opts.dispatch } };
+    throw error;
+  }
 }
 module.exports = { tick, recover };

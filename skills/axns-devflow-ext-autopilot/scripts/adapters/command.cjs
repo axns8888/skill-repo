@@ -7,7 +7,11 @@ function invoke(execution, operation, request) {
   const r = spawnSync(file, args, { cwd: request.cwd, encoding: 'utf8', windowsHide: true, shell: false,
     input: JSON.stringify({ version: 1, operation, request }) + '\n',
     timeout: execution.timeout_seconds * 1000, maxBuffer: 1024 * 1024 });
-  if (r.error || r.status !== 0) return { state: 'unknown', reason: r.error?.message || 'bridge_exit_' + r.status };
+  if (r.error || r.status !== 0) {
+    const detail = String(r.stderr || '').trim().slice(-1800);
+    const reason = r.error?.message || 'bridge_exit_' + r.status;
+    return { state: 'unknown', reason: detail ? reason + ': ' + detail : reason };
+  }
   try {
     const v = object(JSON.parse(r.stdout), 'adapter response');
     keys(v, ['version', 'dispatch_id', 'state', 'session_id', 'reason', 'effective_route', 'effective_team'], 'adapter response');

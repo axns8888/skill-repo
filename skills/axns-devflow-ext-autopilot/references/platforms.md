@@ -1,8 +1,18 @@
-# 平台接入：DSH、Orca 与 PyCharm
+# 执行工具与平台接入
 
-DSH 已有原生子智能体工具时，优先读取 [DSH 原生调度与上下文交接](dsh-native.md)，在 DSH 内完成分配、状态观测和结果整合。Orca 接入是可选路径，不是 DSH 多线执行的必经步骤。
+按宿主 [执行能力分工与配置](../../axns-devflow/references/execution-setup.md) 选择可用且已授权的工具组合，不以当前聊天工具决定整条路径。DSH 是可选执行者；仅选择其原生子任务能力时读取 [DSH 原生调度与上下文交接](dsh-native.md)。所选 Orca bridge/controller 路径可直接接入选定代理，无需安装、登录或常驻 DSH；子任务能力不能代替新根会话与持续轮换。
 
 共用执行契约见 execution.md。平台原生清单承载当前步骤、关联项目 task-id；项目计划和证据保持唯一入口。Orca 唤醒 DSH 作为执行 Agent 时，只配置这一条唤醒链。当前保持一个 skill，公共状态机位于 scripts/lib，平台模块位于 scripts/adapters；平台唤醒和真实会话由接入平台负责。
+
+## 接入范围与调用边界
+
+CLI 表示 Bash、PowerShell 等终端执行方式；`orca-cli` 是调用 Orca 的专用技能入口。DSH、Multica、Orca 同属可选工具层。当前随附自动桥只有 Orca 与直接 DSH；尚未提供 Multica 自动派发桥。新增工具须按命令桥 JSON v1 实现 start/query、dispatch_id 幂等、未知状态只查询及真实验收，不凭工具名称生成命令或扩展配置枚举。
+
+统一控制器为 `scripts/controller.cjs`，依据 `execution.command` 选定的随附桥运行，仍只接受 command + require_units=true。旧 `orca-controller.cjs` 是兼容别名；旧 `dsh-controller.cjs` 保留直接 DSH 专用校验，新的配置与调用均使用通用入口。
+
+已由 devflow runner 登记并持权的任务，其自动会话创建与结果回收只经已配置桥，保留 owner/dispatch_id 和运行态；`orca-cli` 可用于浏览、读取终端或工作区等非派发操作。采用 Orca 原生 `orchestration` 派发同一目标前，先按原 dispatch 查询并 complete/interrupt 交权、暂停原启动入口；不能同时派出第二个执行者。原生会话不会自动继承 devflow 执行权，后续采用 runner 时须重新核实并合法领取。runner 不能机械拦截绕过协议的手工写入。
+
+启用 devflow worktree 且已登记任务时，平台打开原登记目录（以 request.cwd 为准），不为同一 task-id 再建工作区；未启用时沿用当前合法工作区，不能为自动派发臆造登记。
 
 ## 原生自动化会话：session
 
@@ -70,7 +80,7 @@ start 必须以 dispatch_id 幂等，或在不确定时只允许查询恢复。�
 
 ## 本机 Orca 连续短工单：随附桥与控制器
 
-需要连续自动换窗时，可使用随附的 `scripts/adapters/orca-bridge.cjs` 和 `scripts/orca-controller.cjs`。这条路径不依赖调用者拥有 Orca terminal/mailbox 身份：本地 Node 控制器通过正式 `agent launch` 创建会话，以 runner 回调及落盘协议接续，不保留 LLM 协调对话。不要再为同一任务同时开启原生定时领取入口。
+需要连续自动换窗时，可使用随附的 `scripts/adapters/orca-bridge.cjs` 和 `scripts/controller.cjs`。这条路径不依赖调用者拥有 Orca terminal/mailbox 身份：本地 Node 控制器通过正式 `agent launch` 创建会话，以 runner 回调及落盘协议接续，不保留 LLM 协调对话。不要再为同一任务同时开启原生定时领取入口。
 
 在**原项目**已有启用 autopilot、已登记任务及当前短工单的前提下，将项目配置中的 execution 设为：
 
@@ -90,7 +100,7 @@ start 必须以 dispatch_id 幂等，或在不确定时只允许查询恢复。�
 `command.file` 与参数均按字面传递，shell:false。需要固定 CLI 时，在 args 后追加 `--orca-file`, `<orca 可执行文件绝对路径>` 两个参数，不传 shell 拼接命令。桥默认沿用 ORCA_CLI_COMMAND；否则 Windows/macOS 使用 orca，Linux 使用 orca-ide。执行桥前确认该可执行文件的版本匹配指南和 `agent launch --help`。
 
 ```powershell
-node "<本扩展>/scripts/orca-controller.cjs" --project "<主项目目录>" --id "<原task-id>" --watch --interval-ms 2000 --max-cycles 120 --max-launches 4
+node "<本扩展>/scripts/controller.cjs" --project "<主项目目录>" --id "<原task-id>" --watch --interval-ms 2000 --max-cycles 120 --max-launches 4
 ```
 
 不带 --watch 只运行一次判定。默认循环最多120次、每次间隔2秒、最多启动4个新会话；可显式调整，范围见 --help 和参数错误。达到启动上限后仍等待最后已启动窗口回调，再阻止后续派发；循环上限或停止信号只结束控制器，不释放执行权、不终止工作者。再次运行同一命令从原状态继续，不重复登记。

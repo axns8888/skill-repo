@@ -7,7 +7,7 @@
 新项目先建立完整最低目录骨架，见 [目录与初始化](../references/project-layout.md)。业务源码和工具目录按实际技术栈确定。
 
 - 项目资料：`_doc/README.md`；子目录 `demos/`、`scripts/`、`使用说明文档/`、`第三方插件文档/`。
-- 开发流程：`_plan/README.md` 与 `_plan/flow.md`；子目录 `future/`、`guides/`、`ledger/`、`process/`、`project/`、`prompts/`。
+- 开发流程：`_plan/README.md` 与 `_plan/flow.md`；子目录 `future/`、`guides/`、`ledger/`、`process/`、`project/`、`prompts/`、`templates/`。
 - 项目自有技能使用方式、工具协作和补充约束：`_plan/project/README.md` 索引；不在此重复维护，技能或扩展未被项目明确启用时不得推断其生效。
 - 当前基线与可复制指令：`_plan/prompts/project.md`、`_plan/prompts/stages.md`；通用阶段规则与模板：`_plan/guides/`。
 - 任务计划与证据：`_plan/process/`；台账与验收归档索引：`_plan/ledger/`；延期事项：`_plan/future/`。
@@ -74,7 +74,13 @@
 
 接入分工与流程见 [工具协作](../references/tool-integration.md)，以下仅记录本项目选择。
 
-- 主要执行平台及已核实版本：〈DSH / Orca；按实际填写〉；同一项目的主要自动化唤醒入口：〈规则及执行位置〉。
+- 所需执行能力与核实依据：〈当前执行、独立新会话、持续调度、状态查询、结果收取；分别填写提供者、实际版本和已验证/待核实/不适用〉。分工见 [项目工具协作模板](workflow/_plan/project/coordination.md)，配置示例见 [执行接入](../references/execution-setup.md)。
+- 终端执行方式与工具：〈CLI 指 Bash/PowerShell 等终端；按需记录 DSH、Multica、Orca 等工具及实际入口；工具、执行者与模型/渠道分别填写〉。
+- 当前协调入口与工单执行工具：〈分别填写，不固定为 DSH；模型/渠道沿用原选择〉。
+- 会话创建与轮换提供者：〈例如已核实可用的 Orca bridge/controller；原生子任务不代替新根会话〉。
+- 持续调度：〈controller/平台唤醒入口、主检出及任务目录、有限上限、停止后续接者；未部署则明确未运行〉。
+- 结果收取：〈接收者、事件/托管作业/查询入口、最终业务回执；通知缺失时的查询方式〉。
+- 可选工具与替代路径：〈不参与本路径的 DSH 等工具可不配置；缺口只阻塞相关工单，替换前核实原派发与执行权〉。
 - 原生清单沿用项目 task-id 并组织当前阶段步骤；范围、成功标准和证据入口仍以原任务计划为准，不重复维护清单历史。
 - PyCharm 打开同一任务目录，解释器、终端及运行配置按本项目命令表设置；人工接手运行阶段前协调原执行权。
 - 跨平台先结束原派发再切换唤醒入口；启用 autopilot 时以 owner / dispatch_id 和 request.cwd 为准。平台投递或清单完成不等于任务验收。
@@ -83,6 +89,6 @@
 
 - 默认单任务；正式登记用 `_plan/.active_plan`，任务位于 `_plan/process/<task-id>/`。
 - 可复制的窗口协议从 [P0 开窗](../prompts/window/P0-open.md) 开始，P1–P4 共用，P5 仅 worktree 扩展启用时使用。
-- 是否启用 worktree 只由项目 AGENTS.md 的 `extensions` 决定，本基线不维护第二份开关。未声明时不创建 worktree 或共享登记。
-- 启用时需同时可读取 axns-devflow-ext-worktree，AGENTS.md 明确本地 `integration_branch` 及可选 `lock_timeout_minutes`（默认 120）；按扩展说明配置忽略项并处理旧单指针。
+- worktree 能力由项目 AGENTS.md 的 `extensions` 声明；实际任务工作区由同文件 `task_workspace: single|worktree` 明确约束，缺省为 `single`。`single` 下拒绝新 worktree 登记；只有任务确需隔离并经配置显式切至 `worktree` 才使用。
+- `task_workspace: worktree` 时需同时声明并可读取 axns-devflow-ext-worktree，配置本地 `integration_branch` 及可选 `lock_timeout_minutes`（默认 120）；按扩展说明配置忽略项并处理旧单指针。
 - 主检出目录及其共享 active/registry 位置、任务范围与共享文件、验收和本地自动收尾边界：〈从项目事实核实；已授权任务默认提交、合入、归档并删除本任务 worktree/分支，用户明确保留或等待要求优先；不开扩展则不适用〉。

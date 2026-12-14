@@ -243,7 +243,7 @@ test('Git completion includes task evidence and invalidates when code changes', 
 test('worktree execution runs host check before claim and completion, preserving scope enforcement', t => {
   const f = fixture(t, true);
   fs.unlinkSync(path.join(f.root, '_plan/.active_plan'));
-  put(f.root, 'AGENTS.md', 'extensions: [worktree, autopilot]\nintegration_branch: main\nautopilot_config: _plan/prompts/autopilot.json\n');
+  put(f.root, 'AGENTS.md', 'extensions: [worktree, autopilot]\ntask_workspace: worktree\nintegration_branch: main\nautopilot_config: _plan/prompts/autopilot.json\n');
   git(f.root, 'add', '.'); git(f.root, 'commit', '-m', 'enable worktree');
   const manifest = path.join(f.temp, 'manifest.json'); put(f.temp, 'manifest.json', { scope: ['src/a.txt'], shared_claims: [], depends_on: [], owner: 'controller/test' });
   const registered = json(spawnSync(process.execPath, [worktree, 'register', '--project', f.root, '--id', taskId, '--manifest', manifest], { env, encoding: 'utf8' }));
@@ -424,7 +424,7 @@ test('one platform conversation can take a new task after handoff with a fresh o
 function setupClosingWorktree(t) {
   const f = fixture(t, true);
   fs.unlinkSync(path.join(f.root, '_plan/.active_plan'));
-  put(f.root, 'AGENTS.md', 'extensions: [worktree, autopilot]\nintegration_branch: main\nautopilot_config: _plan/prompts/autopilot.json\n');
+  put(f.root, 'AGENTS.md', 'extensions: [worktree, autopilot]\ntask_workspace: worktree\nintegration_branch: main\nautopilot_config: _plan/prompts/autopilot.json\n');
   git(f.root, 'add', '.'); git(f.root, 'commit', '-m', 'enable worktree');
   put(f.temp, 'manifest.json', { scope: ['src/a.txt'], shared_claims: [], depends_on: [], owner: 'controller/test' });
   f.taskRoot = json(spawnSync(process.execPath, [worktree, 'register', '--project', f.root, '--id', taskId, '--manifest', path.join(f.temp, 'manifest.json')], { env, encoding: 'utf8' })).worktree;
@@ -643,7 +643,7 @@ test('takeover context reserve remains a rotation boundary after telemetry becom
 test('bounded worktree continuation keeps the original task workspace and enforces its scope', t => {
   const f = fixture(t, true);
   fs.unlinkSync(path.join(f.root, '_plan/.active_plan'));
-  put(f.root, 'AGENTS.md', 'extensions: [worktree, autopilot]\nintegration_branch: main\nautopilot_config: _plan/prompts/autopilot.json\n');
+  put(f.root, 'AGENTS.md', 'extensions: [worktree, autopilot]\ntask_workspace: worktree\nintegration_branch: main\nautopilot_config: _plan/prompts/autopilot.json\n');
   config(f, { version: 1, execution: { enabled: true, require_units: true } });
   git(f.root, 'add', '.'); git(f.root, 'commit', '-m', 'bounded worktree');
   const manifest = path.join(f.temp, 'manifest.json');

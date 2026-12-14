@@ -5,11 +5,12 @@ const core = require('./lib/core.cjs');
 const runtime = require('./lib/runtime.cjs');
 const dispatch = require('./lib/dispatch.cjs');
 const continuation = require('./lib/continuation.cjs');
+const plan = require('./lib/plan.cjs');
 const commands = {
   init: ['id', 'stage', 'owner', 'unit'], prepare: ['id', 'owner', 'unit'], claim: ['id', 'owner', 'executor', 'provider', 'model', 'reasoning', 'team-enabled', 'team-max-members', 'team-mode'], tick: ['id', 'owner'],
   takeover: ['id', 'owner', 'dispatch', 'session-id', 'cwd', 'remaining-tokens'],
   yield: ['id', 'owner', 'dispatch', 'evidence', 'next-unit'],
-  'resume-yield': ['id', 'owner', 'dispatch', 'evidence', 'next-unit', 'confirmed-stopped'], brief: ['id'],
+  'resume-yield': ['id', 'owner', 'dispatch', 'evidence', 'next-unit', 'confirmed-stopped'], brief: ['id'], plan: ['id'], progress: ['id'],
   heartbeat: ['id', 'owner', 'dispatch', 'steps', 'remaining-tokens'], complete: ['id', 'owner', 'dispatch', 'evidence', 'handoff', 'user-confirmed', 'accepted-head', 'human-accepted-by'],
   fail: ['id', 'owner', 'dispatch', 'evidence', 'handoff'], handoff: ['id', 'owner', 'dispatch'],
   retry: ['id', 'owner', 'dispatch', 'evidence'],
@@ -61,7 +62,13 @@ function main(argv) {
     } else if (opts['team-max-members'] !== undefined || opts['team-mode'] !== undefined) core.fail('团队参数需要 --team-enabled true');
     value = runtime.reserve(project, opts, 'session');
   } else if (command === 'tick') value = dispatch.tick(project, opts);
-  else {
+  else if (command === 'plan' || command === 'progress') {
+    const ctx = core.context(project), d = runtime.task(ctx, opts.id);
+    const view = plan.inspect(ctx, d, { summaryOnly: command === 'progress' });
+    if (command === 'progress') view.action = 'progress';
+    value = { code: 0, result: view };
+    core.verify(ctx);
+  } else {
     for (const key of ['id', 'owner', 'dispatch']) if (!opts[key]) core.fail('必须指定 --' + key);
     if (['complete', 'fail', 'interrupt', 'retry', 'yield', 'resume-yield'].includes(command) && !opts.evidence) core.fail('必须指定 --evidence');
     if (command === 'takeover') value = continuation.takeover(project, opts);

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "execution": {
+    "enabled": false,
+    "adapter": "session",
+    "require_units": true,
+    "timeout_seconds": 30
+  }
+}

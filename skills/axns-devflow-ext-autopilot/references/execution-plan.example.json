@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "task_id": "20261214-example",
+  "title": "分轮执行计划",
+  "units": [
+    { "id": "inspect", "file": "unit1.json", "depends_on": [] },
+    { "id": "implement", "file": "unit2.json", "depends_on": ["inspect"] }
+  ]
+}

@@ -18,7 +18,7 @@
 
 ```mermaid
 flowchart TD
-    A[读取项目 AGENTS 与宿主规范] --> B{extensions 包含 worktree}
+    A[读取项目 AGENTS 与宿主规范] --> B{extensions 包含 worktree 且 task_workspace=worktree}
     B -->|否| C[继续宿主单任务流程]
     B -->|是| D[核实本地集成分支、忽略项与旧任务迁移]
     D --> E[P1 准备任务范围、共享文件修改权和依赖]
@@ -47,11 +47,12 @@ flowchart TD
 
 ```yaml
 extensions: [worktree]
+task_workspace: single
 integration_branch: main
 lock_timeout_minutes: 120
 ```
 
-`main` 换成项目真实本地集成分支。多行 `extensions` 列表也支持；这些字段各自独占一行，使用上面的明确配置形式。AGENTS.md 是唯一开关源，技能安装状态和提及 worktree 的自然语言都不会启用扩展。
+`main` 换成项目真实本地集成分支；仅在确需隔离时改为 `task_workspace: worktree`。多行 `extensions` 列表也支持，字段各自独占一行。AGENTS.md 是唯一开关源。`extensions` 声明可用能力；`task_workspace` 控制实际策略，允许 `single` 或 `worktree`，缺省为 `single`。`single` 下 status/doctor 仍可只读检查，但新 register 会被脚本拒绝；只有确需隔离并显式设为 `task_workspace: worktree` 后才能登记。策略变更只影响新任务，活动任务始终按 registry 中记录的原工作区继续，不得迁移或丢弃持权。提示词或自然语言不能绕过配置。
 
 在项目 `.gitignore` 中加入以下**本地协调文件**，按项目授权将配置提交到集成分支，再开任务：
 

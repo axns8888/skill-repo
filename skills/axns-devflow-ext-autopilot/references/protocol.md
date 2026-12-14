@@ -160,3 +160,9 @@ recovery_required 不是用户介入请求。控制会话先检查失败证据�
 `heartbeat --steps N [--remaining-tokens N]` 使用累计步骤，不能倒退；缺少 token 观测明确为 unknown。时间预算从 window.opened_at 起算，包含等待启动和接管前的读取，takeover 不重置。预算达到后回 `yield_required`、`work_permitted:false`，已触发轮换不会因下次省略 token 数被清除；落盘/交接或直接记录已经通过的阶段结果仍然允许。只读判定报告 `window_rotation_due/recovery_required:true`，precheck 可唤醒控制者核实恢复，仍保留原持权，不因预算到达或心跳过期启动第二写入者。时间/步骤门禁为合作式控制，不能硬中断正在执行的请求，不证明自然语言完成条件或总 token 节省。
 
 上下文阻断或 yield 半写后，控制者核实原执行者停止，可使用 `resume-yield --confirmed-stopped`。新交接记录非完成性质的 recovery 标记，保留阶段与 attempts；已有 yield 回执则校验原成果及下一工单后原样收敛，不覆盖或生成第二回执。新协调者可用只读 `brief --id` 读取至多 12 KiB 的身份、工单索引和恢复提示，无须接收原对话全文。具体步骤见 execution.md。
+
+## 执行清单与窗口进度
+
+任务记录目录可选用 `execution-plan.json` 作为清单事实源，短工单文件仍保存具体输入、写入范围、完成条件和预算。清单项状态由 `plan` 只读视图根据当前窗口、真实回执、证据和依赖派生；`progress_percent` 只按已完成清单项数计算。窗口运行态记录 `unit_id` 与 `window_index`，回执记录相同字段，便于 Orca/DSH 将根会话、子代理、清单项和轮次关联起来。 清单存在时，`init`、`prepare`、`claim`、`yield` 还会拒绝未完成依赖，防止报表状态与真实执行顺序分离。
+
+清单不会改变单任务单写入者规则。新窗口必须沿用 task-id/worktree，使用新的 owner/dispatch/session 完成 takeover；计划或短工单摘要变化时先重新核实，不得用旧快照静默推进。清单项完成不等于阶段完成，只有阶段门禁通过才允许 `complete`。

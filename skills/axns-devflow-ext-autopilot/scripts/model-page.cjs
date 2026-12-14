@@ -92,7 +92,7 @@ function autopilotStatus(project) {
   return { declared: settings.enabled, configPath: settings.config || null, configValid, executionEnabled,
     adapter: parsedConfig?.execution.adapter ?? null,
     commandFile: parsedConfig?.execution.command?.file ?? '', commandArgs: parsedConfig?.execution.command?.args ?? [],
-    platformVerified: false, error, worktreeEnabled, worktreeAvailable, integrationBranch: branch, branchExists, ...branchList,
+    platformVerified: false, error, worktreeEnabled, worktreeDeclared: settings.worktreeDeclared, taskWorkspace: settings.taskWorkspace, worktreeAvailable, integrationBranch: branch, branchExists, ...branchList,
     agentsFile, agentsRevision: hash(agentsText), configFile, configRevision: fs.existsSync(configFile) ? hash(fs.readFileSync(configFile)) : 'missing' };
 }
 function replaceTopLevel(text, key, line) {
@@ -125,7 +125,22 @@ function saveProjectSettings(project, body, options = {}) {
   else if (block) names = block[1].trim().split(/\r?\n/).map(value => unquote(value.replace(/^\s*-\s*/, ''))).filter(Boolean);
   names = [...new Set(names.filter(name => !['autopilot', 'worktree'].includes(name)))];
   if (body.autopilotEnabled) names.push('autopilot');
-  if (body.worktreeEnabled) names.push('worktree');
+  // task_workspace controls only future registrations. Keep the capability declared
+  // while a registered worktree task is active so its original workspace/claims remain
+  // addressable after the default is switched back to single.
+  const activeDir = path.join(project, '_plan/active');
+  let hasActiveWorktreeTask = false;
+  if (fs.existsSync(activeDir)) {
+    if (fs.lstatSync(activeDir).isSymbolicLink()) throw Error('_plan/active 是符号链接；拒绝修改项目工作区策略');
+    for (const name of fs.readdirSync(activeDir).filter(name => name.endsWith('.pointer'))) {
+      const pointer = path.join(activeDir, name);
+      if (fs.lstatSync(pointer).isSymbolicLink()) throw Error(`活动任务指针是符号链接：${name}`);
+      const record = JSON.parse(fs.readFileSync(pointer, 'utf8'));
+      if (typeof record?.worktree === 'string') { hasActiveWorktreeTask = true; break; }
+    }
+  }
+  if (body.worktreeEnabled || (current.worktreeDeclared && hasActiveWorktreeTask)) names.push('worktree');
+  agentsText = replaceTopLevel(agentsText, 'task_workspace', `task_workspace: ${body.worktreeEnabled ? 'worktree' : 'single'}`);
   if (names.length || /^extensions:/m.test(agentsText)) agentsText = replaceTopLevel(agentsText, 'extensions', `extensions: [${names.join(', ')}]`);
   const branch = String(body.integrationBranch || '').trim();
   const validateBranch = body.worktreeEnabled || (branch && branch !== current.integrationBranch);
@@ -143,7 +158,7 @@ function saveProjectSettings(project, body, options = {}) {
     const relative = current.configPath || '_plan/autopilot.json';
     configFile = path.resolve(project, relative);
     if (configFile !== project && !configFile.startsWith(project + path.sep)) throw Error('autopilot_config 必须位于项目目录内');
-    config = { version: 1, execution: { enabled: false, adapter: 'session', timeout_seconds: 30, require_units: false } };
+    config = { version: 1, execution: { enabled: false, adapter: 'session', timeout_seconds: 30, require_units: true } };
   }
   config.execution = { ...(config.execution || {}), enabled: body.executionEnabled, adapter: body.adapter };
   if (body.adapter === 'command') {

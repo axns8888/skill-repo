@@ -19,7 +19,7 @@ function fixture(t, wt = false) {
   const cache = path.join(repo, '.cache'); fs.mkdirSync(cache, { recursive: true });
   const temp = fs.mkdtempSync(path.join(cache, 'autopilot-tests-'));
   const root = path.join(temp, '项目 with spaces'); fs.mkdirSync(root);
-  put(root, 'AGENTS.md', `extensions: [${wt ? 'worktree, ' : ''}autopilot]\nintegration_branch: main\nautopilot_config: "_plan/prompts/auto pilot.json"\n`);
+  put(root, 'AGENTS.md', `extensions: [${wt ? 'worktree, ' : ''}autopilot]\ntask_workspace: ${wt ? 'worktree' : 'single'}\nintegration_branch: main\nautopilot_config: "_plan/prompts/auto pilot.json"\n`);
   put(root, '_plan/prompts/auto pilot.json', { version: 1, slots: 2 });
   if (wt) {
     git(root, 'init', '-b', 'main'); git(root, 'config', 'user.name', 'Test');
@@ -113,6 +113,17 @@ test('disabled projects do not need config or read task files', t => {
   assert.equal(output(run(f.root)).enabled, false);
 });
 
+test('task_workspace single uses the primary checkout even when worktree extension is available', t => {
+  const f = fixture(t);
+  put(f.root, 'AGENTS.md', 'extensions: [worktree, autopilot]\ntask_workspace: single\nintegration_branch: main\nautopilot_config: "_plan/prompts/auto pilot.json"\n');
+  stage(f);
+  const status = output(run(f.root, 'status'));
+  assert.equal(status.worktree_ext, false);
+  assert.equal(status.slots, 1);
+  assert.equal(status.tasks[0].task_id, a);
+  assert.equal(decision(f).next_stage, 'P1');
+});
+
 test('config defaults work; schema rejects unsafe opt-outs, typos and string booleans', t => {
   const f = fixture(t); stage(f);
   assert.equal(decision(f).next_stage, 'P1');
@@ -171,11 +182,24 @@ test('active and stale windows both prevent duplicate dispatch; failed attempts 
   stage(f, a, { state: 'failed' }); assert.equal(decision(f, 2).reason, 'stage_failed');
 });
 
+test('existing registered worktree tasks survive switching the default to single; new registration is blocked', t => {
+  const f = fixture(t, true);
+  const task = register(f);
+  put(f.root, 'AGENTS.md', 'extensions: [worktree, autopilot]\ntask_workspace: single\nintegration_branch: main\nautopilot_config: "_plan/prompts/auto pilot.json"\n');
+  const status = output(run(f.root, 'status'));
+  assert.equal(status.worktree_ext, true, 'an active registered task retains its workspace mode');
+  assert.equal(status.tasks[0].task_id, task.task_id);
+  const blocked = wtRun(f, 'register', b, '--manifest', path.join(f.temp, `${b}.json`));
+  assert.equal(blocked.status, 1);
+  assert.match(blocked.stderr, /task_workspace: single.*禁止登记新的 worktree 任务/);
+  assert.ok(fs.existsSync(task.worktree));
+});
+
 test('worktree invocations read canonical config and runtime, and task-local evidence', t => {
-  const f = fixture(t, true); put(f.root, 'AGENTS.md', 'extensions: [worktree]\nintegration_branch: main\n');
+  const f = fixture(t, true); put(f.root, 'AGENTS.md', 'extensions: [worktree]\ntask_workspace: worktree\nintegration_branch: main\n');
   git(f.root, 'add', 'AGENTS.md'); git(f.root, 'commit', '-m', 'project before autopilot');
   const task = register(f);
-  put(f.root, 'AGENTS.md', 'extensions: [worktree, autopilot]\nintegration_branch: main\nautopilot_config: "_plan/prompts/auto pilot.json"\n');
+  put(f.root, 'AGENTS.md', 'extensions: [worktree, autopilot]\ntask_workspace: worktree\nintegration_branch: main\nautopilot_config: "_plan/prompts/auto pilot.json"\n');
   completed(f, task);
   const value = output(run(task.worktree)).decisions[0];
   assert.equal(value.next_stage, 'P3'); assert.equal(value.task_root, task.worktree);

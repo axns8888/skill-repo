@@ -1,6 +1,8 @@
 # axns-devflow 的可选自驱调度扩展
 
-当前版本：`1.0.0-rc.9`（预发布）。版本来源为 [SKILL.md](SKILL.md) 的 `metadata.version`。
+当前版本：`1.0.0-rc.12`（预发布）。版本来源为 [SKILL.md](SKILL.md) 的 `metadata.version`。
+
+自动短工单统一使用 [controller.cjs](scripts/controller.cjs)，按项目 execution.command 选择随附 Orca 或直接 DSH 桥。旧平台冠名入口保留兼容，新用法与调用边界见 [平台接入](references/platforms.md)。CLI 指 Bash/PowerShell 等终端执行方式；Multica 与 DSH 同为可选工具，尚无随附 Multica 自动派发桥。
 
 与 `axns-devflow` 同时安装；需要多任务隔离时再安装 `axns-devflow-ext-worktree`。需要 Node.js 和可用的 Git（worktree 模式）。安装后项目仍默认手动模式。
 
@@ -145,7 +147,15 @@ node "<扩展目录>/scripts/runner.cjs" claim --project "<项目>"
 
 init 仅用于尚无运行态的任务，已有 stage.json/window.json 时拒绝覆盖。claim 返回 finished 时本轮已结案；返回 request 时包含 request.cwd、宿主阶段提示词和字面参数形式的 callbacks；自动化 Agent 依工单执行真实阶段，以非空证据调用 complete/fail 并交接。之后再次唤醒才能领取下一阶段，P4 完成后由主目录下一轮自动收尾。
 
-具体回调、退出码和中断恢复见 [执行与恢复](references/execution.md)。DSH、Orca 的原生清单分工、唤醒提示词和 PyCharm 协作见 [平台接入](references/platforms.md)。模型路由配置存在时必须确认会话实际模型；不能靠配置文本在当前会话切换模型。
+具体回调、退出码和中断恢复见 [执行与恢复](references/execution.md)。
+需要展示完整执行清单时，在 `_plan/process/<task-id>/execution-plan.json` 列出已登记的短工单及其依赖，然后使用：
+
+```powershell
+node "<扩展目录>/scripts/runner.cjs" plan --project "<项目>" --id "<task-id>"
+node "<扩展目录>/scripts/runner.cjs" progress --project "<项目>" --id "<task-id>"
+```
+
+`plan` 输出清单项、证据、窗口次数和当前窗口；`progress` 只输出汇总。每轮窗口沿用原 task-id/worktree，绑定清单项 ID、窗口序号、dispatch 和 session；清单依赖会在领取和交接时强制校验；没有清单文件的既有任务不受影响。DSH、Orca 的原生清单分工、唤醒提示词和 PyCharm 协作见 [平台接入](references/platforms.md)。模型路由配置存在时必须确认会话实际模型；不能靠配置文本在当前会话切换模型。
 
 失败阶段通过带原 dispatch 和处理依据的 `runner.cjs retry` 恢复，保留失败次数及历史；达到 max_attempts 时停止，不自动重置。非 Git 项目完成回执覆盖整个项目目录（仅排除 `_plan/autopilot/`），项目内容变化使旧证据失效。
 
@@ -158,7 +168,9 @@ init 仅用于尚无运行态的任务，已有 stage.json/window.json 时拒绝
 预发布按 `1.0.0-rc.1 → 1.0.0-rc.2` 递增，通过相应验证后可发布 `1.0.0`。正式版修复递增 PATCH，兼容新增递增 MINOR，不兼容变更递增 MAJOR；下一轮预发布使用目标版本加 `-rc.1`。仅修改本技能时，无需连带升级其他技能。
 
 | 版本 | 日期 | 变更记录 | 验证与状态 |
+| `1.0.0-rc.12` | 2026-12-14 | 新增可选 `execution-plan.json` 执行清单、`runner plan/progress` 只读进度视图；清单项与窗口绑定 unit_id/window_index，并在回执中保留关联；新增依赖门禁，领取与交接不会绕过未完成依赖；补强窗口变更重判、DSH 瞬态协调锁和停稳过渡处理；旧任务无清单时保持兼容。 | 全量 `npm run validate`：284 项，283 通过、1 跳过、0 失败；execution-plan 定向测试 3/3。跳过项需 `AXNS_TEST_DSH_BIN` 核验已安装 DSH API；真实 Orca/DSH 联调尚未执行。 |
 | --- | --- | --- | --- |
+| `1.0.0-rc.10` | 2026-11-25 | 执行入口按能力选择工具组合，移除隐含 DSH 优先；新建项目执行配置默认启用短工单，保留既有设置；配置与平台说明对齐能力分工及结果收取。 新增工具无关 controller.cjs，按现有配置驱动 Orca/直接 DSH；旧 orca-controller 保留别名、dsh-controller 保留专用校验。澄清 CLI、Multica 未随附桥及原生 Orca 派发边界。 | 全仓回归 278 项：277 通过、1 跳过、0 失败；最终兼容测试稳定性修订及文案后，直接 DSH/配置页/初始化/离线报告定向 54 项全部通过；技能锁与本地链接检查通过。跳过项需 AXNS_TEST_DSH_BIN 核验已安装 DSH API。未做真实平台验收、发布或安装同步。 |
 | `1.0.0-rc.9` | 2026-11-23 | 模型配置前置、图像识别归入设置、预设联动统一保存、不关联只读及模型能力匹配；新增模板更新检查、补齐/选择同步、提示词复制与下载，同步基线与配置事务保存。 | 模型页面/配置/模板 54 项及初始化 7 项回归通过；浏览器验证桌面、窄屏、补齐、逐项同步、保存重载及提示词复制/下载。全仓首轮的 3 项初始化链接失败已修复并定向复跑通过；未整套重跑、发布或同步安装。 |
 | `1.0.0-rc.8` | 2026-11-23 | 项目设置使用带说明的单选项。集成分支读取本地 Git 分支。应用方式可对比适用场景、方式说明和场景分工，默认任务模型显示实际模型 ID。 | 58 项定向回归通过，本机桌面及窄屏窗口通过选择、说明编辑和保存重载复验。 |
 | `1.0.0-rc.7` | 2026-11-23 | 配置中心按项目、模型、场景、阶段、JSON 分区，固定导航与保存，模型/场景搜索及宽行详情；输入不重建表格，ID 重命名恢复焦点；窄屏左侧标签逐项编辑。 | 定向回归 56/56；Orca 本机 1280×800、1024×768、390×844 窗口及点击、Tab、筛选、独立保存与重新加载复验通过；未发布或同步安装。 |
@@ -187,3 +199,7 @@ init 仅用于尚无运行态的任务，已有 stage.json/window.json 时拒绝
 工具栏的“升级提示词”支持复制和下载。提示词随宿主技能分发于 `prompts/project-upgrade.md`。需要保全未保存草稿后重启旧服务，避免继续使用旧页面。更新只影响后续新会话，不改写既有工单快照，也不自动启用执行开关。
 
 此更新入口需要同时更新 `axns-devflow >= 1.0.0-rc.7` 与 `axns-devflow-ext-autopilot >= 1.0.0-rc.9`。项目初始化/补齐会提供 `_plan/prompts/project-upgrade.md`，已有提示词保留原内容。
+
+项目执行配置按 [能力分工与接入指南](../axns-devflow/references/execution-setup.md) 选择；DSH 为可选工具。示例默认关闭，现有项目通过增量升级有界合并，模型配置页的模板检查仅同步模型配置。
+
+本批迁移：通用模型模板的 project_balanced 标识保留，新建项目默认场景沿用 codex_main；原有混合/DSH 预设仍可选。现有项目、个人常用模板的活动选择、模型 ID 和场景分配不自动迁移。配置页新建 execution 配置使用 require_units=true；已有显式 false 或既有配置保持原值，保存不启动任务。

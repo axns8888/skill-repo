@@ -6,6 +6,7 @@ const { randomUUID } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const core = require('./core.cjs');
 const units = require('./units.cjs');
+const plan = require('./plan.cjs');
 const { fail, safe, git, context, verify, evaluate } = core;
 
 function text(value, label) {
@@ -107,7 +108,11 @@ function order(ctx, d, decision, owner) {
   const runner = path.resolve(__dirname, '../runner.cjs');
   const common = ['--project', ctx.root, '--id', d.task.task_id, '--owner', owner, '--dispatch', decision.dispatch_id];
   const workUnit = d.stage.next_unit_stage === stage ? d.stage.next_unit : null;
-  if (workUnit && units.load(ctx, d, workUnit.file).sha256 !== workUnit.sha256) fail('短工单已变化；先 prepare 重新核实');
+  if (workUnit) {
+    const loaded = units.load(ctx, d, workUnit.file);
+    if (loaded.sha256 !== workUnit.sha256) fail('短工单已变化；先 prepare 重新核实');
+    plan.assertReady(ctx, d, loaded);
+  }
   const recordDir = path.join(d.taskRoot, '_plan/process', d.task.task_id);
   // The hand-open prompts are coordinator entry points; a reserved task already has a workspace and route.
   const dispatchedStage = {
@@ -142,7 +147,7 @@ function order(ctx, d, decision, owner) {
   ].join('\n');
   return { version: 1, task_id: d.task.task_id, stage, owner, dispatch_id: decision.dispatch_id,
     project: ctx.root, cwd: d.taskRoot, head: d.head, worktree_snapshot: d.worktreeSnapshot,
-    work_unit: workUnit, previous_session_id: d.stage.last_session_id ?? null,
+    work_unit: workUnit, execution_plan: plan.summary(ctx, d), previous_session_id: d.stage.last_session_id ?? null,
     previous_dispatch_id: d.stage.last_dispatch_id ?? null, previous_owner: d.stage.owner ?? null,
     record_dir: recordDir,
     route: decision.model, team: decision.team,
@@ -230,12 +235,15 @@ function reserve(project, opts, adapter) {
       })) fail('该 owner 已用于其他任务，请使用独立会话');
     }
     const request = order(ctx, d, selected.decision, opts.owner);
+    const unitId = plan.unitId(request);
+    const windowIndex = unitId ? plan.nextWindowIndex(ctx, d, unitId) : null;
     if (request.work_unit && d.stage.last_dispatch_id && d.stage.owner === opts.owner) fail('短工单接续须使用新会话的独立 owner');
     verify(ctx);
     const now = new Date().toISOString();
     const window = { task_id: d.task.task_id, stage: request.stage, dispatch_id: request.dispatch_id,
       owner: opts.owner, opened_at: now, heartbeat_at: now, phase: adapter === 'session' ? 'running' : 'reserved',
-      adapter, execution: ctx.cfg.execution, initial_stage: d.stage, request };
+      adapter, execution: ctx.cfg.execution, initial_stage: d.stage, request,
+      ...(unitId ? { unit_id: unitId, window_index: windowIndex } : {}) };
     // Exclusive reservation is the durable request; a crash after this point must be recovered, never re-started blindly.
     atomic(file(ctx, d.task.task_id, 'window.json'), window, true);
     event(d, 'reserved', { owner: opts.owner, dispatch_id: request.dispatch_id, stage: request.stage, adapter }, request.work_unit ? ctx.root : null);
@@ -254,6 +262,7 @@ function initialize(project, opts) {
     const d = task(ctx, opts.id); readyTask(d);
     if (d.stage || d.window) fail('运行态已存在；init 不覆盖完成、失败或活动阶段');
     const unit = opts.unit ? units.load(ctx, d, opts.unit) : null;
+    if (unit) { plan.assertListed(ctx, d, unit); plan.assertReady(ctx, d, unit); }
     if (ctx.cfg.execution.require_units && !unit) fail('启用 require_units 后 init 必须指定 --unit');
     verify(ctx);
     atomic(file(ctx, opts.id, 'stage.json'), { task_id: opts.id, stage: opts.stage, state: 'ready', owner: opts.owner,
@@ -353,7 +362,8 @@ function callback(project, command, opts) {
     } else {
       event(d, command, { owner: opts.owner, dispatch_id: opts.dispatch, stage: w.stage, evidence: opts.evidence }, acceptance ? ctx.root : null);
       receipt = { task_id: opts.id, owner: opts.owner, dispatch_id: opts.dispatch, stage: w.stage, outcome: command,
-        evidence: opts.evidence, session_id: w.session_id, head: d.head, worktree_snapshot: core.projectState(d.taskRoot, ctx.root, !!ctx.common),
+        unit_id: w.unit_id ?? w.request.work_unit?.spec?.id ?? null, window_index: w.window_index ?? null,
+         evidence: opts.evidence, session_id: w.session_id, head: d.head, worktree_snapshot: core.projectState(d.taskRoot, ctx.root, !!ctx.common),
         at: new Date().toISOString() };
       atomic(receiptFile(ctx, opts.id, opts.dispatch), receipt, true);
     }
@@ -389,7 +399,8 @@ function interrupt(project, opts) {
     verify(ctx);
     event(d, 'interrupted', { owner: opts.owner, dispatch_id: opts.dispatch, evidence: opts.evidence });
     const receipt = { task_id: opts.id, owner: opts.owner, dispatch_id: opts.dispatch, stage: w.stage, outcome: 'interrupt',
-      evidence: opts.evidence, session_id: w.session_id, head: d.head, worktree_snapshot: core.projectState(d.taskRoot, ctx.root, !!ctx.common),
+      unit_id: w.unit_id ?? w.request.work_unit?.spec?.id ?? null, window_index: w.window_index ?? null,
+       evidence: opts.evidence, session_id: w.session_id, head: d.head, worktree_snapshot: core.projectState(d.taskRoot, ctx.root, !!ctx.common),
       at: new Date().toISOString() };
     atomic(receiptFile(ctx, opts.id, opts.dispatch), receipt, true);
     atomic(file(ctx, opts.id, 'stage.json'), { task_id: opts.id, stage: w.stage, state: 'failed', owner: opts.owner,

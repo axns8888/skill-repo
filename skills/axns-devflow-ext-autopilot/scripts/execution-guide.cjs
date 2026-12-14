@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Offline comparison from explicit model configuration and optional verification evidence. Never launches agents.
+// Offline DSH/Orca comparison only; not a workflow-wide default or platform availability probe. Never launches agents.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { createRequire } = require('node:module');
 const catalog = require('./lib/model-config.cjs'), scenes = require('./lib/dsh-scenes.cjs');

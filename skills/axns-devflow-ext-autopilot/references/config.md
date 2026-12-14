@@ -4,6 +4,10 @@
 
 配置声明不证明执行端已安装或可调用。派发前按宿主工具协作核实实际入口、连接/模型/会话及并发能力；缺失时保留待执行状态或使用符合已有授权的可用平台。启动结果不明先核实领取与平台状态再重试，不能重复派发。同一目标换窗口继续原 task-id；新目标由 P1 新登记，支持 `YYMMDD-A01-task-title` 和旧编号。slots 不是 worktree 累计数量或上下文预算阈值。
 
+## 按能力选择执行示例
+
+宿主初始化分发默认关闭的 session/Orca 配置示例及 [接入说明](../../axns-devflow/references/execution-setup.md)。示例只含现有 Schema 字段；协调者、新会话提供者、控制器与结果收取责任写入项目协作表，不往本 JSON 增加未知字段。DSH 非必选；Orca 模板不默认附加 DSH 入口，也不覆盖已有模型/渠道。使用前合并到 AGENTS.md 实际引用并核实运行条件。
+
 ## 默认配置
 
 以下为建议模式的默认配置。autopilot.cjs 始终只读；runner 新派发默认关闭：
@@ -49,6 +53,23 @@
 | `max_attempts` | 默认 3，正整数；调度记录中 `attempts` 达到此值后停止自动动作 |
 
 短工单 JSON 可采用 `{ "id": "inspect-api", "goal": "核实一个接口行为", "inputs": ["src/api.js"], "write_scope": ["src/api.js"], "done_when": ["针对性测试通过"], "stop_when": ["目标达成或预算边界到达"], "budget": { "max_steps": 12, "max_minutes": 20, "reserve_tokens": 6000 } }`。steps/minutes 必填正整数；token 余量可见时由执行会话回报，否则状态为 unknown。工单文件相对 `_plan/process/<task-id>/`，路径字段仅接受仓库相对路径；JSON 最大 16 KiB，以路径引用大输入；该限制只覆盖工单元数据，不限制输入文件或单次工具输出大小。执行者仍须先定位、分块读取，并将大结果落文件后只回传摘要。
+
+
+若任务需要完整执行清单，可在 `_plan/process/<task-id>/execution-plan.json` 添加版本为 `1` 的清单：
+
+```json
+{
+  "version": 1,
+  "task_id": "20261214-example",
+  "title": "分轮执行计划",
+  "units": [
+    { "id": "inspect", "file": "unit1.json", "depends_on": [] },
+    { "id": "implement", "file": "unit2.json", "depends_on": ["inspect"] }
+  ]
+}
+```
+
+每个 `file` 指向同一任务记录目录内的短工单 JSON，清单 `id` 必须与短工单 `unit.id` 一致；依赖必须引用清单中的其他项。`runner plan --project <项目> --id <task-id>` 输出清单、清单项状态、证据、窗口次数、当前窗口和整体进度；`runner progress` 输出有界汇总。状态由窗口、回执和依赖派生，启动窗口或生成文件不等于清单项完成；依赖未完成的工单不能被 init、prepare、claim 或 yield 推进。清单存在时，`init`、`prepare`、`claim` 和后续 `yield` 只能使用已列入清单且摘要一致的短工单，并强制检查 `depends_on`；未完成依赖时拒绝推进。未创建该文件的旧任务继续使用原有短工单兼容路径。
 
 未知配置字段、字符串布尔值、错误类型、未定义档位、占位模型字符串（含 `<` 或 `>`）、路径越界和非法 JSON 均退出 1。项目内的配置、证据和运行态相对路径禁止绝对路径、`..`、反斜杠和符号链接，使用 `/` 分隔。execution.command.file 与 args 是平台可执行文件及字面参数，允许实际绝对路径；不作为项目内相对路径解析。model_config_file 是另一个显式允许绝对路径的字段，用于跨项目共用个人模型清单；相对路径仍执行上述安全校验。
 

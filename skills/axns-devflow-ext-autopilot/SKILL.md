@@ -2,7 +2,7 @@
 name: axns-devflow-ext-autopilot
 description: axns-devflow 的可选自驱调度扩展。在项目 AGENTS.md 的 extensions 包含 autopilot 时，读取已登记任务、阶段完成证据和窗口占用，生成阶段推进、模型路由及已验收任务结案建议；显式开启执行后支持阶段领取、互斥派发、证据回调与中断恢复。用于任务排队、巡检及 DSH/Orca 自动化接入，定时唤醒由平台负责。
 metadata:
-  version: "1.0.0-rc.9"
+  version: "1.0.0-rc.12"
 ---
 
 # 自驱调度扩展
@@ -27,7 +27,7 @@ metadata:
 
 ## 执行方式选型与纯 DSH 自动接续
 
-用户需要减少平台依赖、原生多线调配、指定成员模型或比较 Orca 与 DSH 时，先读 [执行方式与模型场景](references/execution-modes.md)。纯 DSH 使用 adapters/dsh-bridge.cjs 和 dsh-controller.cjs；Orca 使用现有桥。两者复用相同持权与退出门禁，不能双重派发。直接文件 dsh.child_preset/scenarios 配置成员场景工具；产品子级不支持的强度默认拒绝，不伪造参数生效。dsh-context-plugin 提供当前上下文采集与 devflow_context，执行树状态仍需实证。可用 execution-guide.cjs 生成离线交互选型报告。
+用户需要减少平台依赖、原生多线调配、指定成员模型或比较 Orca 与 DSH 时，先读 [执行方式与模型场景](references/execution-modes.md)。统一入口为 controller.cjs，按项目配置选择 adapters/dsh-bridge.cjs 或 adapters/orca-bridge.cjs。CLI 指 Bash/PowerShell 等终端；Multica 与 DSH 同属可选工具，但尚无随附自动桥。两者复用相同持权与退出门禁，不能双重派发。直接文件 dsh.child_preset/scenarios 配置成员场景工具；产品子级不支持的强度默认拒绝，不伪造参数生效。dsh-context-plugin 提供当前上下文采集与 devflow_context，执行树状态仍需实证。可用 execution-guide.cjs 生成离线交互选型报告。
 
 ## 必须保持
 
@@ -58,9 +58,10 @@ metadata:
 
 上下文已阻断时，新协调者先 `brief --id` 读取有界运行态摘要；核实旧执行者停止后，通过 `resume-yield --confirmed-stopped` 恢复同阶段或半写交接。预算从派发窗口建立起算；到达边界时 precheck 会提示恢复，但仍保留原窗口持权。未启用本扩展的项目使用宿主独立接续摘要脚本和原手动接管规则。
 
-DSH 已具备原生子智能体时，优先按 [DSH 原生调度与上下文交接](references/dsh-native.md) 在 DSH 内调配多线短任务，无需额外 Orca 步骤。依据各会话当前上下文总量、下一动作成本、检查点及执行子树状态判断继续、派发 fresh 子会话或交接主会话；可用 scripts/context-decision.cjs 只读辅助判断，不按单条消息大小或累计 token 决定。根会话交接仍须真实新会话入口与旧执行者停稳证据。
 
-需要由 Orca 承载连续自动换窗时，使用随附 `scripts/adapters/orca-bridge.cjs` 与 `scripts/orca-controller.cjs --watch`：本地有限控制器从落盘状态驱动每工单新会话，不积累模型协调上下文。须显式启用 command/require_units 并预先登记原工作区、任务和短工单。支持本机 Codex/Claude structured 会话，以及配置 --dsh-bin 后由 Orca 命令终端承载的 DSH 一次性 headless 进程。DSH 监督器核实真实身份并 takeover，前进程退出后才接续；未知启动只查询。模型、团队、异常恢复及实际账号验证边界见 [模型与交接](references/launch-controls.md#dsh-自动短工单交接) 和 [平台接入](references/platforms.md#本机-orca-连续短工单随附桥与控制器)。
+需要把阶段拆成可见的执行清单时，在任务记录目录创建 `execution-plan.json`，用短工单文件列出顺序和依赖。使用 `runner plan --project <项目> --id <task-id>` 查看详细清单，使用 `runner progress` 查看有界进度；每个新窗口会记录当前清单项和窗口序号，回执绑定清单项 ID。清单进度由真实回执、证据和依赖派生，不能用窗口启动或模型文本代替完成。清单存在时，`init`、`prepare`、`claim` 和 `yield` 会校验清单项摘要及 `depends_on`，未完成依赖会拒绝推进。未声明清单的旧任务保持原有兼容行为。按宿主 [执行能力分工与配置](../axns-devflow/references/execution-setup.md) 选择工具组合；DSH 为可选执行者，不能以其缺失阻塞非 DSH 路径。仅当选择 DSH 的原生子任务能力时，按 [DSH 原生调度与上下文交接](references/dsh-native.md) 使用该能力；这不证明新根会话与持续调度可用。依据各会话当前上下文总量、下一动作成本、检查点及执行子树状态判断继续、派发 fresh 子会话或交接主会话；可用 scripts/context-decision.cjs 只读辅助判断，不按单条消息大小或累计 token 决定。根会话交接仍须真实新会话入口与旧执行者停稳证据。
+
+需要由 Orca 承载连续自动换窗时，使用随附 `scripts/adapters/orca-bridge.cjs` 与 `scripts/controller.cjs --watch`：本地有限控制器从落盘状态驱动每工单新会话，不积累模型协调上下文。须显式启用 command/require_units 并预先登记原工作区、任务和短工单。支持本机 Codex/Claude structured 会话，以及配置 --dsh-bin 后由 Orca 命令终端承载的 DSH 一次性 headless 进程。DSH 监督器核实真实身份并 takeover，前进程退出后才接续；未知启动只查询。模型、团队、异常恢复及实际账号验证边界见 [模型与交接](references/launch-controls.md#dsh-自动短工单交接) 和 [平台接入](references/platforms.md#本机-orca-连续短工单随附桥与控制器)。
 
 需要按项目、任务或短工单选择已知模型，以及控制 DSH 团队时，读 [新会话模型与团队控制](references/launch-controls.md)。个人与项目模型表可单独维护，必备场景为 planning、implementation、simple_execution；优先保留用户选择的 Orca 执行层。进入目标项目目录后运行 `node <axns-devflow-ext-autopilot>/scripts/model-page.cjs` 打开可保存的独立配置页，支持模型参数、场景、预设和团队设置；页面以当前目录识别项目，不使用 `--project-root`。项目发现/创建规则见宿主的 [项目模型配置](../axns-devflow/references/model-routing.md)。仓库根目录 model-routing.json 保留个人设置；项目通过 model_config_file 引用，使用 model-config.cjs 的 show/preview/use/assign 检查和切换，不在安装目录维护个人配置。DSH 的 `dsh-session.cjs` 在独立 headless 进程中应用临时 overlay；默认只生成并验证启动清单，显式 --run 才启动。它不充当 runner command 桥，也不自动恢复原业务；配置合成、启动选择与实际模型调用证据分别记录。团队开关不授予未授权的委派；已授权团队仍保留一个任务主执行者，分开写范围、短工单预算与结果整合责任。
 

@@ -3,7 +3,8 @@ const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { spawnSync, spawn } = require('node:child_process');
 const scripts = path.resolve(__dirname, '../skills/axns-devflow-ext-autopilot/scripts');
-const controller = require(path.join(scripts, 'dsh-controller.cjs'));
+const controller = require(path.join(scripts, 'controller.cjs'));
+const legacyDirect = require(path.join(scripts, 'dsh-controller.cjs'));
 const native = require(path.join(scripts, 'adapters/dsh-bridge.cjs'));
 const bridge = require(path.join(scripts, 'lib/dsh-bridge.cjs'));
 const get = file => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -146,6 +147,18 @@ test('direct DSH refuses a non-DSH root route and validates explicit entry argum
 test('the pure DSH controller refuses a project still configured to invoke Orca', t => {
   const f = fixture(t); f.config.execution.command.args[0] = path.join(scripts, 'adapters/orca-bridge.cjs');
   put(path.join(f.root, '_plan/prompts/autopilot.json'), f.config);
-  assert.throws(() => controller.assertDirect(f.root), /避免误用 Orca/);
+  assert.throws(() => legacyDirect.assertDirect(f.root), /避免误用 Orca/);
   assert.equal(get(f.state).launches, 0);
+});
+
+
+test('legacy direct entry and the generic controller retain the same dispatch after an unconfirmed exit', async t => {
+  const f = fixture(t, 'no-final');
+  legacyDirect.assertDirect(f.root);
+  legacyDirect.step(f.root, id);
+  const first = get(f.windowFile);
+  await stopped(f, first.dispatch_id);
+  assert.equal(controller.step(f.root, id).result.reason, 'worker_stopped_without_result');
+  assert.equal(get(f.windowFile).dispatch_id, first.dispatch_id);
+  assert.equal(get(f.state).launches, 1);
 });

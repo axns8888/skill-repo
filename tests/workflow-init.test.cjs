@@ -9,11 +9,11 @@ const repo = path.resolve(__dirname, '..');
 const skills = ['axns-devflow'];
 const directories = [
   '_doc', '_doc/demos', '_doc/scripts', '_doc/使用说明文档', '_doc/第三方插件文档',
-  '_plan', '_plan/future', '_plan/guides', '_plan/ledger', '_plan/process', '_plan/project', '_plan/prompts',
+  '_plan', '_plan/future', '_plan/guides', '_plan/ledger', '_plan/process', '_plan/project', '_plan/prompts', '_plan/templates',
 ];
 
-function fixture(t) {
-  const cache = path.join(repo, '.cache');
+function fixture(t, outsideRepository = false) {
+  const cache = outsideRepository ? require('node:os').tmpdir() : path.join(repo, '.cache');
   fs.mkdirSync(cache, { recursive: true });
   const dir = fs.mkdtempSync(path.join(cache, 'workflow-tests-'));
   t.after(() => {
@@ -139,6 +139,46 @@ for (const name of skills) {
     }
     for (const file of additions) assert.ok(fs.statSync(path.join(root, file)).size > 0, file);
     assert.equal(snapshot(root).size, before.size + additions.length);
+    assertLocalLinks(root);
+  });
+
+  test(`${name}: execution examples load in the read-only inspector without DSH and never activate or replace project settings`, t => {
+    const root = path.join(fixture(t, true), 'tool-independent-project');
+    assert.equal(run(skill, '--project-root', root).status, 0);
+    assert.ok(!fs.existsSync(path.join(root, 'AGENTS.md')));
+    const configFile = path.join(root, '_plan/autopilot.json');
+    const inspector = path.join(repo, 'skills/axns-devflow-ext-autopilot/scripts/autopilot.cjs');
+    const modelsFile = path.join(root, '_plan/model-routing.json');
+    const originalModels = fs.readFileSync(modelsFile);
+    for (const [mode, adapter] of [['session', 'session'], ['orca', 'command']]) {
+      const example = path.join(root, `_plan/templates/execution-${mode}.json`);
+      fs.copyFileSync(example, configFile);
+      fs.writeFileSync(path.join(root, 'AGENTS.md'), 'extensions: [autopilot]\nautopilot_config: _plan/autopilot.json\n');
+      const result = spawnSync(process.execPath, [inspector, 'status', '--project', root], { encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+      const status = JSON.parse(result.stdout);
+      assert.equal(status.execution.enabled, false);
+      assert.equal(status.execution.adapter, adapter);
+      assert.equal(status.execution.require_units, true);
+      assert.deepEqual(status.tasks, []);
+      if (adapter === 'command') {
+        assert.equal(status.execution.command.args.length, 1);
+        assert.match(status.execution.command.args[0], /orca-bridge\.cjs$/);
+        assert.doesNotMatch(JSON.stringify(status.execution.command), /dsh-bin|dsh-bridge/);
+      }
+      assert.ok(!fs.existsSync(path.join(root, '_plan/autopilot')), 'read-only status must not start a controller or reserve work');
+    }
+    // Existing live settings and locally edited examples are preserved by incremental initialization.
+    const chosen = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+    chosen.execution.enabled = true;
+    chosen.execution.command.file = 'project-custom-node';
+    fs.writeFileSync(configFile, JSON.stringify(chosen));
+    fs.appendFileSync(path.join(root, '_plan/project/coordination.md'), '\nProject-specific receiver and fallback.\n');
+    fs.writeFileSync(path.join(root, '_plan/templates/execution-session.json'), '{"project_custom_example":true}\n');
+    const before = snapshot(root);
+    assert.equal(run(skill, '--project-root', root).status, 0);
+    assert.deepEqual(snapshot(root), before);
+    assert.deepEqual(fs.readFileSync(modelsFile), originalModels);
     assertLocalLinks(root);
   });
 
