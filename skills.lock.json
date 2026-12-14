@@ -3,13 +3,13 @@
   "node": "v24.21.0",
   "skills": {
     "axns-config-dsh-multica-runtime": {
-      "sha256": "7c388762e51a8a16628a96ac2a1bd64d2b560ac9f4a70d9d0e008de33da3d48a",
+      "sha256": "88c2c8aa9ea98cf5cd13efcc3e1d77fd79f1119c02777742922f489ed88d40cd",
       "files": {
-        "README.md": "182eb1e0bd33cffb3973c1596f733c193df7e8c4ef00986aa457e76bec668aef",
-        "SKILL.md": "5d460dc0db6a1e95bcda2ae35389cbdf098f7203649b4eec9f19334dea8ee68a",
+        "README.md": "84e01661e9c38f49f5b3ee282ab7580453b0cb99da391a8c7e454536b588cdae",
+        "SKILL.md": "4dbc2e76c549d2737f00dbdc6285e35e3f94c510b4826f6e4443afa0e5235693",
         "manifest.json": "a7e3af48c159d24a9de4d7614af1426aaf8283d102e4e4d928cacd3b18cc3baf",
         "references/model-sync.md": "17255ecaab012b7d220b61ed3fcc700548a97f6326dc6a1d8952aa02f7b2483c",
-        "references/operations.md": "1596ff1f1a904c32ab41142f61b4f93e3bcb90ab871a9c59e75b39e2f45ea065",
+        "references/operations.md": "6fee4526279c6df046a614dd991a95d7d8ceb30a9a22b3adbd17da25ec65e6f7",
         "scripts/model-sync.ps1": "2342c12a9685ebd409b3fa1f7f0ca892532c18044f8f797226f06d2675d803f1",
         "scripts/runtime.ps1": "867f7524600bd78bfacbdfa97b6911c2116953db7270960ac3b6a6cc18f3b4d9"
       }

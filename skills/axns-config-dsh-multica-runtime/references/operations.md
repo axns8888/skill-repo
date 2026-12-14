@@ -1,6 +1,13 @@
 # 操作、安全及验收边界
 
-## 固定来源与目录保护
+## DSH Desktop 与 runtime profile 的隔离
+
+Desktop 的 `desktop` profile 由 Electron 管理；Multica 原生 runtime 常使用独立的 `multica` profile。两者的 bundle、配置、模型和运行进程分开管理，不能用一个 profile 的安装/加载证据证明另一个 profile 正常。`dsh plugin --profile desktop` 被宿主拒绝是设计边界，不应改用 pnpm、手改 node_modules 或绕过 Electron 管理器。
+
+仅在确认目标 runtime 支持该插件的宿主契约后，才可对 `multica` profile 安装插件。若安装后 profile 启动报 `STARTUP_FAILED`，立即用同一官方入口回退新增 bundle，再保留错误；不要继续重启、复制 bundle 或改 daemon 路径。插件更新后必须重新启动目标 profile，运行中的实例不会自动加载新 bundle。
+
+双向验收必须在同一个真实 Desktop session 中完成：`multica_delegate` 创建一次唯一 request，随后用同一 request 或本地 issue 关联调用 `multica_status` 和 `multica_receipt`。记录 `source_session_id`、可用的 `source_task_id`、issue/run、receipt phase/terminal 和人工审核状态。独立 Desktop 调用没有托管任务环境时 `source_task_id=null` 属于正常身份边界；只有 `source_session_id`、同会话 status/receipt 和真实回执同时存在，才可判定反向原生链路通过。
+
 
 `manifest.json` 固定仓库 URL、commit、源码 Git tree OID（40 位 Git 对象 ID） 与 runtime 版本。Prepare 使用 Git 获取该精确 commit。目标目录若已有内容，仅接受其 origin URL 精确匹配、HEAD 等于固定 commit 且 tracked/untracked 均干净的 clone；否则停止，不 reset、clean、stash、强切换或挪用内容。需在自己的 `-Workspace` 下提供空子目录，或使用本技能默认独立目录。Git 私有仓库凭据由用户自己的 Git Credential Manager/SSH 管理；不索取或输出 token。
 
