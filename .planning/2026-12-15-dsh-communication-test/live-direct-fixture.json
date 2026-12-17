@@ -1,0 +1,13 @@
+{
+  "root": "<本机临时测试目录>",
+  "id": "20261215-dsh-communication",
+  "scripts": "skills/axns-devflow-ext-autopilot/scripts",
+  "dshBin": "<本机 DSH CLI 入口>",
+  "created_at": "2026-12-14T16:37:51.820Z",
+  "init": {
+    "action": "initialized",
+    "task_id": "20261215-dsh-communication",
+    "stage": "P2"
+  },
+  "repository_copy": "历史夹具记录，已脱敏，不可直接用于重放。"
+}

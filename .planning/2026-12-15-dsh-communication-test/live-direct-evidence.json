@@ -1,0 +1,50 @@
+{
+  "checked_at": "2026-12-14T16:53:52.834Z",
+  "scope": "direct command adapter live DSH probe",
+  "fixture_root": "<本机临时测试目录>",
+  "task_id": "20261215-dsh-communication",
+  "dispatch_id": "<dispatch-A>",
+  "session_id": "<session-A>",
+  "dsh_version": "0.2.2-rc.5",
+  "route": {
+    "executor": "dsh",
+    "provider": "deepseek-official",
+    "model": "deepseek-v4.1-flash",
+    "reasoning": "high"
+  },
+  "transport": {
+    "session_event": true,
+    "cwd_identity": true,
+    "takeover_confirmed": true,
+    "work_permitted": true,
+    "final_event": true,
+    "process_exit_code": 1,
+    "final_quiescent": true
+  },
+  "business": {
+    "callback_completed": false,
+    "output_created": false,
+    "reason": "MISSING_CREDENTIAL",
+    "credential_message": "No API key for provider route deepseek-official",
+    "completion": "unverified"
+  },
+  "idempotency": {
+    "query_state": "stopped",
+    "query_reason": "dsh_process_closed_without_business_receipt",
+    "repeated_start_state": "stopped",
+    "same_dispatch": true
+  },
+  "context": {
+    "snapshot_created": true,
+    "current_tokens": 9902,
+    "limit_tokens": 1000000,
+    "source": "local_estimate"
+  },
+  "deterministic_tests": {
+    "dsh_direct_and_controller": "19 passed",
+    "dsh_context_schemas": "5 passed",
+    "context_scenes_execution": "21 passed, 1 skipped without AXNS_TEST_DSH_BIN",
+    "full_npm_test": "started but stopped after worktree isolation stalled; not counted as pass"
+  },
+  "repository_copy": "历史实测摘要；本机路径和会话标识已脱敏。"
+}

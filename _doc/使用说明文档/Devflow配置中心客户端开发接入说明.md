@@ -2,7 +2,7 @@
 
 本文供重新实现桌面客户端使用。**现行契约**以当前仓库的技能源码和测试为准；**建议架构**是面向 Python + FastAPI + Vue 3 + Element Plus + Tauri 的实现方案，不是已交付的客户端。用户操作见[完整使用手册](Devflow配置中心完整使用手册.md)。
 
-> **版本前提：**现行契约以本次核对的新版工作树为准。文档提交不携带尚未提交的服务源码、运行配置或迁移资料；标注「新版工作树」的路径用于拿到对应实现时定位，不是这个提交中可直接使用的入口。请先核实实际运行时版本。
+> **版本前提：**以仓库技能源码和测试为现行契约。旧 GPUI 桌面源码不随本次项目源码提交；下文 `devflow-config-client/` 路径仅在保有该本地开发目录时用作参考，不是已发布的入口。
 
 ## 1. 范围与职责
 
@@ -24,14 +24,14 @@ DeepSeek Harness（DSH）→ 管理根会话、子会话和 Team，使用本机�
 | 配置 ID / `tier` | `models` 的键；方案和场景用 `tier` 引它。`label` 只是面向人的名称，`model` 才是模型 ID。三个标识不互换。 |
 | 普通子智能体 / Team | 普通子智能体由 DSH 主会话按需显式调用；如果要指定子模型，通过该子任务实际支持的选模参数或预设显式选择。Team 是 DSH **根会话**能力，不是场景属性、工作区模式或“允许自动派发”的别名。 |
 
-模型、供应商渠道和凭据按电脑独立配置，不把另一台电脑的模型表或凭据同步进来。宿主默认值（新版工作树 `skills/axns-devflow/assets/host-defaults.json`）的 `dsh.teamDefaultEnabled: true` 是通用工作流规则；[初始化脚本](../../skills/axns-devflow/scripts/init-workflow.cjs)与[增量升级流程](../../skills/axns-devflow/prompts/project-upgrade.md)按实际 DSH 环境本机应用，由默认值辅助模块（新版工作树 `skills/axns-devflow/scripts/lib/dsh-team-default.cjs`）检查支持、按需备份并只更新 Team 默认配置。预览不写；缺少已知、安全的本机入口时跳过或报告失败。升级提示词可以指示调用这个模块，但提示词本身和共享模型表都不是默认设置的持久化载体。确认写入/无需改动不代表已生效：如有写入，重新启动 DSH 后在**新根会话**核验「使用智能体团队」状态。客户端不调用该修改流程来保存项目，不读本机凭据，也不把 Team 状态显示为项目状态。
+模型、供应商渠道和凭据按电脑独立配置，不把另一台电脑的模型表或凭据同步进来。[宿主默认值](../../skills/axns-devflow/assets/host-defaults.json)的 `dsh.teamDefaultEnabled: true` 是通用工作流规则；[初始化脚本](../../skills/axns-devflow/scripts/init-workflow.cjs)与[增量升级流程](../../skills/axns-devflow/prompts/project-upgrade.md)按实际 DSH 环境本机应用，由[默认值辅助模块](../../skills/axns-devflow/scripts/lib/dsh-team-default.cjs)检查支持、按需备份并只更新 Team 默认配置。预览不写；缺少已知、安全的本机入口时跳过或报告失败。升级提示词可以指示调用这个模块，但提示词本身和共享模型表都不是默认设置的持久化载体。确认写入/无需改动不代表已生效：如有写入，重新启动 DSH 后在**新根会话**核验「使用智能体团队」状态。客户端不调用该修改流程来保存项目，不读本机凭据，也不把 Team 状态显示为项目状态。
 
 ## 2. 服务进程、项目绑定与握手（现行）
 
 | 入口 | 启动和用途 |
 | --- | --- |
 | [网页入口 `model-page.cjs`](../../skills/axns-devflow-ext-autopilot/scripts/model-page.cjs) | 终端在目标项目根运行 `node <入口>`，使用输出的 `page` 地址打开网页。默认端口 `19321`；`--port 0` 可选独立端口。非客户端握手：CLI 输出是格式化 JSON，常规启动不输出令牌。 |
-| `skills/axns-devflow-ext-autopilot/scripts/config-rest.cjs`（新版工作树） | 推荐作为开发期契约基准。用能力受限的子进程启动：可执行为 Node，参数数组为 `[入口绝对路径, "--port", "0"]`，`cwd` 为目标项目根；不再传 `--headless`。包装器默认沿用 `19321`，故客户端应显式传 `0`，不连接已有网页端口。 |
+| [技能侧 REST 入口 `config-rest.cjs`](../../skills/axns-devflow-ext-autopilot/scripts/config-rest.cjs) | 推荐作为开发期契约基准。用能力受限的子进程启动：可执行为 Node，参数数组为 `[入口绝对路径, "--port", "0"]`，`cwd` 为目标项目根；不再传 `--headless`。包装器默认沿用 `19321`，故客户端应显式传 `0`，不连接已有网页端口。 |
 | `devflow-config-client/config-service.cjs`（新版工作树） | 旧桌面开发及发布包使用；默认追加 `--port 0`，从同级 `devflow-config-client/runtime-contract/README.md`（新版工作树） 加载依赖与模板，不依赖机器上安装的技能。它与技能侧入口采用相同握手形状，但以包内实际快照行为为准。 |
 
 对两个 REST 入口，成功时 **stdout 只提供一行 UTF-8 JSON，换行终止，服务继续运行**；下一步才发 `GET /api/config`。下面只展示结构，地址和令牌均为示例；不要把启动命令直接运行到会收集 stdout 的终端或日志。
@@ -352,4 +352,4 @@ contract-tests/  临时项目夹具、协议行为、保存/回滚和打包验�
 - `dsh_native`、`dsh_team`、`default.team`、`scenarios.*.team` 和 `dsh.{child_preset,scenarios,native_reasoning_models}` 为兼容数据。`dsh.child_preset` 必须引用已有方案；`dsh.scenarios` 必须是非空、不重复的已登记场景数组；`native_reasoning_models` 只可引用 Codex/Claude Code 执行器的配置 ID，表示接受其原生强度。旧 `team` 要求布尔 `enabled`；`worktree` 如有则为布尔；开启时才允许显式 `mode: "subagent"` / `"team"` 或 `max_members`（1–32，包含 leader，`subagent` 模式不支持人数上限）。不把这些字段映射成现代页面的 Team 开关。普通方案缺省走默认分配；有旧 `team` 的例外按源码继承相应规则，例如显式覆盖为非 DSH 执行器且未给 `team` 时不沿用默认的 `team`。仅已接线的历史子级路径才消费 `dsh_children`，普通 DSH 子智能体不据此自动调用。
 - **本项目排障案例**：[根模型表](../../model-routing.json)中 `deepseek_main` 临时保留启用；历史 `dsh.child_preset` 指向 `dsh_native`，后者没有单独场景覆盖，子级场景会回退到 `deepseek_main`。即使当前可见的活动方案没有采用 DeepSeek，组合保存编译阶段仍可能因历史子级目标未启用而拒绝保存。用例应先保留草稿，只读追踪引用链；本次不禁用、不删除、不改绑、不重存本项目配置。
 - 新版常规界面不提供「自动执行入口 / 命令桥」表单、「DSH 协作」页签或旧协作预设入口。旧命令参数、Orca 互调残留仅识别为迁移资料，不是当前或推荐执行路径。当前名称「按场景使用模型」「按任务使用模型」为显示层名称，保留 `mixed`/`project_balanced` 引用，不因换名改路由；保留用户自定义显示名。不要仅为“干净”删除仍被引用的历史方案，或用模板同步完成整套迁移。
-- 完整迁移由 `axns-devflow-migrate` 处理（新版工作树 `skills/axns-devflow-migrate/SKILL.md` 及 `references/migration-playbook.md`）：只读盘点、三方差异、保留工作区/会话与任务快照、明确文件清单和备份、用户确认后的最小差异及分层验收。不让客户端在加载、选择或保存时静默迁移。
+- 完整迁移由 [axns-devflow-migrate](../../skills/axns-devflow-migrate/SKILL.md) 按[迁移手册](../../skills/axns-devflow-migrate/references/migration-playbook.md)处理：只读盘点、三方差异、保留工作区/会话与任务快照、明确文件清单和备份、用户确认后的最小差异及分层验收。不让客户端在加载、选择或保存时静默迁移。

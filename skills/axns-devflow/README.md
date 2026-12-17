@@ -84,6 +84,8 @@ node "<技能目录>/scripts/init-workflow.cjs" --project-root "<项目路径>" 
 
 加 `--dry-run` 可预览；重复执行只补缺失文件，已有文件逐字保留。初始化后先核实 `_plan/prompts/project.md`，再从 `_plan/prompts/stages.md` 选择本次阶段，真实任务放进 `_plan/process/`。没有 Node.js 时 Agent 可按模板手工生成相同结构。
 
+在支持 Team 的 DSH 内运行初始化时，会自动补齐本机基础设置：新建根会话默认开启智能体团队。重复初始化不会重复写入；预览不写入。已有项目通过项目增量升级走同一检查，无需另外输入命令。该设置不复制、合并或修改各电脑的模型、渠道或凭据，也不自动重启 DSH。不存在有效 DSH 环境或无法安全修改时会明确提示。
+
 ## 进入开发
 
 ```text

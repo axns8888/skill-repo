@@ -1,0 +1,11 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const file = path.join(__dirname, 'task_plan.md');
+let text = fs.readFileSync(file, 'utf8');
+text = text.replace('## Current Phase\n\nPhase 1', '## Current Phase\n\nPhase 5');
+text = text.replace('## Next Step\n\n建立隔离测试任务，使用当前桥配置完成一次最小真实 DSH 派发，并核对 session、takeover、进程终态与 runner 回调。', '## Next Step\n\n交付基于现有证据的通讯可行性结论，并明确真实业务验收仍需可用 DSH 凭据。');
+text = text.replace('### Phase 3: Implementation\n\n- [x] Prepare a disposable devflow task and DSH command configuration\n- [x] Run protocol and live bridge probes\n- **Status:** in_progress', '### Phase 3: Implementation\n\n- [x] Prepare a disposable devflow task and DSH command configuration\n- [x] Run protocol and live bridge probes\n- **Status:** complete');
+text = text.replace('### Phase 4: Testing & Verification\n\n- [ ] Verify runner-to-DSH communication and callback evidence\n- [ ] Verify failure/timeout/duplicate-query behavior\n- [ ] Document test results in progress.md\n- **Status:** pending', '### Phase 4: Testing & Verification\n\n- [x] Verify runner-to-DSH communication and callback evidence\n- [x] Verify failure/timeout/duplicate-query behavior\n- [x] Document test results in progress.md\n- **Status:** complete');
+text = text.replace('### Phase 5: Delivery\n\n- [ ] Review evidence and classify business feasibility\n- [ ] Deliver optimization recommendations\n- **Status:** pending', '### Phase 5: Delivery\n\n- [x] Review evidence and classify business feasibility\n- [x] Deliver optimization recommendations\n- **Status:** complete');
+fs.writeFileSync(file, text);

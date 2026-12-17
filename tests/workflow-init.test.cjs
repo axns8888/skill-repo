@@ -23,7 +23,10 @@ function fixture(t, outsideRepository = false) {
   return dir;
 }
 function run(skill, ...args) {
-  return spawnSync(process.execPath, [path.join(skill, 'scripts/init-workflow.cjs'), ...args], { encoding: 'utf8' });
+  return runWithEnv({ ...process.env, DSH_PROFILE_DIR: '' }, skill, ...args);
+}
+function runWithEnv(env, skill, ...args) {
+  return spawnSync(process.execPath, [path.join(skill, 'scripts/init-workflow.cjs'), ...args], { encoding: 'utf8', env });
 }
 function filesUnder(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
@@ -34,6 +37,27 @@ function filesUnder(dir) {
 function snapshot(root) {
   return new Map(filesUnder(root).map(file => [path.relative(root, file), fs.readFileSync(file)]));
 }
+test('initialization applies only the local DSH Team default; dry runs and replays do not write', t => {
+  const root=fixture(t),skill=path.join(repo,'skills/axns-devflow');
+  const dir=path.join(root,'profile'),modules=path.join(root,'node_modules/@deepseek-ai'),project=path.join(root,'project');
+  const install=path.join(modules,'dsh'),patch=path.join(dir,'cordis.patch.yml');
+  for(const folder of [dir,install,path.join(modules,'dsh-base'),path.join(modules,'dsh-agent-team'),project])fs.mkdirSync(folder,{recursive:true});
+  fs.writeFileSync(path.join(modules,'dsh-base/cordis.patch.yml'),"- insert:\n    - id: agent-team\n      name: '@deepseek-ai/dsh-agent-team'\n      config:\n        maxTasks: 256\n\n    - id: tool-agent-team\n");
+  fs.writeFileSync(path.join(modules,'dsh-agent-team/README.md'),'Set `defaultEnabled: true`');
+  const original="# local configuration\r\n- id: model-settings\r\n  config:\r\n    provider: local\r\n\r\n- id: agent-team\r\n  config:\r\n    maxTasks: 42\r\n    defaultEnabled: false # local\r\n";
+  fs.writeFileSync(patch,original);
+  const model=path.join(project,'model-routing.json');fs.copyFileSync(path.join(skill,'assets/model-routing.json'),model);const modelBefore=fs.readFileSync(model);
+  const env={...process.env,DSH_PROFILE_DIR:dir,DSH_INSTALL_DIR:install};
+  const run=(...args)=>runWithEnv(env,skill,'--project-root',project,...args);
+  const preview=run('--dry-run');assert.equal(preview.status,0,preview.stderr);assert.match(preview.stdout,/将开启/);assert.equal(fs.readFileSync(patch,'utf8'),original);assert.equal(fs.readdirSync(dir).length,1);
+  const first=run();assert.equal(first.status,0,first.stderr);assert.match(first.stdout,/默认值：已开启；备份/);assert.equal(fs.readFileSync(patch,'utf8'),original.replace('defaultEnabled: false','defaultEnabled: true'));
+  const backup=fs.readdirSync(dir).find(name=>name.endsWith('.bak'));assert.equal(fs.readFileSync(path.join(dir,backup),'utf8'),original);
+  const second=run();assert.equal(second.status,0,second.stderr);assert.match(second.stdout,/无需改动/);assert.equal(fs.readdirSync(dir).length,2);assert.deepEqual(fs.readFileSync(model),modelBefore);
+  const unknown="- id: agent-team\n  config: { maxTasks: 100 }\n";fs.writeFileSync(patch,unknown);const refused=run();assert.match(refused.stderr,/未应用/);assert.equal(fs.readFileSync(patch,'utf8'),unknown);assert.equal(fs.readdirSync(dir).length,2);
+  const noTeam="# comment\n- id: model-settings\n  config:\n    provider: local\n";fs.writeFileSync(patch,noTeam);
+  const added=run();assert.equal(added.status,0,added.stderr);
+  assert.equal(fs.readFileSync(patch,'utf8'),noTeam.replace('- id: model-settings',"- id: agent-team\n  name: '@deepseek-ai/dsh-agent-team'\n  config:\n    maxTasks: 256\n    defaultEnabled: true\n\n- id: model-settings"));
+});
 function assertLocalLinks(root) {
   for (const file of filesUnder(root).filter(file => file.endsWith('.md'))) {
     const text = fs.readFileSync(file, 'utf8');

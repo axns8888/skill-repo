@@ -5,8 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { snapshot, verify, install, check, inventory } = require('../scripts/skills-local.cjs');
 const cache = path.resolve(__dirname, '../.cache');
-const names = ['axns-devflow', 'axns-devflow-ext-worktree', 'axns-devflow-ext-autopilot', 'axns-copyright-gen'];
-const devflowNames = names.slice(0, 3);
+const names = ['axns-devflow', 'axns-devflow-ext-worktree', 'axns-devflow-ext-autopilot', 'axns-devflow-migrate', 'axns-copyright-gen'];
+const devflowNames = names.slice(0, 4);
 function fixture(t) {
   fs.mkdirSync(cache, { recursive: true });
   const base = fs.mkdtempSync(path.join(cache, 'skills-local-test-'));

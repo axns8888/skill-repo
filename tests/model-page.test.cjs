@@ -24,6 +24,7 @@ test('command options bind the project root to the current directory and reject 
   assert.equal(opts.projectRoot,process.cwd());
   assert.throws(()=>page.options(['--project-root','/tmp/other-project']),/用法/);
   assert.equal(page.options(['--port','0']).port,0);
+  assert.equal(page.options(['--headless']).headless,true);
 });
 test('page startup discovers the project from the current working directory',async t=>{
   const running=await page.start({port:0});
@@ -85,6 +86,20 @@ test('page saves model, reasoning and custom scene, reports new-session scope an
   const saved=await running.call('PUT',{doc,revision});assert.equal(saved.status,200);assert.equal(saved.body.applies_to,'new_sessions_only');
   const again=await running.call();assert.equal(again.body.doc.models.codex_main.reasoning,'medium');assert.equal(catalog.preview(again.body.doc,doc.active_preset,'custom_scene').route.model,'gpt-6.2-sol');
 });
+test('reasoning choices persist as metadata without changing the selected route', async t => {
+  const root=fixture(t), running=await editor(t,root), loaded=await running.call();
+  const {doc,revision}=loaded.body;
+  doc.models.codex_main.supported_reasoning=['low','medium','high','xhigh','custom'];
+  doc.models.codex_main.reasoning='high';
+  assert.equal((await running.call('PUT',{doc,revision})).status,200);
+  const reloaded=(await running.call()).body.doc;
+  assert.deepEqual(reloaded.models.codex_main.supported_reasoning,['low','medium','high','xhigh','custom']);
+  const route=catalog.preview(reloaded,reloaded.active_preset,'implementation').route;
+  assert.equal(route.reasoning,'high');
+  assert.equal(Object.hasOwn(route,'supported_reasoning'),false);
+  reloaded.models.codex_main.supported_reasoning=['high','high'];
+  assert.throws(()=>catalog.validate(reloaded),/supported_reasoning/);
+});
 test('two editors cannot overwrite each other and invalid changes preserve exact file bytes',async t=>{
   const root=fixture(t),running=await editor(t,root),a=(await running.call()).body,b=(await running.call()).body;
   a.doc.models.codex_main.reasoning='low';assert.equal((await running.call('PUT',a)).status,200);const before=fs.readFileSync(running.file);
@@ -107,6 +122,16 @@ test('loopback page rejects unauthenticated and cross-origin requests and never 
   const loaded=await running.call();assert.equal(JSON.stringify(loaded.body).includes(running.token),false);
   const response=await fetch(running.origin);assert.equal(response.status,200);assert.match(response.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);
   const html=await response.text();assert.ok(html.includes(running.token));assert.equal(html.includes('<script src='),false);
+});
+
+test('model configuration labels the executor without changing its route IDs',async t=>{
+  const running=await editor(t,fixture(t));
+  const html=await (await fetch(running.origin)).text();
+  assert.ok(html.includes('<th>模型执行器</th>'));
+  assert.ok(!html.includes('运行程序'));
+  assert.ok(html.includes("[['codex','Codex'],['claude','Claude Code'],['dsh','DSH 原生执行器']],m.executor"));
+  const {doc}=(await running.call()).body;
+  assert.deepEqual([...new Set(Object.values(doc.models).map(model=>model.executor))].sort(),['claude','codex','dsh']);
 });
 
 test('project configuration page distinguishes installation, declaration, valid config and execution',async t=>{
@@ -289,6 +314,64 @@ function pageDraft(doc) {
   context.seed=structuredClone(doc);vm.runInContext('doc=seed;render=()=>{};changed=()=>{};',context);
   return {run:source=>vm.runInContext(source,context),doc:()=>vm.runInContext('doc',context)};
 }
+test('development settings omit dispatch controls and preserve the configured adapter',async t=>{
+  const running=await editor(t,fixture(t));
+  const html=await (await fetch(running.origin)).text();
+  for(const removed of ['自动执行入口','name="adapter"','id="commandFile"','id="commandArgs"']) assert.ok(!html.includes(removed),removed);
+  assert.ok(html.includes('id="executionEnabled"'));
+  const {doc}=(await running.call()).body;
+  const page=pageDraft(doc);
+  assert.equal(page.run('preserveExecutionAdapter({}).adapter'),'session');
+  const saved=page.run("preserveExecutionAdapter({adapter:'command',commandFile:'node',commandArgs:['bridge.cjs']})");
+  assert.deepEqual(JSON.parse(JSON.stringify(saved)),{adapter:'command',commandFile:'node',commandArgs:['bridge.cjs']});
+});
+test('integration branch is shown and sent only for worktree task isolation',()=>{
+  const page=pageDraft(project.read(project.TEMPLATE));
+  page.run("globalThis.fields={worktreeEnabled:{checked:false},autopilotEnabled:{},executionEnabled:{},integrationBranchField:{},integrationBranch:{value:'develop',selectedOptions:[{}]},modelAssociationField:{}};document.getElementById=id=>fields[id];routingAssociated=()=>false;syncRoutingControls=()=>{};resizeAreas=()=>{};radioValue=()=>'';info={autopilot:{}};");
+  assert.equal(page.run('updateProjectFields();fields.integrationBranchField.hidden'),true);
+  assert.equal(page.run("Object.hasOwn(projectSettingsPayload(),'integrationBranch')"),false);
+  assert.equal(page.run('fields.worktreeEnabled.checked=true;updateProjectFields();fields.integrationBranchField.hidden'),false);
+  assert.equal(page.run('projectSettingsPayload().integrationBranch'),'develop');
+  assert.throws(()=>page.run("fields.integrationBranch.value='';projectSettingsPayload()"),/请选择项目中已存在的本地集成分支/);
+});
+test('model routing uses the project plan independently of task worktree mode',async t=>{
+  const running=await editor(t,fixture(t));
+  const html=await (await fetch(running.origin)).text();
+  assert.ok(html.includes('Devflow 任务如何选择模型'));
+  assert.ok(!html.includes('name="associationMode"'));
+  const {doc}=(await running.call()).body;
+  const page=pageDraft(doc);
+  page.run("globalThis.fields={worktreeEnabled:{checked:false},autopilotEnabled:{},executionEnabled:{},integrationBranchField:{},integrationBranch:{value:'main',selectedOptions:[{}]},modelAssociationField:{}};document.getElementById=id=>fields[id];globalThis.routing='session';radioValue=name=>name==='modelRouting'?routing:'';syncRoutingControls=()=>{};resizeAreas=()=>{};info={autopilot:{},projectSettings:{model_association:{workspace_mode:'worktree'}}};");
+  assert.equal(page.run('updateProjectFields();fields.modelAssociationField.hidden'),true);
+  assert.equal(page.run('projectSettingsPayload().modelAssociation'),null);
+  assert.equal(page.run("routing='project';updateProjectFields();fields.modelAssociationField.hidden"),false);
+  assert.equal(page.run('projectSettingsPayload().modelAssociation.workspace_mode'),'worktree');
+  assert.equal(page.run('projectSettingsPayload().modelAssociation.preset'),doc.active_preset);
+  assert.equal(page.run('info.projectSettings.model_association=null;projectSettingsPayload().modelAssociation.workspace_mode'),'single');
+  assert.equal(page.run('fields.worktreeEnabled.checked=true;projectSettingsPayload().modelAssociation.preset'),doc.active_preset);
+});
+test('project diagnostics are the default read-only table and historical collaboration is migration-only',async t=>{
+  const running=await editor(t,fixture(t));
+  const html=await (await fetch(running.origin)).text();
+  const scene=html.split('id="scenePanel"')[1].split('</section>')[0];
+  assert.ok(!scene.includes('id="defaultTeam"'));
+  assert.ok(!html.includes('id="collaborationPanel"'));
+  assert.ok(!html.includes('data-view="collaboration"'));
+  assert.ok(!html.includes('value="collaboration"'));
+  assert.ok(!html.includes('id="legacyAssociation"'));
+  assert.ok(html.includes('data-view="diagnostics" aria-current="page"'));
+  const diagnostics=html.split('id="diagnosticsPanel"')[1].split('</section>')[0];
+  assert.ok(diagnostics.includes('<tbody id="autopilotStates">')&&!diagnostics.includes('<input'));
+  const {doc}=(await running.call()).body;const page=pageDraft(doc);
+  assert.equal(page.run("isLegacyPreset('dsh_native')&&isLegacyPreset('dsh_team')&&!isLegacyPreset('mixed')"),true);
+  const copy=page.run("globalThis.source={label:'example',default:{tier:'d',team:{enabled:true,mode:'team'}},scenarios:{a:{tier:'c',team:{enabled:false}},b:{team:{enabled:false,worktree:true}}}};modelPlanCopy(source)");
+  assert.deepEqual(JSON.parse(JSON.stringify(copy)),{label:'example',default:{tier:'d'},scenarios:{a:{tier:'c'}}});
+  assert.equal(page.run('source.default.team.mode'), 'team');
+  assert.equal(page.run("presetDisplayName('project_balanced',{label:'dsh&Orca'})"),'按任务使用模型');
+  assert.equal(page.run("presetDisplayName('mixed',{label:'按场景混用模型'})"),'按场景使用模型');
+  assert.ok(html.includes('axns-devflow-migrate'));
+  assert.throws(()=>page.run("guardRaw=()=>{};routingAssociated=()=>true;choosePreset('dsh_team')"),/迁移技能/);
+});
 test('visual capability survives editor save and remains outside executable route payloads',async t=>{
   const root=fixture(t),running=await editor(t,root),loaded=(await running.call()).body;
   loaded.doc.models.codex_main.supports_vision=true;loaded.doc.models.claude_main.supports_vision=false;
@@ -325,11 +408,14 @@ test('DSH worktree choices survive save, inherit independently from collaboratio
   saved.presets.dsh_native.scenarios.planning={tier:'codex_main'};assert.equal(catalog.preview(saved,'dsh_native','planning').team,null);
   saved.presets.dsh_native.default.team.worktree='on';assert.throws(()=>catalog.validate(saved),/worktree/);
 });
-test('switching DSH modes preserves worktree while removing obsolete Team member limits',()=>{
-  const draft=pageDraft(project.read(project.TEMPLATE));
-  draft.run("doc.presets.project_balanced.default.team={enabled:true,mode:'team',max_members:3,worktree:true};setTeam(doc.presets.project_balanced.default,'team');");
-  assert.deepEqual(JSON.parse(JSON.stringify(draft.doc().presets.project_balanced.default.team)),{enabled:true,mode:'team',worktree:true});
-  draft.run("setTeam(doc.presets.project_balanced.default,'off');");assert.equal(draft.doc().presets.project_balanced.default.team.worktree,true);
+test('opening the new editor and saving other changes preserves an active historical preset',async t=>{
+  const running=await editor(t,fixture(t)), loaded=(await running.call()).body;
+  loaded.doc.active_preset='dsh_team';
+  const before=structuredClone(loaded.doc.presets.dsh_team);
+  loaded.doc.notes=[...(loaded.doc.notes??[]),'model-only edit'];
+  assert.equal((await running.call('PUT',loaded)).status,200);
+  const {doc}=(await running.call()).body;
+  assert.equal(doc.active_preset,'dsh_team');assert.deepEqual(doc.presets.dsh_team,before);
 });
 
 

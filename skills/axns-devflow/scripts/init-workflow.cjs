@@ -5,6 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const models = require('./lib/model-project.cjs');
+const { reportDshTeamDefault } = require('./lib/dsh-team-default.cjs');
 
 function options(argv) {
   const result = {};
@@ -129,6 +130,7 @@ function initialize(opts) {
     console.log(`${opts.dryRun ? '将创建' : '创建'} ${relative}`);
   }
   console.log(`${opts.dryRun ? '预览' : '完成'}：${created} 个新文件，保留 ${skipped} 个已有文件。项目：${root}`);
+  reportDshTeamDefault(opts.dryRun);
   console.log('下一步：核实 _plan/prompts/project.md，选择 _plan/prompts/stages.md 中的阶段指令。');
   console.log('执行接入：按 _plan/guides/execution-setup.md 填写能力分工，选择 _plan/templates 的 session/Orca 示例；默认不启用执行，DSH 非必选。');
   console.log('更新技能后：使用 _plan/prompts/project-upgrade.md 执行项目增量升级，或在配置中心检查模板更新。');

@@ -1,5 +1,5 @@
 
-extensions: [autopilot, worktree]
+extensions: [autopilot]
 task_workspace: single
 
 integration_branch: main

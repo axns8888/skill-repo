@@ -187,7 +187,7 @@ node "<扩展目录>/scripts/runner.cjs" progress --project "<项目>" --id "<ta
 [执行方式与模型场景](references/execution-modes.md) 提供直接 DSH 自动接续、Orca 可选承载、单文件成员场景配置、原生推理强度限制与运行期上下文计量。使用 `scripts/execution-guide.cjs` 生成离线交互报告，可按实际需求对照两条路径。直接 DSH 创建后台 headless 新会话，当前不自动替换 Desktop 可见标签；程序验证与真实模型业务推理分别记录。
 
 
-项目配置页：先进入目标项目目录，再运行 `node <扩展目录>/scripts/model-page.cjs`。页面以当前目录识别项目，不使用 `--project-root`。打开页面只读；可显式保存项目声明、单工作区/worktree 选项、autopilot execution 配置和可选的工作区模式-模型预设关联。项目设置与模型表统一保存；关联预设在各分区同步，保存后用于新会话。启用 execution 需单独勾选并二次确认；保存不会创建任务或派发。适配器状态不代表账号或真实平台已验证。项目模型表初始化由宿主Devflow提供。
+项目配置页：先进入目标项目目录，再运行 `node <扩展目录>/scripts/model-page.cjs`。GPUI 客户端源码位于仓库根目录 `devflow-config-client/`；当前仍为开发中，服务暂时依赖本扩展，尚无已验证的随技能安装产物。页面和客户端都以明确项目目录识别配置，不使用 `--project-root` 注入页面路径。打开页面只读；可显式保存项目声明、单工作区/worktree 选项、autopilot execution 配置和可选的工作区模式-模型预设关联。项目设置与模型表统一保存；关联预设在各分区同步，保存后用于新会话。启用 execution 需单独勾选并二次确认；保存不会创建任务或派发。适配器状态不代表账号或真实平台已验证。项目模型表初始化由宿主Devflow提供。
 
 
 ## 使用端跟进技能与模板更新

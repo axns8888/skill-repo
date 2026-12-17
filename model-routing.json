@@ -7,8 +7,8 @@
     "渠道名称已按用户指定设置为 Codex、Claude Code；Claude 模型名仍待填写，填写后再设 enabled=true。",
     "presets.default 为该预设的默认模型；presets.scenarios 中仅填写需要例外处理的场景。",
     "直接修改 active_preset 选择 codex_only、claude_only、deepseek_only、mixed、dsh_native、dsh_team；dsh_native 使用普通原生子智能体，dsh_team 使用实验性Team。修改只作用于后续新会话。",
-    "DSH原生子智能体可直接调配多线任务，不要求Orca。按当前上下文总量、下一动作成本和执行状态判断继续、派发fresh子会话或交接主会话；不按单条消息大小决定换窗。",
-    "DSH 原生多线调配无需 Orca；独立启动可用 DSH 自身入口。若选 Orca 桥自动更换主进程，需要配置 --dsh-bin；实际推理需对应渠道可用。",
+    "按任务能力选择工具组合，DSH 是可选执行工具；原生子任务不能代替新根会话与持续调度。自动换窗采用已核实的会话提供者，无需先接通 DSH。",
+    "本工作流使用 DeepSeek Harness 管理会话。模型路由只决定任务使用的执行器和模型，不切换运行宿主。",
     "若直接编辑本文件后出现校验错误，调度会停止派发；可先用 model-config.cjs show/preview 检查。",
     "dsh 配置只在纯DSH普通subagent会话中生成场景工具。child_preset选择成员使用的预设；native_reasoning_models明确允许外部Codex/Claude Code沿用原生强度，不代表与reasoning字段一致。",
     "擅长能力与范围是常用模板的角色分工；搜索取决于开发工具与权限，图像识别沿用已声明值，不代表本机真实调用或效果已验证。"
@@ -21,7 +21,7 @@
       "enabled": true,
       "executor": "codex",
       "provider": "Codex",
-      "model": "gpt-6.1-sol",
+      "model": "gpt-6.2-sol",
       "reasoning": "high",
       "supports_vision": true,
       "strengths": [
@@ -30,15 +30,20 @@
         "writing",
         "review"
       ],
-      "strengths_description": "模板主力：日常编码、局部重构、故障分析、测试和代码复核；搜索依赖执行工具开放，视觉输入按本配置声明。"
+      "strengths_description": "模板主力：日常编码、局部重构、故障分析、测试和代码复核；搜索依赖执行工具开放，视觉输入按本配置声明。",
+      "supported_reasoning": [
+        "low",
+        "medium",
+        "high"
+      ]
     },
     "claude_main": {
       "label": "Claude",
       "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。",
-      "enabled": true,
-      "executor": "claude",
+      "enabled": false,
+      "executor": "dsh",
       "provider": "Claude Code",
-      "model": "deepseek-v4-pro",
+      "model": "claude-haiku-5.5",
       "reasoning": "high",
       "supports_vision": false,
       "strengths": [
@@ -47,7 +52,12 @@
         "writing",
         "review"
       ],
-      "strengths_description": "模板深度分析与复核角色：需求分析、后端编码、代码审查和技术文档；当前配置为 DeepSeek Pro 渠道，不接收图像任务。"
+      "strengths_description": "模板深度分析与复核角色：需求分析、后端编码、代码审查和技术文档；当前配置为 DeepSeek Pro 渠道，不接收图像任务。",
+      "supported_reasoning": [
+        "low",
+        "medium",
+        "high"
+      ]
     },
     "deepseek_main": {
       "label": "DeepSeek",
@@ -64,15 +74,19 @@
         "search",
         "writing"
       ],
-      "strengths_description": "模板资料与轻量执行角色：联网资料调查、内容归纳、文档整理、常规编码与接口分析；搜索和图像输入依赖实际渠道及工具。"
+      "strengths_description": "模板资料与轻量执行角色：联网资料调查、内容归纳、文档整理、常规编码与接口分析；搜索和图像输入依赖实际渠道及工具。",
+      "supported_reasoning": [
+        "low",
+        "medium"
+      ]
     },
     "plan_astra": {
       "label": "计划 · Plan",
       "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。",
       "enabled": true,
-      "executor": "codex",
+      "executor": "dsh",
       "provider": "Codex",
-      "model": "gpt-6.2-astra",
+      "model": "gpt-6.3-astra",
       "reasoning": "high",
       "supports_vision": true,
       "strengths": [
@@ -82,14 +96,18 @@
         "writing",
         "review"
       ],
-      "strengths_description": "模板计划角色：架构分析、复杂方案权衡、任务拆分、跨模块依赖梳理和证据复核；适合先形成可执行计划。"
+      "strengths_description": "模板计划角色：架构分析、复杂方案权衡、任务拆分、跨模块依赖梳理和证据复核；适合先形成可执行计划。",
+      "supported_reasoning": [
+        "medium",
+        "high"
+      ]
     },
     "execute_sol": {
       "label": "执行 · Exec",
       "enabled": true,
-      "executor": "codex",
+      "executor": "dsh",
       "provider": "Codex",
-      "model": "gpt-6.1-sol",
+      "model": "gpt-6.2-sol",
       "reasoning": "high",
       "supports_vision": true,
       "strengths": [
@@ -98,13 +116,17 @@
         "review"
       ],
       "strengths_description": "模板实现角色：按既定方案编码、接口联调、错误处理、测试与回归修复；复杂架构决策优先交给计划角色。",
-      "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。"
+      "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。",
+      "supported_reasoning": [
+        "medium",
+        "high"
+      ]
     },
     "simple_flash": {
       "label": "基础 · Easy",
       "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。",
       "enabled": true,
-      "executor": "codex",
+      "executor": "dsh",
       "provider": "deepseek-official",
       "model": "gpt-6.1-terra",
       "supports_vision": true,
@@ -112,14 +134,18 @@
         "coding",
         "writing"
       ],
-      "strengths_description": "模板基础角色：范围清晰的小修复、格式整理、样例补充及轻量验收清单核对；复杂方案、跨模块安全复核应升级处理。"
+      "strengths_description": "模板基础角色：范围清晰的小修复、格式整理、样例补充及轻量验收清单核对；复杂方案、跨模块安全复核应升级处理。",
+      "supported_reasoning": [
+        "medium",
+        "high"
+      ]
     },
     "other": {
       "label": "其他 · Other",
       "enabled": true,
       "executor": "dsh",
       "provider": "Codex",
-      "model": "deepseek-v4.1-flash",
+      "model": "gpt-6.1-terra",
       "supports_vision": true,
       "strengths": [
         "reasoning",
@@ -127,7 +153,30 @@
         "writing"
       ],
       "strengths_description": "模板补充角色：资料搜索、长文本归纳、文档和交接材料、低风险编码及轻量检查；用于补充主力模型的工作量。",
-      "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。"
+      "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。",
+      "supported_reasoning": [
+        "high",
+        "medium"
+      ]
+    },
+    "magpie_wb": {
+      "label": "magpie·wb",
+      "enabled": true,
+      "executor": "dsh",
+      "provider": "wb",
+      "model": "group/never-stuck",
+      "supported_reasoning": [
+        "medium",
+        "high"
+      ],
+      "strengths": [
+        "coding",
+        "reasoning",
+        "search",
+        "review"
+      ],
+      "supports_vision": true,
+      "strengths_description": "模板通用角色：按既定方案编码、接口联调、错误处理、测试与回归修复；资料搜索、长文本归纳、文档和交接材料、低风险编码及轻量检查;范围清晰的小修复、格式整理、样例补充及轻量验收清单核对；复杂方案、跨模块安全复核应升级处理。"
     }
   },
   "scenarios": {
@@ -297,7 +346,7 @@
     },
     "deepseek_only": {
       "label": "DeepSeek",
-      "description": "通过 DSH 执行，默认关闭团队。独立入口与 Orca 自动桥均可使用，需先确认所选渠道的本机凭据可用。",
+      "description": "通过 DSH 执行，默认关闭团队。使用前需确认所选渠道的本机凭据可用。",
       "default": {
         "tier": "deepseek_main",
         "team": {
@@ -307,8 +356,8 @@
       "scenarios": {}
     },
     "mixed": {
-      "label": "混合智能体团队",
-      "description": "示例分工：默认 Codex，方案和复核用 Claude，文档用 DSH；可自行改为其他分配。",
+      "label": "按场景使用模型",
+      "description": "默认使用 Codex；复核和文档使用 Claude，资料调研使用 DSH。具体分配以场景配置为准。",
       "default": {
         "tier": "codex_main"
       },
@@ -317,10 +366,10 @@
           "tier": "plan_astra"
         },
         "review": {
-          "tier": "claude_main"
+          "tier": "execute_sol"
         },
         "documentation": {
-          "tier": "claude_main"
+          "tier": "simple_flash"
         },
         "implementation": {
           "tier": "codex_main"
@@ -329,7 +378,7 @@
           "tier": "simple_flash"
         },
         "research": {
-          "tier": "deepseek_main"
+          "tier": "other"
         },
         "coordination": {
           "tier": "plan_astra"
@@ -338,22 +387,22 @@
           "tier": "codex_main"
         },
         "api_integration": {
-          "tier": "deepseek_main"
+          "tier": "execute_sol"
         },
         "quick_fix": {
           "tier": "simple_flash"
         },
         "acceptance": {
-          "tier": "claude_main"
+          "tier": "execute_sol"
         },
         "intake": {
-          "tier": "claude_main"
+          "tier": "other"
         }
       }
     },
     "dsh_native": {
       "label": "DSH 原生子智能体",
-      "description": "使用DSH原生subagent、send_message、list_agents、interrupt_agent调配独立短任务；无需Orca。是否换新会话由上下文总量和执行状态决定。",
+      "description": "使用DSH原生subagent、send_message、list_agents、interrupt_agent调配独立短任务。是否换新会话由上下文总量和执行状态决定。",
       "default": {
         "tier": "deepseek_main",
         "team": {
@@ -376,8 +425,8 @@
       "scenarios": {}
     },
     "project_balanced": {
-      "label": "dsh&Orca",
-      "description": "Orca承载执行，按任务复杂度分配用户提供的三个模型；DSH仅在分配到它时作为具体执行端。",
+      "label": "按任务使用模型",
+      "description": "为计划、实现、复核和轻量场景分配不同模型配置；此方案不选择运行宿主。",
       "default": {
         "tier": "execute_sol"
       },

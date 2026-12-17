@@ -1,0 +1,63 @@
+{
+  "checked_at": "2026-12-15T14:01:20+08:00",
+  "scope": "Orca CLI to native DSH chat launch and result readback",
+  "versions": {
+    "orca_app": "1.4.306",
+    "dsh_cli": "0.3.0-rc.2",
+    "node": "v26.15.0"
+  },
+  "cli": {
+    "command": "orca.exe",
+    "resolved": "<本机 Orca 可执行文件>",
+    "skills_get_orchestration": "available",
+    "skills_get_orca_cli": "available",
+    "agent_launch_help": "available",
+    "agent_installed": [
+      "claude",
+      "codex",
+      "dsh"
+    ]
+  },
+  "runtime": {
+    "state": "ready",
+    "reachable": true,
+    "connection_state": "connected",
+    "desktop_window_status": "available",
+    "runtime_id": "<runtime-B>"
+  },
+  "workspace": {
+    "path": "<当次仓库主检出目录>",
+    "worktree_id": "<worktree-B>",
+    "branch": "refs/heads/main",
+    "head": "3806806e691fe2dfc385359a79572f08e5dd8c70",
+    "workspace": "main"
+  },
+  "launch": {
+    "agent": "dsh",
+    "surface": "chat",
+    "outcome": "structured",
+    "session_id": "<session-B>",
+    "handle": "<handle-B>",
+    "worktree_id_matches_current": true,
+    "prompt_delivery": "journaled",
+    "operation_id": "<operation-B>"
+  },
+  "readback": {
+    "agent_state": "done",
+    "transport_session_read": true,
+    "business_probe": "unverified",
+    "error_code": "MISSING_CREDENTIAL",
+    "error": "deepseek-official has no API key",
+    "probe_marker": "not returned",
+    "files_modified_by_probe": false
+  },
+  "regression": {
+    "command": "node --test --test-concurrency=1 tests/orca-controller.test.cjs tests/dsh-direct.test.cjs tests/dsh-controller.test.cjs",
+    "passed": 39,
+    "failed": 0,
+    "skipped": 0
+  },
+  "conclusion": "Orca runtime handshake, DSH agent discovery, structured launch, worktree identity, and session readback passed. DSH model/business execution remains unverified because the deepseek-official provider credential is missing.",
+  "historical_note": "The earlier runtime_access_denied/EPERM record is superseded for this check; the current runtime returned ready/reachable/connected.",
+  "repository_copy": "保留历史探针结果；本机路径和会话标识已脱敏。"
+}

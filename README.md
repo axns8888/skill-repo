@@ -10,6 +10,7 @@
 | [axns-config-dsh-multica-runtime](skills/axns-config-dsh-multica-runtime/README.md) | `0.1.0` | 多台 Windows 电脑配置、检查、安装、验证或回退 Multica 原生 DSH runtime | 固定来源的可审查构建包、本机备份与逐机验收；不代替凭据配置或 Agent 绑定 |
 | [axns-ops-bt](skills/axns-ops-bt/README.md) | `1.0.0-rc.1` | 宝塔面板运维、网站部署与接口兼容性修复 | 只读 API 诊断、三级执行流程及脱敏修复记录 |
 | [axns-devflow](skills/axns-devflow/README.md) | `1.0.0-rc.8` | 不限语言、框架和应用形态的项目开发、修复与任务交接 | 通用开发工作流、目录初始化脚本、阶段提示词、项目与任务模板 |
+| [axns-devflow-migrate](skills/axns-devflow-migrate/SKILL.md) | 迁移工具 | 已在使用 Devflow 的项目升级到当前工作流基线 | 安全迁移步骤、旧协作预设处理、验证和回滚 |
 | [axns-devflow-ext-worktree](skills/axns-devflow-ext-worktree/README.md) | `1.0.0-rc.4` | 项目显式启用后的多任务窗口隔离与协调 | worktree 生命周期、共享登记、修改权校验、项目模型表维护及独立快照 |
 | [axns-devflow-ext-autopilot](skills/axns-devflow-ext-autopilot/README.md) | `1.0.0-rc.12` | 项目显式启用后的任务巡检与调度建议 | 只读判定、配置中心、可选执行层、互斥领取与证据回调 |
 | [axns-ui-img2vue](skills/axns-ui-img2vue/README.md) | `1.0.0-rc.1` | 单图、批量设计图转 Vue 3，或按图修改已有页面 | 页面与组件、多状态整合、素材复用及验证结果；由当前会话模型直接完成 |

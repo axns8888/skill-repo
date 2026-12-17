@@ -22,7 +22,7 @@
 .radio-choice input[type=radio] { flex-shrink: 0; width: 17px; height: 17px; min-height: 17px; margin: 3px 0 0; accent-color: var(--blue); }
 .radio-choice span { min-width: 0; overflow-wrap: anywhere; }
 .radio-choice small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
-.association-options { max-height: 350px; overflow: auto; padding: 4px; margin: -4px; }
+#modelAssociationField > div { min-width: 0; }
 .default-model-field { align-items: start; }
 .default-model-field label { padding-top: 9px; }
 .route-id { margin-top: 5px; }
@@ -55,15 +55,17 @@
 
 #templateDialog,#upgradeDialog{border:1px solid var(--line);border-radius:10px;padding:0;width:min(1050px,calc(100% - 24px));max-height:calc(100% - 32px);color:inherit}
 #templateDialog::backdrop,#upgradeDialog::backdrop{background:#152b4a75}.template-body{padding:20px;display:grid;gap:16px}.template-controls,.template-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.template-controls label{display:flex;gap:8px;align-items:center}.template-meta{white-space:pre-line;padding:12px 14px;background:var(--soft);border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}.template-list{display:grid;gap:12px}.template-entry{border:1px solid var(--line);border-radius:7px;padding:14px;min-width:0}.template-entry>label{display:flex;align-items:flex-start;gap:10px;color:#243448;cursor:pointer}.template-entry>label input{flex:none;margin-top:4px}.template-entry strong{overflow-wrap:anywhere}.template-kind{display:block;color:var(--muted);font-size:12px}.template-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.template-values pre,.template-entry details pre{margin:6px 0 0;padding:10px;background:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto;font:13px/1.6 Consolas,"Microsoft YaHei",monospace}.template-values small{color:var(--muted)}.template-actions{position:sticky;bottom:0;background:white;border-top:1px solid var(--line);padding:16px 20px}.template-actions .primary{margin-left:auto}#upgradeText{width:100%;min-height:300px;max-height:52vh;resize:vertical;font:14px/1.8 "Microsoft YaHei UI",sans-serif}#templateMessage,#upgradeMessage{min-height:1.5em}button:disabled{cursor:default;opacity:.6}@media(max-width:600px){.template-values{grid-template-columns:1fr}.template-actions .primary{margin-left:0}.template-controls label{width:100%;justify-content:space-between}.template-body{padding:14px}.template-actions{padding:14px}}
+.diagnostic-table{width:100%;table-layout:fixed}.diagnostic-table th:first-child{width:42%}.diagnostic-table th,.diagnostic-table td{text-align:left;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:600px){.diagnostic-table tbody{display:table-row-group}.diagnostic-table tbody>tr:not(.row-details):not(.empty){display:table-row}.diagnostic-table tbody>tr>td{display:table-cell;padding:12px}.diagnostic-table tbody>tr>td::before{display:none}}
 </style></head><body>
-<header><div><h1>项目配置中心</h1><p>分别管理开发模式、自动执行与模型路由</p></div><div class="tag">Devflow · Orca 执行优先</div></header>
+<header><div><h1>项目配置中心</h1><p>分别管理开发模式、自动执行与模型路由</p></div><div class="tag">Devflow</div></header>
 <main><div class="workspace-context"><span>当前项目</span><strong id="project">正在读取项目…</strong><details class="project-info"><summary>配置说明</summary><p>项目与模型配置统一保存。保存后用于后续新会话。</p><p id="sharedWarning"></p></details></div>
-<nav class="workspace-nav" aria-label="配置区域"><button data-view="model" aria-current="page">模型配置</button><button data-view="project">项目开发配置</button><button data-view="scene">场景&模型</button><button data-view="stage">阶段与应用方式</button><button data-view="advanced">导入 / JSON</button></nav>
-<label class="mobile-nav field"><span>配置区域</span><select id="viewSelect" aria-label="切换配置区域"><option value="model">模型配置</option><option value="project">项目开发配置</option><option value="scene">场景&模型</option><option value="stage">阶段与应用方式</option><option value="advanced">导入 / JSON</option></select></label>
-<div class="workspace-toolbar"><div class="model-tools" hidden><label for="preset">应用方式</label><select id="preset" aria-label="应用预设"></select><button type="button" id="comparePresets" aria-haspopup="dialog">对比应用方式</button><span id="dirty" class="badge">已加载</span></div><span id="settingsStatus" class="status" role="status" hidden>设置将在显式保存后写入项目。</span><span class="spacer"></span><button type="button" id="templateUpdates" aria-haspopup="dialog">检查模板更新</button><button type="button" id="upgradePrompt" aria-haspopup="dialog">升级提示词</button><button id="reload">重新加载</button><button id="export">导出草稿</button><button id="saveProjectSettings" class="primary" hidden>保存项目开发配置</button><button id="save" class="primary">保存模型配置</button></div>
+<nav class="workspace-nav" aria-label="配置区域"><button data-view="diagnostics" aria-current="page">项目状态</button><button data-view="model">模型配置</button><button data-view="project">开发配置</button><button data-view="scene">场景&模型</button><button data-view="stage">阶段与模型方案</button><button data-view="advanced">导入 / JSON</button></nav>
+<label class="mobile-nav field"><span>配置区域</span><select id="viewSelect" aria-label="切换配置区域"><option value="diagnostics">项目状态</option><option value="model">模型配置</option><option value="project">开发配置</option><option value="scene">场景&模型</option><option value="stage">阶段与模型方案</option><option value="advanced">导入 / JSON</option></select></label>
+<div class="workspace-toolbar"><div class="model-tools" hidden><label for="preset">模型方案</label><select id="preset" aria-label="应用预设"></select><button type="button" id="comparePresets" aria-haspopup="dialog">对比模型方案</button><span id="dirty" class="badge">已加载</span></div><span id="settingsStatus" class="status" role="status" hidden>设置将在显式保存后写入项目。</span><span class="spacer"></span><button type="button" id="templateUpdates" aria-haspopup="dialog">检查模板更新</button><button type="button" id="upgradePrompt" aria-haspopup="dialog">升级提示词</button><button id="reload">重新加载</button><button id="export">导出草稿</button><button id="saveProjectSettings" class="primary" hidden>保存开发配置</button><button id="save" class="primary">保存模型配置</button></div>
 <div id="status" class="status" role="status" aria-live="polite"></div>
 <dialog id="presetDialog" aria-labelledby="presetDialogTitle">
-  <div class="dialog-title"><div><h2 id="presetDialogTitle">对比应用方式</h2><p class="note">应用方式是一组模型分配规则。选用后进入草稿，保存模型配置后用于新会话。</p></div><button type="button" id="closePresetDialog" autofocus>关闭</button></div>
+  <div class="dialog-title"><div><h2 id="presetDialogTitle">对比模型方案</h2><p class="note">模型方案是一组场景与模型的分配规则。选用后进入草稿，保存模型配置后用于新会话。</p></div><button type="button" id="closePresetDialog" autofocus>关闭</button></div>
   <div class="preset-compare" id="presetComparison"></div>
 </dialog>
 <dialog id="templateDialog" aria-labelledby="templateTitle">
@@ -82,58 +84,48 @@
   <div class="template-body"><textarea id="upgradeText" readonly aria-label="项目升级提示词正文"></textarea><div id="upgradeMessage" class="status" role="status" aria-live="polite"></div></div>
   <div class="template-actions"><button type="button" id="downloadUpgradePrompt">下载提示词</button><button type="button" id="copyUpgradePrompt" class="primary">复制提示词</button></div>
 </dialog>
-<section class="panel workspace-panel" id="projectPanel" hidden aria-labelledby="projectSettingsTitle"><div class="panel-title"><h2 id="projectSettingsTitle">项目开发配置</h2><span>开发模式、执行入口与模型关联分别设置</span></div><div class="panel-body">
-<div class="toggle-grid"><label class="toggle" for="worktreeEnabled"><span><strong>新任务使用 worktree 隔离</strong><small>默认关闭；仅确有隔离需要时显式启用，模式会写入 AGENTS.md task_workspace</small></span><input id="worktreeEnabled" type="checkbox"></label><label class="toggle" for="autopilotEnabled"><span><strong>启用 autopilot</strong><small>允许项目使用任务巡检和阶段推进建议</small></span><input id="autopilotEnabled" type="checkbox"></label><label class="toggle" for="executionEnabled"><span><strong>允许自动派发</strong><small>平台唤醒后可派发已登记的任务，需启用 autopilot</small></span><input id="executionEnabled" type="checkbox"></label></div>
+<section class="panel workspace-panel" id="projectPanel" hidden aria-labelledby="projectSettingsTitle"><div class="panel-title"><h2 id="projectSettingsTitle">开发配置</h2><span>开发模式与模型关联分别设置</span></div><div class="panel-body">
+<div class="toggle-grid"><label class="toggle" for="worktreeEnabled"><span><strong>为新任务创建独立工作区（Git worktree）</strong><small>关闭：在当前检出目录开发。开启：从所选集成分支为新任务创建独立工作区。只影响之后登记的任务，不移动已有任务，也不改变模型。</small></span><input id="worktreeEnabled" type="checkbox"></label><label class="toggle" for="autopilotEnabled"><span><strong>启用 autopilot</strong><small>允许项目使用任务巡检和阶段推进建议</small></span><input id="autopilotEnabled" type="checkbox"></label><label class="toggle" for="executionEnabled"><span><strong>允许自动派发</strong><small>平台唤醒后可派发已登记的任务，需启用 autopilot</small></span><input id="executionEnabled" type="checkbox"></label></div>
 <div class="project-settings-stack">
-  <section class="setting-group" aria-labelledby="executionSettingsTitle">
-    <h3 id="executionSettingsTitle">自动执行入口</h3>
-    <div class="form-grid">
-      <div class="field settings-field" role="radiogroup" aria-labelledby="adapterLabel" aria-describedby="adapterHelp">
-        <span id="adapterLabel">执行适配器</span>
-        <div class="radio-options">
-          <label class="radio-choice"><input type="radio" name="adapter" value="session" checked><span><strong>当前平台会话</strong><small>由已经启动的 Orca 或 DSH 自动化会话领取并执行阶段工单。</small></span></label>
-          <label class="radio-choice"><input type="radio" name="adapter" value="command"><span><strong>命令桥</strong><small>由调度器调用桥接程序，启动并查询执行工单的新会话。</small></span></label>
-          <p class="note" id="adapterHelp">首次配置入口时，请同时启用 autopilot。平台定时唤醒需在平台上配置。</p>
-        </div>
-      </div>
-      <div class="form-grid" id="commandFields" hidden>
-        <label class="field" for="commandFile"><span>可执行文件</span><input id="commandFile" placeholder="例如 node 或桥接程序的完整路径"></label>
-        <label class="field field-top" for="commandArgs"><span>命令参数</span><textarea id="commandArgs" rows="3" spellcheck="false" aria-describedby="commandHelp" placeholder='例如 ["bridge.cjs"]'></textarea></label>
-        <p class="note" id="commandHelp">按顺序填写 JSON 字符串数组。没有参数时填写 <code>[]</code>。</p>
-      </div>
-    </div>
-  </section>
   <section class="setting-group" aria-labelledby="workspaceSettingsTitle">
-    <h3 id="workspaceSettingsTitle">工作区与模型关联</h3>
-    <div class="settings-layout"><div class="form-grid">
-      <div class="field settings-field"><label for="integrationBranch">集成分支</label><div>
+    <h3 id="workspaceSettingsTitle">工作区与模型选择</h3>
+    <div class="form-grid">
+      <div class="field settings-field" id="integrationBranchField" hidden><label for="integrationBranch">集成分支</label><div>
         <select id="integrationBranch" aria-describedby="branchHelp branchStatus"></select>
-        <p class="note" id="branchHelp">启用项目 worktree 隔离后，验收通过的任务合入这个分支。可以提前选好并保存。</p>
+        <p class="note" id="branchHelp">新任务从此分支创建；验收通过后合回此分支。</p>
         <p class="note" id="branchStatus" role="status"></p>
       </div></div>
       <div class="field settings-field" role="radiogroup" aria-labelledby="associationModeLabel" aria-describedby="associationHelp">
-        <span id="associationModeLabel">关联工作区模式</span>
+        <span id="associationModeLabel">Devflow 任务如何选择模型</span>
         <div class="radio-options">
-          <label class="radio-choice"><input type="radio" name="associationMode" value="" checked><span><strong>不建立关联</strong><small>沿用执行会话的模型，停用按场景切换；场景配置保留为只读。</small></span></label>
-          <label class="radio-choice"><input type="radio" name="associationMode" value="single"><span><strong>单工作区</strong><small>为直接在当前检出目录开发的模式记录一个模型预设。</small></span></label>
-          <label class="radio-choice"><input type="radio" name="associationMode" value="worktree"><span><strong>worktree</strong><small>为按任务使用独立 Git 工作区的模式记录一个模型预设。</small></span></label>
-          <p class="note" id="associationHelp">关联模型预设与“场景&模型”“阶段与应用方式”共享同一项配置。工作区模式不决定是否自动派发。</p>
+          <label class="radio-choice"><input type="radio" name="modelRouting" value="session" checked><span><strong>使用会话当前模型</strong><small>不使用项目模型表按场景选模型；已有场景配置保留，可查看。</small></span></label>
+          <label class="radio-choice"><input type="radio" name="modelRouting" value="project"><span><strong>按项目方案选择模型</strong><small>Devflow 根据任务场景，从所选方案查找模型配置；没有单独分配的场景使用默认模型。</small></span></label>
+          <p class="note" id="associationHelp">两种工作区使用同一规则。此项不创建工作区，也不启用自动派发。</p>
         </div>
       </div>
-    </div><div>
       <div class="field settings-field" id="modelAssociationField" hidden>
-        <span id="modelAssociationLabel">关联模型预设</span><div id="modelAssociation" class="radio-options association-options" role="radiogroup" aria-labelledby="modelAssociationLabel"></div>
+        <span id="modelAssociationLabel">项目模型方案</span>
+        <div>
+          <div id="modelAssociation" class="radio-options" role="radiogroup" aria-labelledby="modelAssociationLabel" aria-describedby="modelAssociationHelp"></div>
+          <p id="legacyPresetNotice" class="routing-notice" role="status" hidden></p>
+          <p class="note" id="modelAssociationHelp">选择包含默认模型和场景分配的方案，与“阶段与模型方案”共享同一选择。保存后用于后续新会话，不更换正在运行的会话模型。</p>
+        </div>
       </div>
-    </div></div>
+    </div>
   </section>
 
-</div><details class="diagnostics"><summary>开发模式与执行状态</summary><section class="panel" aria-labelledby="autopilotTitle"><div class="panel-title"><h2 id="autopilotTitle">开发模式与执行状态</h2><span>独立于下方模型与场景配置</span></div><div class="panel-body"><p class="note">开发模式（手动或自动调度、单工作区或 worktree）与模型路由是独立配置。切换开发模式不会更换模型；切换模型预设也不会启用调度。两者只有在你明确建立关联时才联动。</p><div id="autopilotStates" class="state-grid" aria-live="polite"></div><p id="autopilotDetail" class="note"></p><p class="note">“平台入口”仅表示配置中选择的适配器类型；不代表本机账号已登录、平台可达或真实派发已验收。项目声明与执行开关需在对应配置中分别明确启用。</p></div></section>
-<div class="project-paths"><p id="file"></p><small id="scope"></small></div></details></div></section>
-<section class="panel workspace-panel" id="modelPanel"><div class="panel-title"><h2>模型配置</h2><span>名称、ID 和模型参数可直接编辑</span></div><div class="panel-body"><p class="note">直接填写名称、ID 和模型；“执行工具”指定运行模型的执行器（Codex、Claude Code、DSH）；CLI 指 Bash、PowerShell 等终端执行方式；Orca、Multica 等开发工具的接入能力需分别核实。渠道与推理强度在“设置”中编辑。能力和擅长范围在“设置”中维护。</p></div><div class="table-search"><label class="field"><span>搜索模型</span><input id="modelSearch" type="search" placeholder="按名称、配置 ID 或模型ID 搜索"></label><span id="modelCount" class="note"></span></div><div class="scroll"><table class="model-table"><thead><tr><th>启用</th><th>显示名称</th><th>配置 ID</th><th>执行工具</th><th>模型ID</th><th>设置</th></tr></thead><tbody id="models"></tbody></table></div><form id="addModel" class="add"><label><span>模型 ID</span><input name="id" required pattern="[a-z][a-z0-9_-]{0,63}" placeholder="例如 project_claude"></label><label><span>显示名称</span><input name="label" required maxlength="128" placeholder="例如 项目 Claude"></label><button>添加模型</button><span class="note">默认保留 Codex、Claude 和 DeepSeek；新增模型先禁用，填好参数后再启用。</span></form></section>
-<section class="panel workspace-panel" id="scenePanel" hidden><div class="panel-title"><h2>场景&模型</h2><span>模型分配直接生效于草稿，保存后用于新会话</span></div><p class="routing-notice" id="sceneReadOnly" hidden>当前未关联模型预设，沿用执行会话的模型，场景分配仅供查看。请先在“项目开发配置”中选择关联工作区模式与模型预设。</p><fieldset id="sceneEditor" class="editor-fields"><div class="defaults"><div class="field default-model-field"><label for="defaultModel">默认任务模型</label><div><select id="defaultModel"></select><p class="note route-id" id="defaultModelId"></p></div></div><label class="field" for="defaultTeam"><span>DSH 智能体协作</span><select id="defaultTeam"></select></label><label class="field" for="defaultWorktree"><span>DSH worktree</span><select id="defaultWorktree"></select></label></div><div class="panel-body"><p class="note">DSH 智能体协作与原生 worktree 可以独立控制。分配 DSH 模型后，展开场景行即可设置；项目 worktree 隔离在“项目开发配置”中维护。</p></div><div class="table-search"><label class="field"><span>搜索场景</span><input id="sceneSearch" type="search" placeholder="按场景名称或 ID 搜索"></label><span id="sceneCount" class="note"></span></div><div class="scroll"><table class="scene-table"><thead><tr><th>场景名称</th><th>场景 ID</th><th>分配模型</th><th>使用边界 / DSH 设置</th></tr></thead><tbody id="scenes"></tbody></table></div><form id="addScene" class="add"><label><span>场景 ID</span><input name="id" required pattern="[a-z][a-z0-9_-]{0,63}" placeholder="例如 database_migration"></label><label><span>场景名称</span><input name="label" required maxlength="128" placeholder="例如 数据库迁移"></label><label><span>使用边界</span><input name="description" required maxlength="2000" placeholder="何时使用这个场景"></label><button>添加项目场景</button></form><div class="panel-body template-picker"><label class="field" for="sceneTemplate"><span>常见项目场景</span><select id="sceneTemplate"><option value="database_migration">数据库迁移（计划模型）</option><option value="security_review">安全复核（计划模型）</option><option value="frontend_implementation">前端实现（执行模型）</option><option value="api_integration">接口联调（执行模型）</option><option value="deployment">部署准备（执行模型）</option></select></label><button id="addTemplate">加入当前项目</button></div></fieldset></section>
-<section class="panel workspace-panel" id="stagePanel" hidden><div class="panel-title"><h2>项目阶段与应用方式</h2><span>设置阶段场景，定制当前应用方式</span></div><div class="panel-body"><div class="preset-summary" id="activePresetSummary"></div><div id="presetFields" class="preset-fields"></div><p class="note">阶段自动使用这里关联的场景。任务或短工单可以用 launch.scenario 指定自定义场景；优先级沿用 Devflow 的任务与工单覆盖规则。</p><div id="stages" class="stage-grid"></div><form id="addPreset" class="add"><label><span>新应用方式 ID</span><input name="id" required pattern="[a-z][a-z0-9_-]{0,63}" placeholder="例如 project_frontend"></label><label><span>显示名称</span><input name="label" required maxlength="128" placeholder="例如 前端项目配置"></label><button>复制当前方式并切换</button></form></div></section>
+</div></div></section>
+<section class="panel workspace-panel" id="diagnosticsPanel" aria-labelledby="autopilotTitle">
+  <div class="panel-title"><h2 id="autopilotTitle">项目状态</h2><span>只读检查 · 已保存配置</span></div>
+  <div class="panel-body"><p class="note">这张表只说明项目当前配置，不代表任务正在执行，也不检查 DSH 团队或子智能体开关。</p>
+  <table class="diagnostic-table"><thead><tr><th scope="col">检查项</th><th scope="col">当前状态</th></tr></thead><tbody id="autopilotStates"><tr><td colspan="2">正在读取项目状态…</td></tr></tbody></table>
+  <p id="autopilotDetail" class="note" role="status"></p><div class="project-paths"><p id="file"></p><small id="scope"></small></div></div>
+</section>
+<section class="panel workspace-panel" id="modelPanel" hidden><div class="panel-title"><h2>模型配置</h2><span>逐项填写模型路由与能力声明</span></div><div class="panel-body"><p class="note">本项目由 DeepSeek Harness 管理会话。模型执行器决定由哪套执行器处理模型配置，不改变宿主。自动派发在“开发配置”中设置；保存本页不会启动会话。</p><details><summary>各字段如何使用</summary><p><strong>启用 enabled：</strong>允许路由引用此配置，不代表账号或模型已验证。<br><strong>显示名称 label：</strong>仅供页面识别，与供应商 ID 无关。<br><strong>配置 ID：</strong>模型表内引用键，场景和预设通过 tier 引用；不是供应商或模型 ID。<br><strong>模型执行器 executor：</strong>选择运行本模型会话的执行器：Codex、Claude Code 或 DSH 原生执行器。这里不选择运行宿主，也不填写启动命令。<br><strong>模型 ID model：</strong>填写所选程序和供应商实际接受的模型标识。<br><strong>供应商 ID provider：</strong>填写所选程序使用的供应商标识；填写当前执行器实际接受的渠道标识；DSH 使用已登记的 provider。<br><strong>可选强度 supported_reasoning：</strong>多选仅记录人工确认的支持范围；默认强度 reasoning 每次启动只传一个值，留空则使用程序原有设置。medium 是常见拼写，具体以渠道为准。<br><strong>能力、图像识别及擅长范围：</strong>用于场景匹配提示，是人工声明，不验证实际权限或效果。</p><p>如需自动领取已登记的 Devflow 工单，在“开发配置”中设置；模型表本身不会发起任务。</p></details></div><div class="table-search"><label class="field"><span>搜索模型</span><input id="modelSearch" type="search" placeholder="按名称、配置 ID 或模型ID 搜索"></label><span id="modelCount" class="note"></span></div><div class="scroll"><table class="model-table"><thead><tr><th>启用</th><th>显示名称</th><th>配置 ID</th><th>模型执行器</th><th>模型ID</th><th>设置</th></tr></thead><tbody id="models"></tbody></table></div><form id="addModel" class="add"><label><span>配置 ID</span><input name="id" required pattern="[a-z][a-z0-9_-]{0,63}" placeholder="例如 project_claude"></label><label><span>显示名称</span><input name="label" required maxlength="128" placeholder="例如 项目 Claude"></label><button>添加模型</button><span class="note">默认保留 Codex、Claude 和 DeepSeek；新增模型先禁用，填好参数后再启用。</span></form></section>
+<section class="panel workspace-panel" id="scenePanel" hidden><div class="panel-title"><h2>场景&模型</h2><span>模型分配直接生效于草稿，保存后用于新会话</span></div><p class="routing-notice" id="sceneReadOnly" hidden>当前使用会话模型，场景分配仅供查看。要编辑并使用场景分配，请在“开发配置”中选择“按项目方案选择模型”。</p><fieldset id="sceneEditor" class="editor-fields"><div class="defaults"><div class="field default-model-field"><label for="defaultModel">默认任务模型</label><div><select id="defaultModel"></select><p class="note route-id" id="defaultModelId"></p></div></div></div><div class="table-search"><label class="field"><span>搜索场景</span><input id="sceneSearch" type="search" placeholder="按场景名称或 ID 搜索"></label><span id="sceneCount" class="note"></span></div><div class="scroll"><table class="scene-table"><thead><tr><th>场景名称</th><th>场景 ID</th><th>分配模型</th><th>使用边界</th></tr></thead><tbody id="scenes"></tbody></table></div><form id="addScene" class="add"><label><span>场景 ID</span><input name="id" required pattern="[a-z][a-z0-9_-]{0,63}" placeholder="例如 database_migration"></label><label><span>场景名称</span><input name="label" required maxlength="128" placeholder="例如 数据库迁移"></label><label><span>使用边界</span><input name="description" required maxlength="2000" placeholder="何时使用这个场景"></label><button>添加项目场景</button></form><div class="panel-body template-picker"><label class="field" for="sceneTemplate"><span>常见项目场景</span><select id="sceneTemplate"><option value="database_migration">数据库迁移（计划模型）</option><option value="security_review">安全复核（计划模型）</option><option value="frontend_implementation">前端实现（执行模型）</option><option value="api_integration">接口联调（执行模型）</option><option value="deployment">部署准备（执行模型）</option></select></label><button id="addTemplate">加入当前项目</button></div></fieldset></section>
+<section class="panel workspace-panel" id="stagePanel" hidden><div class="panel-title"><h2>项目阶段与模型方案</h2><span>设置阶段场景，定制当前模型方案</span></div><div class="panel-body"><div class="preset-summary" id="activePresetSummary"></div><div id="presetFields" class="preset-fields"></div><p class="note">阶段自动使用这里关联的场景。任务或短工单可以用 launch.scenario 指定自定义场景；优先级沿用 Devflow 的任务与工单覆盖规则。</p><div id="stages" class="stage-grid"></div><form id="addPreset" class="add"><label><span>新模型方案 ID</span><input name="id" required pattern="[a-z][a-z0-9_-]{0,63}" placeholder="例如 project_frontend"></label><label><span>显示名称</span><input name="label" required maxlength="128" placeholder="例如 前端项目配置"></label><button>复制模型分配并切换</button></form></div></section>
 <section class="panel workspace-panel" id="advanced" hidden><div class="panel-title"><h2>导入 / JSON</h2><span>与表格共用当前草稿</span></div><div class="panel-body"><div><p class="note">表格、页面草稿和 JSON 使用同一份数据。JSON 修改后先应用到表格，再保存到文件。可以继续在编辑器中直接修改磁盘上的 JSON；页面保存会检查文件是否被其他窗口改过。</p><textarea id="json" class="json" spellcheck="false" aria-label="配置 JSON"></textarea><div class="bar"><button id="applyJson">应用 JSON 到表格</button><label><span>导入模型表</span><input id="import" type="file" accept=".json,application/json"></label></div></div></div></section>
-<footer>项目与模型配置统一保存，用于后续新会话。Orca 承载执行，DSH 提供模型会话及原生智能体协作。</footer></main>
+<footer>项目与模型配置统一保存，用于后续新会话。运行宿主由实际会话或平台接入决定，不由模型方案选择。</footer></main>
 <datalist id="reasonings"><option value="low"><option value="medium"><option value="high"><option value="xhigh"></datalist>
 <script>
 'use strict';
@@ -148,25 +140,13 @@ function node(tag, text) { const n = document.createElement(tag); if(text !== un
 function select(options, value, onChange, label) { const s = node('select'); if(label) s.setAttribute('aria-label',label); for(const [id,text] of options) { const o=node('option',text);o.value=id;s.append(o); } s.value=value;s.addEventListener('change',()=>onChange(s.value));return s; }
 function input(value, onChange, label) { const n=node('input');n.value=value ?? '';n.setAttribute('aria-label',label);n.addEventListener('input',()=>{onChange(n.value);changed();});return n; }
 const modelText = m => m ? m.label+' · '+(m.model || '未填写模型ID')+(m.enabled?'':'（禁用）') : '未指定';
-const modelOptions = (current) => Object.entries(doc.models).filter(([id,m])=>!['codex_only','claude_only'].includes(doc.active_preset)||m.executor===(doc.active_preset==='codex_only'?'codex':'claude')||id===current).map(([id,m])=>[id,modelText(m)+(id===current&&['codex_only','claude_only'].includes(doc.active_preset)&&m.executor!==(doc.active_preset==='codex_only'?'codex':'claude')?'（与应用方式不匹配）':'')]);
+const modelOptions = (current) => Object.entries(doc.models).filter(([id,m])=>!['codex_only','claude_only'].includes(doc.active_preset)||m.executor===(doc.active_preset==='codex_only'?'codex':'claude')||id===current).map(([id,m])=>[id,modelText(m)+(id===current&&['codex_only','claude_only'].includes(doc.active_preset)&&m.executor!==(doc.active_preset==='codex_only'?'codex':'claude')?'（与模型方案不匹配）':'')]);
 const capabilityLabels = {coding:'编码能力',reasoning:'分析推理',vision:'图像识别',search:'搜索能力',writing:'文档写作',review:'代码复核'};
 function missingCapabilities(model, scenario){return (scenario.required_capabilities??[]).filter(id=>id==='vision'?!model?.supports_vision:!model?.strengths?.includes(id));}
 function matchText(model,scenario){const required=scenario.required_capabilities??[];if(!required.length)return '未设置能力要求';const missing=missingCapabilities(model,scenario);return missing.length?'待确认：'+missing.map(id=>capabilityLabels[id]).join('、'):'已声明符合要求';}
 function capabilityField(label,control){const group=node('div');group.className='field wide-field field-top';group.append(node('span',label),control);return group;}
 function capabilityControls(item,key,choices,label){const wrap=node('div');wrap.className='capability-options';wrap.setAttribute('role','group');wrap.setAttribute('aria-label',label);for(const id of choices){const box=node('input'),choice=node('label');box.type='checkbox';box.checked=id==='vision'&&key==='strengths'?!!item.supports_vision:(item[key]??[]).includes(id);box.setAttribute('aria-label',label+' '+capabilityLabels[id]);choice.append(box,node('span',capabilityLabels[id]));box.addEventListener('change',()=>{if(id==='vision'&&key==='strengths'){item.supports_vision=box.checked;changed();render();return;}const selected=new Set(item[key]??[]);if(box.checked)selected.add(id);else selected.delete(id);if(selected.size)item[key]=[...selected];else delete item[key];changed();render();});wrap.append(choice);}return wrap;}
 const sceneOptions = () => Object.entries(doc.scenarios).map(([id,s])=>{const preset=doc.presets[doc.active_preset],tier=preset.scenarios?.[id]?.tier??preset.default.tier;return [id,s.label+' · '+(doc.models[tier]?.model||'未填写模型ID')];});
-const teamOptions = [['inherit','继承默认'],['off','关闭'],['subagent','普通子智能体'],['team','Team 智能体团队']];
-function teamValue(team) { return !team?'inherit':!team.enabled?'off':team.mode==='subagent'?'subagent':'team'; }
-function setTeam(selection,value){
-  const worktree=selection.team?.worktree;
-  if(value==='inherit'){delete selection.team;return;}
-  selection.team={...(value==='off'?{enabled:false}:value==='subagent'?{enabled:true,mode:'subagent'}:{enabled:true,mode:'team'}),...(worktree===undefined?{}:{worktree})};
-}
-function setWorktree(selection,value,fallback){
-  selection.team??=structuredClone(fallback??{enabled:false});
-  if(value==='inherit')delete selection.team.worktree;else selection.team.worktree=value==='on';
-}
-const worktreeOptions=[['inherit','沿用 DSH 原生配置'],['off','关闭原生 worktree'],['on','允许原生 worktree']];
 function checkCell(value,label,onChange){const td=node('td'),wrap=node('label'),n=node('input');td.className='check-cell';n.type='checkbox';n.checked=!!value;n.setAttribute('aria-label',label);wrap.title=label;wrap.append(n);td.append(wrap);n.addEventListener('change',()=>{onChange(n.checked);changed();});return td;}
 function modelReferences(id){const refs=[];for(const [pid,p] of Object.entries(doc.presets)){if(p.default.tier===id)refs.push(p.label+' · 默认任务模型');for(const [sid,selection] of Object.entries(p.scenarios??{}))if(selection.tier===id)refs.push(p.label+' · '+(doc.scenarios[sid]?.label??sid));}if(doc.dsh?.native_reasoning_models?.includes(id))refs.push('DSH 原生推理模型');return refs;}
 function deleteModel(id){if(BUILTIN_MODELS.includes(id))throw Error('默认模型不能删除');const refs=modelReferences(id);if(refs.length)throw Error('该模型仍被引用，请先修改以下配置：'+refs.join('、'));delete doc.models[id];openRows.models.delete(id);changed();}
@@ -188,7 +168,7 @@ function renameId(kind,oldId,newId){
 }
 function idCell(kind,id,fixed=false){const td=node('td'),n=node('input');td.className='id-cell';n.value=id;n.setAttribute('aria-label',id+' 配置 ID');n.readOnly=fixed;if(fixed)n.title='内置配置 ID 固定，其他参数可编辑';else n.addEventListener('change',()=>{try{guardRaw();const next=n.value;renameId(kind,id,next);if(next!==id){if(openRows[kind].delete(id))openRows[kind].add(next);setTimeout(()=>render({from:id,to:next}),0);}}catch(error){n.value=id;status(error.message,'error');}});td.append(n);if(fixed&&kind==='scenarios')td.append(node('small','内置场景 ID'));return td;}
 const openRows = { models: new Set(['codex_main']), scenarios: new Set(['planning']) };
-let currentView = 'model';
+let currentView='diagnostics';
 function resizeAreas(root=document){for(const area of root.querySelectorAll('textarea:not(#json)'))if(area.getClientRects().length){area.style.height='auto';area.style.height=Math.max(84,area.scrollHeight+2)+'px';}}
 function field(label, control, wide = false) { const n=node('label');n.className='field'+(wide?' wide-field field-top':'');n.append(node('span',label),control);return n; }
 function detailsRow(kind,id,columns,label,build) {
@@ -210,9 +190,10 @@ function filterRows(kind) {
 function showView(view) {
   if(rawDirty&&view!=='advanced'&&view!=='project'){status('JSON 草稿有修改，请先在“导入 / JSON”应用修改。','error');$('viewSelect').value=currentView;return;}
   currentView=view;$('viewSelect').value=view;
-  for(const id of ['project','model','scene','stage','advanced'])$(id==='advanced'?id:id+'Panel').hidden=id!==view;
+  for(const id of ['diagnostics','project','model','scene','stage','advanced'])$(id==='advanced'?id:id+'Panel').hidden=id!==view;
   for(const button of document.querySelectorAll('[data-view]')){if(button.dataset.view===view)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}
-  const project=view==='project';document.querySelector('.model-tools').hidden=project||view==='model';$('settingsStatus').hidden=!project;$('saveProjectSettings').hidden=!project;$('save').hidden=project;$('export').hidden=project;
+  const project=view==='project',readOnly=view==='diagnostics';
+  document.querySelector('.model-tools').hidden=readOnly||project||view==='model';$('settingsStatus').hidden=!project;$('saveProjectSettings').hidden=!project;$('save').hidden=project||readOnly;$('export').hidden=project||readOnly;
   if(doc)render();
   window.scrollTo({top:0,behavior:'instant'});
 }
@@ -235,7 +216,7 @@ function defaultRouteText(preset) {
 function presetDetails(id, preset, showDescription = true) {
   const fragment = document.createDocumentFragment();
   const descriptions = [
-    ['适用场景', presetUseCase(id, preset) || '可在“阶段与应用方式”补充适用任务。'],
+    ['适用场景', presetUseCase(id, preset) || '可在“阶段与模型方案”补充适用任务。'],
     ['方式说明', preset.description || '请填写这套方式的分工说明。'],
   ];
   for (const [label, text] of showDescription ? descriptions : []) {
@@ -243,21 +224,14 @@ function presetDetails(id, preset, showDescription = true) {
     line.append(node('strong', label), document.createTextNode(text));
     fragment.append(line);
   }
-  const toolInfo = {codex_only:'Codex CLI、VS Code、PyCharm 等支持 Codex 的工具；与 Codex 执行环境绑定',claude_only:'Claude Code、VS Code、PyCharm 等支持 Claude Code 的工具；与 Claude Code 执行环境绑定',deepseek_only:'DSH；与 DSH 执行环境绑定',mixed:'按模型所配置的执行器运行；CLI 表示 Bash/PowerShell 终端，开发工具接入需另行核实',dsh_native:'DSH；与 DSH 原生子智能体功能绑定',dsh_team:'DSH；与 DSH Team 功能绑定',project_balanced:'按模型所配置的执行器运行；DSH、Multica、Orca 按需选择，Multica 自动派发桥尚未提供'};
-  if (showDescription) { const tools=node('p'); tools.append(node('strong','开发工具'),document.createTextNode(toolInfo[id] || '取决于所分配模型的执行工具，可通过命令行或兼容的开发工具调用')); fragment.append(tools); }
+
   const model = doc.models[preset.default.tier];
   const route = node('p');
   route.append(node('strong', '默认任务模型'), document.createTextNode((model?.label ?? '未配置') + ' · '), node('code', defaultRouteText(preset)));
   if (model && !model.enabled) route.append(document.createTextNode(' · 未启用'));
-  if (model?.executor === 'dsh') {
-    const teamMode = { inherit: '沿用 DSH 配置', off: '关闭', subagent: '普通子智能体', team: 'Team 智能体团队' }[teamValue(preset.default.team)];
-    route.append(document.createTextNode(' · 协作 ' + teamMode));
-    if (preset.default.team?.max_members) {
-      route.append(document.createTextNode('（人数上限仅兼容旧版 DSH Team）'));
-    }
-  }
+
   fragment.append(route);
-  const overrides = Object.entries(preset.scenarios ?? {}).filter(([, selection]) => selection.tier || selection.team);
+  const overrides = Object.entries(preset.scenarios ?? {}).filter(([, selection]) => selection.tier && selection.tier !== preset.default.tier);
   if (!overrides.length) {
     const line = node('p', '所有场景沿用默认分配。');
     line.className = 'note';
@@ -293,10 +267,10 @@ function renderPresetSummary() {
   $('activePresetSummary').replaceChildren(presetDetails(id, doc.presets[id], false));
 }
 function renderPresetComparison() {
-  $('presetComparison').replaceChildren(...Object.entries(doc.presets).map(([id, preset]) => {
+  $('presetComparison').replaceChildren(...Object.entries(doc.presets).filter(([id])=>!isLegacyPreset(id)||id===doc.active_preset).map(([id, preset]) => {
     const card = node('article');
     card.className = 'preset-card';
-    const title = node('h3', preset.label);
+    const title = node('h3', presetDisplayName(id,preset));
     if (id === doc.active_preset) {
       const tag = node('span', '当前草稿');
       tag.className = 'badge';
@@ -318,11 +292,12 @@ function renderPresetComparison() {
 }
 function choosePreset(id) {
   guardRaw();
-  if(!routingAssociated())throw Error('请先在项目开发配置中关联模型预设');
+  if(!routingAssociated())throw Error('请先在开发配置中选择“按项目方案选择模型”');
+  if(isLegacyPreset(id))throw Error('历史协作方案请通过迁移技能处理');
   doc.active_preset = id;
   changed();
   render();
-  status('已切换草稿应用方式。保存后用于新会话。');
+  status('已切换草稿模型方案。保存后用于新会话。');
 }
 function radioValue(name) {
   return document.querySelector(`input[name="${name}"]:checked`)?.value ?? '';
@@ -330,7 +305,7 @@ function radioValue(name) {
 function setRadio(name, value) {
   for (const radio of document.querySelectorAll(`input[name="${name}"]`)) radio.checked = radio.value === value;
 }
-function routingAssociated(){return !!radioValue('associationMode');}
+function routingAssociated(){return radioValue('modelRouting')==='project';}
 function syncRoutingControls(){
   const associated=routingAssociated();
   $('sceneEditor').disabled=!associated;$('sceneReadOnly').hidden=associated;
@@ -338,14 +313,32 @@ function syncRoutingControls(){
   for(const control of $('stagePanel').querySelectorAll('input,select,textarea,button'))control.disabled=!associated;
 }
 function updateProjectFields() {
+  $('integrationBranchField').hidden = !$('worktreeEnabled').checked;
   $('modelAssociationField').hidden = !routingAssociated();
   syncRoutingControls();
-  $('commandFields').hidden = radioValue('adapter') !== 'command';
   resizeAreas($('projectPanel'));
+}
+const isLegacyPreset = id => id==='dsh_native'||id==='dsh_team';
+function presetDisplayName(id,preset){
+  const old={mixed:['混合智能体团队','按场景混用模型'],project_balanced:['dsh&Orca','按任务角色分配模型']};
+  return old[id]?.includes(preset.label)?({mixed:'按场景使用模型',project_balanced:'按任务使用模型'}[id]):preset.label;
+}
+function routeSummary(preset){
+  const model=doc.models[preset.default.tier];
+  const executor={codex:'Codex',claude:'Claude Code',dsh:'DSH 原生执行器'}[model?.executor];
+  const count=Object.values(preset.scenarios??{}).filter(route=>route.tier&&route.tier!==preset.default.tier).length;
+  return '默认：'+(model?.model||model?.label||'未填写')+(executor?' · '+executor:'')+(model&&!model.enabled?'（未启用）':'')+' · '+(count?count+' 个场景使用不同模型':'所有场景使用默认模型');
+}
+function modelPlanCopy(preset){
+  const cloned=structuredClone(preset);
+  delete cloned.default.team;
+  for(const [id,route] of Object.entries(cloned.scenarios??{})){delete route.team;if(!route.tier)delete cloned.scenarios[id];}
+  return cloned;
 }
 function renderAssociation() {
   const selected = doc.active_preset;
-  $('modelAssociation').replaceChildren(...Object.entries(doc.presets).map(([id, preset]) => {
+  const entries=Object.entries(doc.presets);
+  const makeOption=([id,preset])=>{
     const option = node('label');
     option.className = 'radio-choice';
     const radio = node('input');
@@ -355,10 +348,13 @@ function renderAssociation() {
     radio.checked = id === selected;
     radio.addEventListener('change',act(()=>choosePreset(id)));
     const copy = node('span');
-    copy.append(node('strong', preset.label), node('small', presetUseCase(id, preset) || preset.description));
+    copy.append(node('strong', presetDisplayName(id,preset)), node('small', routeSummary(preset)));
     option.append(radio, copy);
     return option;
-  }));
+  };
+  $('modelAssociation').replaceChildren(...entries.filter(([id])=>!isLegacyPreset(id)).map(makeOption));
+  const notice=$('legacyPresetNotice');notice.hidden=!isLegacyPreset(selected);
+  notice.textContent=notice.hidden?'':'当前项目仍在使用历史协作预设，已保留原配置。请使用 axns-devflow-migrate 检查迁移。';
 }
 function renderBranches(state) {
   const select = $('integrationBranch');
@@ -388,38 +384,38 @@ function render(renamed) {
   const active=document.activeElement;let focusLabel=active?.getAttribute('aria-label');if(renamed&&focusLabel?.startsWith(renamed.from+' '))focusLabel=renamed.to+focusLabel.slice(renamed.from.length);
   const focusId=active?.id,selectionStart=active?.selectionStart,selectionEnd=active?.selectionEnd;
   const preset=doc.presets[doc.active_preset];
-  $('preset').replaceChildren(...Object.entries(doc.presets).map(([id,p])=>new Option(p.label,id)));$('preset').value=doc.active_preset;
+  const entries=Object.entries(doc.presets);
+  const options=list=>list.map(([id,p])=>new Option(presetDisplayName(id,p),id));
+  const current=doc.active_preset;
+  const retained=isLegacyPreset(current)?new Option('当前历史方案（待迁移）',current,true,true):null;
+  if(retained)retained.disabled=true;
+  $('preset').replaceChildren(...(retained?[retained]:[]),...options(entries.filter(([id])=>!isLegacyPreset(id))));$('preset').value=current;
   const defaults=select(modelOptions(preset.default.tier),preset.default.tier,v=>{preset.default.tier=v;if(doc.models[v].executor!=='dsh')delete preset.default.team;changed();render();},'默认模型');defaults.id='defaultModel';defaults.setAttribute('aria-describedby','defaultModelId');$('defaultModel').replaceWith(defaults);
   $('defaultModelId').replaceChildren(document.createTextNode('模型ID '),node('code',defaultRouteText(preset)));
-  const dt=select(teamOptions.filter(([id])=>id!=='inherit'),teamValue(preset.default.team)==='inherit'?'off':teamValue(preset.default.team),v=>{setTeam(preset.default,v);changed();render();},'默认DSH协作');dt.id='defaultTeam';dt.disabled=doc.models[preset.default.tier]?.executor!=='dsh';$('defaultTeam').replaceWith(dt);
-  const dw=select(worktreeOptions,preset.default.team?.worktree===undefined?'inherit':preset.default.team.worktree?'on':'off',v=>{setWorktree(preset.default,v);changed();render();},'默认 DSH worktree');dw.id='defaultWorktree';dw.disabled=dt.disabled;$('defaultWorktree').replaceWith(dw);
   const scenes=$('scenes');scenes.replaceChildren();
   for(const [id,s] of Object.entries(doc.scenarios).sort(([a],[b])=>(REQUIRED.includes(a)?REQUIRED.indexOf(a):100)-(REQUIRED.includes(b)?REQUIRED.indexOf(b):100))) {
     const own=preset.scenarios?.[id],selection={...preset.default,...own},m=doc.models[selection.tier],tr=node('tr');tr.dataset.scenario=id;
     const td=node('td');td.append(input(s.label,v=>s.label=v,id+' 场景名称'));if(REQUIRED.includes(id)){const badge=node('span','必备场景');badge.className='required';td.append(badge);}tr.append(td,idCell('scenarios',id,REQUIRED.includes(id)));
     const route=node('td');route.append(select([['inherit','继承默认模型 · '+matchText(doc.models[preset.default.tier],s)],...modelOptions(own?.tier).map(([modelId,label])=>[modelId,label+' · '+matchText(doc.models[modelId],s)])],own?.tier??'inherit',v=>{const choice=(preset.scenarios??={})[id]??={};if(v==='inherit')delete choice.tier;else choice.tier=v;if(doc.models[v==='inherit'?preset.default.tier:v]?.executor!=='dsh')delete choice.team;changed();render();},id+' 分配模型'));route.append(node('small','当前：'+modelText(m)+' · 推理 '+(m?.reasoning||'原生')));const match=node('small',(s.required_capabilities?.length?'要求：'+s.required_capabilities.map(id=>capabilityLabels[id]).join('、')+' · ':'')+matchText(m,s));match.className='capability-note'+(missingCapabilities(m,s).length?' pending':'');route.append(match);tr.append(route);
-    const detail=detailsRow('scenarios',id,4,m?.executor==='dsh'?'说明 / DSH 设置':'编辑使用边界',content=>{
+    const detail=detailsRow('scenarios',id,4,'编辑使用边界',content=>{
       const desc=node('textarea');desc.value=s.description??'';desc.rows=3;desc.setAttribute('aria-label',id+' 使用边界');desc.addEventListener('input',()=>{s.description=desc.value;changed();});content.append(field('使用边界',desc,true));content.append(capabilityField('能力要求',capabilityControls(s,'required_capabilities',Object.keys(capabilityLabels),id+' 能力要求')));const requirements=node('p','搜索能力取决于模型与开发工具的组合；待确认只表示模型配置未声明，不阻止分配。');requirements.className='note';content.append(requirements);
-      if(m?.executor==='dsh'){
-        content.append(field('DSH 智能体协作',select(teamOptions,teamValue(own?.team),v=>{setTeam((preset.scenarios??={})[id]??={},v);changed();render();},id+' DSH协作')));
-        content.append(field('DSH worktree',select([['inherit','继承默认 / 原生配置'],...worktreeOptions.slice(1)],own?.team?.worktree===undefined?'inherit':own.team.worktree?'on':'off',v=>{setWorktree((preset.scenarios??={})[id]??={},v,preset.default.team);changed();render();},id+' DSH worktree')));
-        const effectiveTeam=own?.team??preset.default.team,effectiveWorktree=own?.team?.worktree??preset.default.team?.worktree;
-        const mode=teamValue(effectiveTeam);content.append(node('p','当前 DSH：'+({inherit:'原生配置',off:'关闭智能体协作',subagent:'普通子智能体',team:'Team 智能体团队'}[mode])+'；worktree：'+(effectiveWorktree===undefined?'沿用原生配置':effectiveWorktree?'允许':'关闭')));content.lastChild.className='note';
-      }
     });tr.append(detail.td);scenes.append(tr,detail.row);
   }
   const models=$('models');models.replaceChildren();
   for(const [id,m] of Object.entries(doc.models)) {
     const tr=node('tr');tr.dataset.model=id;tr.append(checkCell(m.enabled,id+' 启用',v=>{m.enabled=v;render();}));
     let td=node('td');td.append(input(m.label,v=>m.label=v,id+' 显示名称'));tr.append(td,idCell('models',id,BUILTIN_MODELS.includes(id)));
-    td=node('td');td.append(select([['codex','Codex CLI'],['claude','Claude Code'],['dsh','DSH']],m.executor,v=>{m.executor=v;changed();render();},id+' 执行工具'));tr.append(td);
+    td=node('td');td.append(select([['codex','Codex'],['claude','Claude Code'],['dsh','DSH 原生执行器']],m.executor,v=>{m.executor=v;changed();render();},id+' 模型执行器'));tr.append(td);
     td=node('td');td.append(input(m.model,v=>m.model=v,id+' model'));tr.append(td);
     const detail=detailsRow('models',id,6,'设置',content=>{
-      content.append(field('渠道',input(m.provider,v=>m.provider=v,id+' provider')));
-      const reasoning=input(m.reasoning,v=>{if(v)m.reasoning=v;else delete m.reasoning;},id+' reasoning');reasoning.setAttribute('list','reasonings');reasoning.placeholder='留空使用渠道原生设置';content.append(field('推理强度',reasoning));
+      content.append(field('供应商 ID',input(m.provider,v=>m.provider=v,id+' provider')));
+      const reasoning=input(m.reasoning,v=>{if(v)m.reasoning=v;else delete m.reasoning;},id+' reasoning');reasoning.setAttribute('list','reasonings');reasoning.placeholder='留空使用程序原有设置';content.append(field('默认强度',reasoning));
+      const levels=node('div');levels.className='capability-options';levels.setAttribute('role','group');levels.setAttribute('aria-label',id+' 可选推理强度');
+      for(const value of [...new Set(['low','medium','high','xhigh',...(m.supported_reasoning??[])])]){const choice=node('label'),box=node('input');box.type='checkbox';box.checked=(m.supported_reasoning??[]).includes(value);choice.append(box,node('span',value));box.addEventListener('change',()=>{const selected=new Set(m.supported_reasoning??[]);if(box.checked)selected.add(value);else selected.delete(value);if(selected.size)m.supported_reasoning=[...selected];else delete m.supported_reasoning;changed();});levels.append(choice);}content.append(capabilityField('可选强度',levels));
+      const levelNote=node('p','勾选是人工能力声明，不会自动验证或同时传递多个强度；其他拼写可在 JSON 中添加。');levelNote.className='note';content.append(levelNote);
       const strengths=presetTextArea(id+' 擅长范围描述',m.strengths_description,value=>{if(value.trim())m.strengths_description=value;else delete m.strengths_description;});strengths.placeholder='例如 代码实现、故障分析';content.append(capabilityField('擅长范围描述',strengths));
       content.append(capabilityField('擅长能力',capabilityControls(m,'strengths',Object.keys(capabilityLabels),id+' 擅长能力')));
-      const note=node('p','配置 ID 用于场景引用，模型ID 由渠道提供。能力、擅长范围和适用边界请在“设置”中维护。');note.className='note';content.append(note);
+      const note=node('p','配置 ID 用于场景引用，模型 ID 由所选程序或供应商提供。能力、擅长范围和适用边界请在“设置”中维护。');note.className='note';content.append(note);
     });const actions=node('div');actions.className='model-actions';actions.append(...detail.td.childNodes);detail.td.append(actions);if(!BUILTIN_MODELS.includes(id)){const remove=node('button','删除');remove.type='button';remove.className='delete-model';remove.setAttribute('aria-label',id+' 删除模型');remove.addEventListener('click',act(()=>{guardRaw();const refs=modelReferences(id);if(refs.length)throw Error('该模型仍被引用，请先修改以下配置：'+refs.join('、'));if(!confirm('删除模型“'+m.label+'”？保存模型配置后生效。'))return;deleteModel(id);render();}));actions.append(remove);}else{const badge=node('small','默认');badge.className='model-default';actions.append(badge);}tr.append(detail.td);models.append(tr,detail.row);
   }
   renderPresetSummary();
@@ -427,32 +423,35 @@ function render(renamed) {
   const name = input(preset.label, value => {
     preset.label = value;
     $('preset').selectedOptions[0].textContent = value;
-  }, '应用方式名称');
+  }, '模型方案名称');
   name.maxLength = 128;
   const useCase = presetTextArea('适用场景', presetUseCase(doc.active_preset, preset), value => {
     if (value.trim()) preset.use_case = value;
     else delete preset.use_case;
   });
   useCase.placeholder = '这套方式适合哪些任务或团队？';
-  const description = presetTextArea('应用方式说明', preset.description, value => { preset.description = value; });
-  fields.replaceChildren(field('应用方式名称', name), field('适用场景', useCase, true), field('应用方式说明', description, true));
+  const description = presetTextArea('模型方案说明', preset.description, value => { preset.description = value; });
+  fields.replaceChildren(field('模型方案名称', name), field('适用场景', useCase, true), field('模型方案说明', description, true));
   const stageNames={P0:'需求理解',P1:'制定计划',P2:'开发执行',P3:'证据复核',P4:'人工验收',P5:'升级处理',conductor:'协调调度'};
   $('stages').replaceChildren(...Object.keys(stageNames).map(stage=>{const card=node('div');card.className='stage-card';card.append(node('strong',stage+' · '+stageNames[stage]));card.append(field('使用场景',select([['','不关联'],...sceneOptions()],doc.stage_scenarios[stage]??'',v=>{if(v)doc.stage_scenarios[stage]=v;else delete doc.stage_scenarios[stage];changed();render();},stage+' 场景')));const scenario=doc.stage_scenarios[stage],selection={...preset.default,...preset.scenarios?.[scenario]};card.append(node('small','模型：'+(scenario?doc.models[selection.tier]?.label??'未指定':'未关联场景')));return card;}));
-  for(const [body,labels] of [['models',['启用','显示名称','配置 ID','执行工具','模型ID','设置']],['scenes',['场景名称','场景 ID','分配模型','使用边界']]])for(const row of $(body).children)if(!row.classList.contains('row-details'))[...row.children].forEach((td,index)=>td.dataset.label=labels[index]);
+  for(const [body,labels] of [['models',['启用','显示名称','配置 ID','模型执行器','模型ID','设置']],['scenes',['场景名称','场景 ID','分配模型','使用边界']]])for(const row of $(body).children)if(!row.classList.contains('row-details'))[...row.children].forEach((td,index)=>td.dataset.label=labels[index]);
   renderAssociation();
   syncRoutingControls();filterRows('models');filterRows('scenarios');syncJson();resizeAreas();
   if(active&&!active.isConnected){const target=focusId?$(focusId):[...document.querySelectorAll('[aria-label]')].find(n=>n.getAttribute('aria-label')===focusLabel);if(target&&!target.closest('[hidden]')){target.focus({preventScroll:true});if(typeof selectionStart==='number'&&target.setSelectionRange)target.setSelectionRange(selectionStart,selectionEnd);}}
 }
 async function api(method, body, endpoint='/api/config') { const response=await fetch(endpoint,{method,headers:{'x-devflow-token':TOKEN,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const result=await response.json();if(!response.ok)throw Error(result.error);return result; }
+function preserveExecutionAdapter(a){
+  // This page no longer edits the dispatch adapter. Preserve existing projects; default new ones to host sessions.
+  return a.adapter==='command'?{adapter:'command',commandFile:a.commandFile,commandArgs:a.commandArgs}:{adapter:'session'};
+}
 function projectSettingsPayload(){
   const executionEnabled=$('executionEnabled').checked,autopilotEnabled=$('autopilotEnabled').checked,worktreeEnabled=$('worktreeEnabled').checked;
-  const integrationBranch=$('integrationBranch').value,adapter=radioValue('adapter'),workspaceMode=radioValue('associationMode');
+  const integrationBranch=worktreeEnabled?$('integrationBranch').value:undefined;
   if(worktreeEnabled&&(!integrationBranch||$('integrationBranch').selectedOptions[0]?.disabled))throw Error('请选择项目中已存在的本地集成分支');
-  let commandArgs=[];
-  if(adapter==='command'){try{commandArgs=JSON.parse($('commandArgs').value||'[]');if(!Array.isArray(commandArgs)||commandArgs.some(v=>typeof v!=='string'))throw Error();}catch{throw Error('命令桥参数必须是 JSON 字符串数组');}}
   return {agentsRevision:info.autopilot.agentsRevision,configRevision:info.autopilot.configRevision,projectSettingsRevision:info.projectSettingsRevision,
-    worktreeEnabled,autopilotEnabled,executionEnabled,adapter,integrationBranch,commandFile:$('commandFile').value,commandArgs,
-    modelAssociation:workspaceMode?{workspace_mode:workspaceMode,preset:doc.active_preset}:null,modelAssociationFile:info.file};
+    worktreeEnabled,autopilotEnabled,executionEnabled,...(worktreeEnabled?{integrationBranch}:{}),...preserveExecutionAdapter(info.autopilot),
+    // The v1 field remains for older clients; it does not select a routing policy.
+    modelAssociation:routingAssociated()?{workspace_mode:info.projectSettings?.model_association?.workspace_mode??(worktreeEnabled?'worktree':'single'),preset:doc.active_preset}:null,modelAssociationFile:info.file};
 }
 async function saveWorkspace(){
   guardRaw();
@@ -466,15 +465,20 @@ async function saveWorkspace(){
 }
 function renderProjectAssociation() {
   const association = info.projectSettings.model_association;
-  setRadio('associationMode', association?.workspace_mode ?? '');
+  setRadio('modelRouting', association?'project':'session');
   renderAssociation();
   updateProjectFields();
 }
-function renderAutopilot(a){const rows=[['技能已安装','本页由 autopilot 技能提供'],['项目已声明',a.declared?'AGENTS.md 声明 extensions: autopilot':'未声明 extensions: autopilot'],['任务工作区',`task_workspace: ${a.taskWorkspace||'single'}`],['worktree 能力',a.worktreeDeclared?'已声明':'未声明'],['配置有效',a.configValid?(a.configPath||'配置已通过校验'):(a.configPath?'无效或缺失：'+a.configPath:'尚未登记 autopilot_config')],['执行开关',a.executionEnabled?'execution.enabled = true':'关闭或不可用'],['平台入口',a.adapter?'适配器：'+a.adapter+'；账号/连通性未验证':'尚未配置']];const host=$('autopilotStates');host.replaceChildren(...rows.map(([label,value])=>{const n=node('div');n.style.cssText='min-width:0;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--soft);overflow-wrap:anywhere';n.append(node('strong',label),node('div',value));return n;}));$('autopilotDetail').textContent=a.error?'配置校验错误：'+a.error:'配置路径：'+(a.configPath||'AGENTS.md 尚未提供 autopilot_config');$('worktreeEnabled').checked=a.worktreeEnabled;$('worktreeEnabled').disabled=!a.worktreeAvailable;$('autopilotEnabled').checked=a.declared;$('executionEnabled').checked=a.executionEnabled;renderBranches(a);setRadio('adapter',a.adapter||'session');$('commandFile').value=a.commandFile||'';$('commandArgs').value=JSON.stringify(a.commandArgs||[]);}
+function renderAutopilot(a){
+  const rows=[['autopilot 扩展',a.declared?'项目已声明':'项目未声明'],['新任务工作区',a.taskWorkspace==='worktree'?'独立工作区（Git worktree）':'单工作区'],['worktree 扩展',a.worktreeDeclared?'项目已声明':a.worktreeAvailable?'可用，项目未声明':'不可用'],['集成分支',a.worktreeEnabled?(a.integrationBranch||'未配置'):'不适用（单工作区）'],['autopilot 配置',a.configValid?'校验通过':a.configPath?'无效或缺失':'未登记'],['允许 Devflow 自动派发',a.executionEnabled?'开启（不代表正在执行）':'关闭或不可用']];
+  $('autopilotStates').replaceChildren(...rows.map(([label,value])=>{const row=node('tr'),name=node('th',label);name.scope='row';row.append(name,node('td',value));return row;}));
+  $('autopilotDetail').textContent=a.error?'配置校验错误：'+a.error:'配置路径：'+(a.configPath||'未登记');
+  $('worktreeEnabled').checked=a.worktreeEnabled;$('worktreeEnabled').disabled=!a.worktreeAvailable;$('autopilotEnabled').checked=a.declared;$('executionEnabled').checked=a.executionEnabled;renderBranches(a);
+}
 async function load() {settingsDirty=false;for(const n of document.querySelectorAll("[data-dirty]"))n.removeAttribute("data-dirty");$("settingsStatus").textContent="设置将在显式保存后写入项目。";info=await api('GET');doc=info.doc;revision=info.revision;templateUpdate=null;renderTemplateStatus();dirty=info.added.length>0;rawDirty=false;$('project').textContent=info.project;$('file').textContent=info.file;$('scope').textContent='配置来源：'+info.source+' · '+(info.shared?'共享模型表':'项目模型表');$('sharedWarning').textContent=info.shared?'这份文件位于项目外，保存会影响其他引用它的项目。要独立定制，请先创建项目自己的模型表并更新 model_config_file 引用。':'';$('dirty').textContent=dirty?'待保存必备场景':'已加载';renderAutopilot(info.autopilot);renderProjectAssociation();showView(currentView);status(info.added.length?'已在草稿补齐必备场景：'+info.added.join('、')+'。保存后生效。':'');}
 function guardRaw(){if(rawDirty)throw Error('JSON草稿有修改，请先点击“应用 JSON 到表格”');}
 const templateKinds={added:'新增项',updated:'可更新项',conflict:'冲突项',customized:'项目自定义项',removed:'模板移除项'};
-const templateFields={models:'模型',scenarios:'场景',presets:'预设',stage_scenarios:'阶段',label:'名称',description:'说明',strengths_description:'擅长范围',strengths:'擅长能力',required_capabilities:'能力要求',supports_vision:'图像识别',enabled:'启用',executor:'执行工具',provider:'渠道',model:'模型ID',reasoning:'推理强度',default:'默认分配',tier:'模型配置',active_preset:'当前活动预设',notes:'备注',version:'配置版本'};
+const templateFields={models:'模型',scenarios:'场景',presets:'预设',stage_scenarios:'阶段',label:'名称',description:'说明',strengths_description:'擅长范围',strengths:'擅长能力',required_capabilities:'能力要求',supports_vision:'图像识别',enabled:'启用',executor:'模型执行器',provider:'供应商 ID',model:'模型ID',reasoning:'默认强度',supported_reasoning:'可选强度',default:'默认分配',tier:'模型配置',active_preset:'当前活动预设',notes:'备注',version:'配置版本'};
 function renderTemplateStatus(){const sync=info.templateSync;$('templateUpdates').textContent='检查模板更新'+(sync?.update_available?' · 有更新':'');$('templateUpdates').title=sync?.adopted_revision?'上次采用：'+sync.adopted_revision.slice(0,12):'尚未记录模板同步基线';$('upgradeText').value=info.upgradePrompt??'';}
 function templateMessage(text,kind=''){const n=$('templateMessage');n.textContent=text;n.className='status '+kind;}
 function templateAction(fn){return async()=>{if(templateBusy)return;try{templateBusy=true;$('templateSource').disabled=true;$('refreshTemplate').disabled=true;await fn();}catch(error){templateMessage(error.message,'error');}finally{templateBusy=false;$('templateSource').disabled=false;$('refreshTemplate').disabled=false;}};}
@@ -524,7 +528,7 @@ $('copyUpgradePrompt').addEventListener('click',async()=>{try{try{await navigato
 $('downloadUpgradePrompt').addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([$('upgradeText').value+'\n'],{type:'text/plain;charset=utf-8'})),a=node('a');a.href=url;a.download='项目增量升级提示词.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 
 $('projectPanel').addEventListener('change',event=>{
-  if (['associationMode','adapter'].includes(event.target.name)) updateProjectFields();
+  if (event.target.id==='worktreeEnabled'||event.target.name==='modelRouting') updateProjectFields();
 });
 $('saveProjectSettings').addEventListener('click',act(saveWorkspace));
 for(const button of document.querySelectorAll('[data-view]'))button.addEventListener('click',()=>showView(button.dataset.view));
@@ -539,14 +543,14 @@ $('export').addEventListener('click',()=>{const blob=new Blob([rawDirty?$('json'
 function add(form,event,collection,make){event.preventDefault();guardRaw();const fields=Object.fromEntries(new FormData(form));if(Object.hasOwn(collection,fields.id))throw Error('ID已存在：'+fields.id);collection[fields.id]=make(fields);form.reset();changed();const kind=collection===doc.models?'models':collection===doc.scenarios?'scenarios':null;if(kind){$(kind==='models'?'modelSearch':'sceneSearch').value='';openRows[kind].add(fields.id);}render();if(kind){const label=fields.id+(kind==='models'?' 显示名称':' 场景名称'),control=[...document.querySelectorAll('[aria-label]')].find(n=>n.getAttribute('aria-label')===label);control?.focus();control?.scrollIntoView({block:'center'});}}
 $('addScene').addEventListener('submit',act(e=>add($('addScene'),e,doc.scenarios,f=>({label:f.label,description:f.description}))));
 $('addModel').addEventListener('submit',act(e=>add($('addModel'),e,doc.models,f=>({label:f.label,enabled:false,executor:'codex',provider:'Codex',model:''}))));
-$('addPreset').addEventListener('submit',act(e=>{const form=$('addPreset'),id=new FormData(form).get('id'),copy=structuredClone(doc.presets[doc.active_preset]),useCase=presetUseCase(doc.active_preset,copy);add(form,e,doc.presets,f=>({...copy,label:f.label,...(useCase?{use_case:useCase}:{})}));doc.active_preset=id;changed();render();}));
+$('addPreset').addEventListener('submit',act(e=>{const form=$('addPreset'),id=new FormData(form).get('id'),copy=modelPlanCopy(doc.presets[doc.active_preset]),legacy=isLegacyPreset(doc.active_preset),useCase=legacy?'':presetUseCase(doc.active_preset,copy);if(legacy){delete copy.description;delete copy.use_case;}add(form,e,doc.presets,f=>({...copy,label:f.label,...(useCase?{use_case:useCase}:{})}));doc.active_preset=id;changed();render();}));
 const templates={database_migration:['数据库迁移','结构或数据迁移方案、回滚设计及验证；执行前遵循项目审批要求。','codex_main'],security_review:['安全复核','认证、权限、输入边界与敏感信息处理复核。','codex_main'],frontend_implementation:['前端实现','页面、组件、交互及状态集成。','codex_main'],api_integration:['接口联调','前后端契约、错误处理与外部接口联调。','codex_main'],deployment:['部署准备','构建产物、环境配置、发布及回滚检查；不自动授予发布权限。','codex_main']};
 $('addTemplate').addEventListener('click',act(()=>{guardRaw();const id=$('sceneTemplate').value;if(Object.hasOwn(doc.scenarios,id))throw Error('项目已包含此场景');const [label,description,tier]=templates[id];doc.scenarios[id]={label,description};if(doc.models[tier]?.enabled)(doc.presets[doc.active_preset].scenarios??={})[id]={tier};$('sceneSearch').value='';openRows.scenarios.add(id);changed();render();}));
 $('json').addEventListener('input',()=>{rawDirty=true;changed();$('dirty').textContent='JSON待应用';});
 function applyRaw(text){const value=JSON.parse(text);if(value.version!==1||!value.models||!value.scenarios||!value.presets?.[value.active_preset]||!value.stage_scenarios)throw Error('JSON结构不完整');for(const id of REQUIRED)if(!value.scenarios[id])throw Error('缺少必备场景：'+id);doc=value;rawDirty=false;changed();render();status('JSON已应用到页面草稿；点击保存写入文件。');}
 $('applyJson').addEventListener('click',act(()=>applyRaw($('json').value)));
 $('import').addEventListener('change',act(async e=>{const file=e.target.files[0];if(file){if(file.size>128*1024)throw Error('配置超过128 KiB');applyRaw(await file.text());}}));
-$('projectPanel').addEventListener('input',()=>{settingsDirty=true;document.querySelector('[data-view="project"]').setAttribute('data-dirty','true');$('settingsStatus').textContent='项目开发配置待保存';});
+$('projectPanel').addEventListener('input',()=>{settingsDirty=true;document.querySelector('[data-view="project"]').setAttribute('data-dirty','true');$('settingsStatus').textContent='开发配置待保存';});
 window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||settingsDirty){e.preventDefault();e.returnValue='';}});
 load().catch(error=>status('无法读取配置：'+error.message+'。请通过 model-page.cjs 启动本地配置页面。','error'));
 </script></body></html>

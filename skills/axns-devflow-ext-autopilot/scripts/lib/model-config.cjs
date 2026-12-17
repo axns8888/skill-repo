@@ -36,7 +36,12 @@ function validate(doc) {
   }
   dictionary(doc.models, 'models'); dictionary(doc.scenarios, 'scenarios'); dictionary(doc.presets, 'presets');
   for (const [id, entry] of Object.entries(doc.models)) {
-    keys(entry, ['label', 'description', 'enabled', 'executor', 'provider', 'model', 'reasoning', 'supports_vision', 'strengths', 'strengths_description'], 'models.' + id);
+    keys(entry, ['label', 'description', 'enabled', 'executor', 'provider', 'model', 'reasoning', 'supported_reasoning', 'supports_vision', 'strengths', 'strengths_description'], 'models.' + id);
+    if (entry.supported_reasoning !== undefined) {
+      const values = entry.supported_reasoning;
+      if (!Array.isArray(values) || values.length > 32 || new Set(values).size !== values.length) throw Error('models.' + id + '.supported_reasoning 需要不重复的强度列表');
+      values.forEach(value => text(value, 'models.' + id + '.supported_reasoning', 256));
+    }
     if (entry.strengths !== undefined) capabilities(entry.strengths, ['coding', 'reasoning', 'search', 'writing', 'review'], 'models.' + id + '.strengths');
     if (entry.strengths_description !== undefined) text(entry.strengths_description, 'models.' + id + '.strengths_description');
     if (entry.supports_vision !== undefined && typeof entry.supports_vision !== 'boolean') throw Error('models.' + id + '.supports_vision 需要 true/false');

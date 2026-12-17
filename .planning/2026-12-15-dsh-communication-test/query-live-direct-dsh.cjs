@@ -1,0 +1,13 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'live-direct-fixture.json'), 'utf8'));
+const scripts = fixture.scripts;
+const requestDir = path.join(fixture.root, '_plan', 'autopilot', fixture.id, 'dsh');
+const requestName = fs.readdirSync(requestDir).find(name => name.endsWith('.request.json'));
+const request = JSON.parse(fs.readFileSync(path.join(requestDir, requestName), 'utf8'));
+const adapter = require(path.join(scripts, 'adapters/dsh-bridge.cjs'));
+const options = () => adapter.options(['--dsh-bin', fixture.dshBin, '--dsh-profile', 'headless']);
+const query = adapter.handle({ version: 1, operation: 'query', request }, options());
+const start = adapter.handle({ version: 1, operation: 'start', request }, options());
+console.log(JSON.stringify({ query, repeated_start: start }, null, 2));

@@ -3,7 +3,7 @@
   "description": "项目模型与场景配置；执行工具与会话管理按所需能力选择，模型名称由用户维护，保存不代表已经验证可调用。",
   "notes": [
     "模型名称为用户提供的配置示例，渠道是否接受以及账号权限需要单独验证；enabled只表示允许路由。",
-    "按任务能力选择工具组合，DSH 是可选执行工具；Orca执行层由项目autopilot execution.command配置，不由模型表自动启用。新会话、持续调度与结果收取分别核实，工具替换保留用户模型/渠道。",
+    "模型表只选择任务的执行器和模型，不启动运行宿主或配置平台唤醒。",
     "配置仅用于后续派发的新会话；不修改已运行会话。",
     "必备场景为planning、implementation、simple_execution；项目可增加自定义场景。",
     "擅长能力与范围是常用模板的角色分工；搜索取决于开发工具与权限，图像识别沿用已声明值，不代表本机真实调用或效果已验证。"
@@ -212,7 +212,7 @@
     },
     "deepseek_only": {
       "label": "DeepSeek",
-      "description": "通过 DSH 执行，默认关闭团队。独立入口与 Orca 自动桥均可使用，需先确认所选渠道的本机凭据可用。",
+      "description": "通过 DSH 执行，默认关闭团队。使用前需确认所选渠道的本机凭据可用。",
       "default": {
         "tier": "deepseek_main",
         "team": {
@@ -222,7 +222,7 @@
       "scenarios": {}
     },
     "mixed": {
-      "label": "混合智能体团队",
+      "label": "按场景使用模型",
       "description": "默认使用 Codex，简单任务使用 DSH / DeepSeek；可增加模型并按场景调整分配。",
       "default": {
         "tier": "codex_main"
@@ -259,7 +259,7 @@
     },
     "dsh_native": {
       "label": "DSH 原生子智能体",
-      "description": "使用DSH原生subagent、send_message、list_agents、interrupt_agent调配独立短任务；无需Orca。是否换新会话由上下文总量和执行状态决定。",
+      "description": "使用DSH原生subagent、send_message、list_agents、interrupt_agent调配独立短任务。是否换新会话由上下文总量和执行状态决定。",
       "default": {
         "tier": "deepseek_main",
         "team": {

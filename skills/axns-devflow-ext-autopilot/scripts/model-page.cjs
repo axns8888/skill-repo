@@ -10,9 +10,10 @@ const projects = require('../../axns-devflow/scripts/lib/model-project.cjs');
 const templates = require('../../axns-devflow/scripts/lib/model-template.cjs');
 const core = require('./lib/core.cjs');
 function options(argv) {
-  const opts = { projectRoot: process.cwd(), port: 19321 }, seen = new Set();
+  const opts = { projectRoot: process.cwd(), port: 19321, headless: false }, seen = new Set();
   while (argv.length) {
     const key = argv.shift();
+    if (key === '--headless') { if (seen.has(key)) throw Error('重复参数：--headless'); seen.add(key); opts.headless = true; continue; }
     if (key === '--personal') { if (seen.has(key)) throw Error('重复参数：--personal'); seen.add(key); opts.personal = true; continue; }
     const value = argv.shift();
     if (!['--file', '--from', '--port'].includes(key) || seen.has(key) || !value || value.startsWith('--')) throw Error('用法：先进入项目目录，再运行 model-page.cjs [--file <模型表>] [--from <默认表> | --personal] [--port 19321]');
@@ -306,5 +307,5 @@ async function start(opts) {
   origin = 'http://127.0.0.1:' + server.address().port;
   return { server, origin, token, file };
 }
-if (require.main === module) start(options(process.argv.slice(2))).then(({ origin, file }) => console.log(JSON.stringify({ page: origin, file, execution: 'Orca由项目单独配置；编辑器不启动任务', stop: 'Ctrl+C' }, null, 2))).catch(error => { console.error(error.message); process.exitCode = 1; });
+if (require.main === module) { const opts = options(process.argv.slice(2)); start(opts).then(({ origin, token, file }) => console.log(JSON.stringify({ page: origin, origin, ...(opts.headless ? { token } : {}), file, execution: 'Orca由项目单独配置；编辑器不启动任务', stop: 'Ctrl+C' }, null, 2))).catch(error => { console.error(error.message); process.exitCode = 1; }); }
 module.exports = { options, start, save, load, autopilotStatus, saveProjectSettings, saveWorkspace };

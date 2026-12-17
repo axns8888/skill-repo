@@ -5,7 +5,7 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '..');
-const DEVFLOW = ['axns-devflow', 'axns-devflow-ext-worktree', 'axns-devflow-ext-autopilot'];
+const DEVFLOW = ['axns-devflow', 'axns-devflow-ext-worktree', 'axns-devflow-ext-autopilot', 'axns-devflow-migrate'];
 const HASH = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const samePath = (a, b) => process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
 const exists = p => { try { fs.lstatSync(p); return true; } catch (e) { if (e.code === 'ENOENT') return false; throw e; } };

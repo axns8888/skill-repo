@@ -8,7 +8,7 @@
     "presets.default 为该预设的默认模型；presets.scenarios 中仅填写需要例外处理的场景。",
     "直接修改 active_preset 选择 codex_only、claude_only、deepseek_only、mixed、dsh_native、dsh_team；dsh_native 使用普通原生子智能体，dsh_team 使用实验性Team。修改只作用于后续新会话。",
     "按任务能力选择工具组合，DSH 是可选执行工具；原生子任务不能代替新根会话与持续调度。自动换窗采用已核实的会话提供者，无需先接通 DSH。",
-    "选择 Orca 会话管理时可直接使用已选 Codex/Claude 等代理，无需 DSH；仅选择 DSH 执行者时配置 --dsh-bin。模型/渠道选择与控制器、结果收取分别核实，工具替换不静默改路由。",
+    "本工作流使用 DeepSeek Harness 管理会话。模型路由只决定任务使用的执行器和模型，不切换运行宿主。",
     "若直接编辑本文件后出现校验错误，调度会停止派发；可先用 model-config.cjs show/preview 检查。",
     "dsh 配置只在纯DSH普通subagent会话中生成场景工具。child_preset选择成员使用的预设；native_reasoning_models明确允许外部Codex/Claude Code沿用原生强度，不代表与reasoning字段一致。",
     "擅长能力与范围是常用模板的角色分工；搜索取决于开发工具与权限，图像识别沿用已声明值，不代表本机真实调用或效果已验证。"
@@ -297,7 +297,7 @@
     },
     "deepseek_only": {
       "label": "DeepSeek",
-      "description": "通过 DSH 执行，默认关闭团队。独立入口与 Orca 自动桥均可使用，需先确认所选渠道的本机凭据可用。",
+      "description": "通过 DSH 执行，默认关闭团队。使用前需确认所选渠道的本机凭据可用。",
       "default": {
         "tier": "deepseek_main",
         "team": {
@@ -307,7 +307,7 @@
       "scenarios": {}
     },
     "mixed": {
-      "label": "混合智能体团队",
+      "label": "按场景使用模型",
       "description": "示例分工：默认 Codex，方案和复核用 Claude，文档用 DSH；可自行改为其他分配。",
       "default": {
         "tier": "codex_main"
@@ -353,7 +353,7 @@
     },
     "dsh_native": {
       "label": "DSH 原生子智能体",
-      "description": "使用DSH原生subagent、send_message、list_agents、interrupt_agent调配独立短任务；无需Orca。是否换新会话由上下文总量和执行状态决定。",
+      "description": "使用DSH原生subagent、send_message、list_agents、interrupt_agent调配独立短任务。是否换新会话由上下文总量和执行状态决定。",
       "default": {
         "tier": "deepseek_main",
         "team": {
@@ -376,8 +376,8 @@
       "scenarios": {}
     },
     "project_balanced": {
-      "label": "dsh&Orca",
-      "description": "Orca承载执行，按任务复杂度分配用户提供的三个模型；DSH仅在分配到它时作为具体执行端。",
+      "label": "按任务使用模型",
+      "description": "为计划、实现、复核和轻量场景分配不同模型配置；此方案不选择运行宿主。",
       "default": {
         "tier": "execute_sol"
       },
