@@ -85,7 +85,7 @@ function initialize(opts) {
     return { target, relative, content };
   });
 
-  const modelPlan = models.prepare(root, opts.modelsFrom);
+  const modelPlan = models.prepare(root, opts.modelsFrom ?? models.PERSONAL_TEMPLATE);
   if (modelPlan.created) plan.push({ target: modelPlan.file, relative: path.relative(root, modelPlan.file), content: modelPlan.content });
   else console.log('复用模型配置：' + modelPlan.file + (modelPlan.missing.length ? '；配置页会补齐必备场景：' + modelPlan.missing.join(', ') : ''));
 

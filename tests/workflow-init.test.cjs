@@ -79,6 +79,8 @@ for (const name of skills) {
     assert.match(result.stdout, new RegExp(`先进入项目目录 "${root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"，再运行 node .*model-page\\.cjs`));
     assert.doesNotMatch(result.stdout, /model-page\.cjs"? --project-root/);
     assert.deepEqual(fs.readdirSync(root).sort(), ['_doc', '_plan']);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, '_plan/model-routing.json'), 'utf8')),
+      JSON.parse(fs.readFileSync(path.join(skill, 'assets/model-routing.personal.json'), 'utf8')));
     for (const dir of directories) {
       assert.ok(fs.statSync(path.join(root, dir)).isDirectory(), dir);
       assert.ok(fs.statSync(path.join(root, dir, 'README.md')).size > 0, dir);

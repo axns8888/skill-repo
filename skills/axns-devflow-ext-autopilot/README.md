@@ -1,6 +1,6 @@
 # axns-devflow 的可选自驱调度扩展
 
-当前版本：`1.0.0-rc.17`（预发布）。版本来源为 [SKILL.md](SKILL.md) 的 `metadata.version`。
+当前版本：`1.0.0-rc.18`（预发布）。版本来源为 [SKILL.md](SKILL.md) 的 `metadata.version`。
 
 自动短工单统一使用 [controller.cjs](scripts/controller.cjs)，按项目 execution.command 选择随附 Orca 或直接 DSH 桥。旧平台冠名入口保留兼容，新用法与调用边界见 [平台接入](references/platforms.md)。CLI 指 Bash/PowerShell 等终端执行方式；Multica 与 DSH 同为可选工具，尚无随附 Multica 自动派发桥。
 
@@ -170,6 +170,7 @@ node "<扩展目录>/scripts/runner.cjs" progress --project "<项目>" --id "<ta
 | 版本 | 日期 | 变更记录 | 验证与状态 |
 | `1.0.0-rc.12` | 2026-12-14 | 新增可选 `execution-plan.json` 执行清单、`runner plan/progress` 只读进度视图；清单项与窗口绑定 unit_id/window_index，并在回执中保留关联；新增依赖门禁，领取与交接不会绕过未完成依赖；补强窗口变更重判、DSH 瞬态协调锁和停稳过渡处理；旧任务无清单时保持兼容。 | 全量 `npm run validate`：284 项，283 通过、1 跳过、0 失败；execution-plan 定向测试 3/3。跳过项需 `AXNS_TEST_DSH_BIN` 核验已安装 DSH API；真实 Orca/DSH 联调尚未执行。 |
 | --- | --- | --- | --- |
+| `1.0.0-rc.18` | 2026-12-18 | 提供现有项目基线预览和自动补缺，沿用配置中心的保存与冲突保护。 | 定向回归覆盖模板、预览与保留现有配置。 |
 | `1.0.0-rc.17` | 2026-12-18 | 浏览器子智能体模型允许继承活动方案默认模型，解析后仍校验 DSH 路线。 | 场景解析与配置页回归通过。 |
 | `1.0.0-rc.16` | 2026-12-18 | 项目状态表恢复浏览器执行方式摘要，显示模式、模型或流程名。 | 配置页与场景解析回归通过；界面需重启服务后加载。 |
 | `1.0.0-rc.15` | 2026-12-18 | 浏览器执行方式卡片移回开发配置，保留单一场景存储。 | 配置页与场景解析回归通过；界面需重启服务后加载。 |

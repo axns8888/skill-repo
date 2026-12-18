@@ -21,7 +21,7 @@
       "enabled": true,
       "executor": "codex",
       "provider": "Codex",
-      "model": "gpt-6.1-sol",
+      "model": "gpt-6.2-sol",
       "reasoning": "high",
       "supports_vision": true,
       "strengths": [
@@ -30,15 +30,20 @@
         "writing",
         "review"
       ],
-      "strengths_description": "模板主力：日常编码、局部重构、故障分析、测试和代码复核；搜索依赖执行工具开放，视觉输入按本配置声明。"
+      "strengths_description": "模板主力：日常编码、局部重构、故障分析、测试和代码复核；搜索依赖执行工具开放，视觉输入按本配置声明。",
+      "supported_reasoning": [
+        "low",
+        "medium",
+        "high"
+      ]
     },
     "claude_main": {
       "label": "Claude",
       "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。",
-      "enabled": true,
-      "executor": "claude",
+      "enabled": false,
+      "executor": "dsh",
       "provider": "Claude Code",
-      "model": "deepseek-v4-pro",
+      "model": "claude-haiku-5.5",
       "reasoning": "high",
       "supports_vision": false,
       "strengths": [
@@ -47,7 +52,12 @@
         "writing",
         "review"
       ],
-      "strengths_description": "模板深度分析与复核角色：需求分析、后端编码、代码审查和技术文档；当前配置为 DeepSeek Pro 渠道，不接收图像任务。"
+      "strengths_description": "模板深度分析与复核角色：需求分析、后端编码、代码审查和技术文档；当前配置为 DeepSeek Pro 渠道，不接收图像任务。",
+      "supported_reasoning": [
+        "low",
+        "medium",
+        "high"
+      ]
     },
     "deepseek_main": {
       "label": "DeepSeek",
@@ -64,15 +74,19 @@
         "search",
         "writing"
       ],
-      "strengths_description": "模板资料与轻量执行角色：联网资料调查、内容归纳、文档整理、常规编码与接口分析；搜索和图像输入依赖实际渠道及工具。"
+      "strengths_description": "模板资料与轻量执行角色：联网资料调查、内容归纳、文档整理、常规编码与接口分析；搜索和图像输入依赖实际渠道及工具。",
+      "supported_reasoning": [
+        "low",
+        "medium"
+      ]
     },
     "plan_astra": {
       "label": "计划 · Plan",
       "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。",
       "enabled": true,
-      "executor": "codex",
+      "executor": "dsh",
       "provider": "Codex",
-      "model": "gpt-6.2-astra",
+      "model": "gpt-6.3-astra",
       "reasoning": "high",
       "supports_vision": true,
       "strengths": [
@@ -82,14 +96,18 @@
         "writing",
         "review"
       ],
-      "strengths_description": "模板计划角色：架构分析、复杂方案权衡、任务拆分、跨模块依赖梳理和证据复核；适合先形成可执行计划。"
+      "strengths_description": "模板计划角色：架构分析、复杂方案权衡、任务拆分、跨模块依赖梳理和证据复核；适合先形成可执行计划。",
+      "supported_reasoning": [
+        "medium",
+        "high"
+      ]
     },
     "execute_sol": {
       "label": "执行 · Exec",
       "enabled": true,
-      "executor": "codex",
+      "executor": "dsh",
       "provider": "Codex",
-      "model": "gpt-6.1-sol",
+      "model": "gpt-6.2-sol",
       "reasoning": "high",
       "supports_vision": true,
       "strengths": [
@@ -98,13 +116,17 @@
         "review"
       ],
       "strengths_description": "模板实现角色：按既定方案编码、接口联调、错误处理、测试与回归修复；复杂架构决策优先交给计划角色。",
-      "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。"
+      "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。",
+      "supported_reasoning": [
+        "medium",
+        "high"
+      ]
     },
     "simple_flash": {
       "label": "基础 · Easy",
       "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。",
       "enabled": true,
-      "executor": "codex",
+      "executor": "dsh",
       "provider": "deepseek-official",
       "model": "gpt-6.1-terra",
       "supports_vision": true,
@@ -112,14 +134,18 @@
         "coding",
         "writing"
       ],
-      "strengths_description": "模板基础角色：范围清晰的小修复、格式整理、样例补充及轻量验收清单核对；复杂方案、跨模块安全复核应升级处理。"
+      "strengths_description": "模板基础角色：范围清晰的小修复、格式整理、样例补充及轻量验收清单核对；复杂方案、跨模块安全复核应升级处理。",
+      "supported_reasoning": [
+        "medium",
+        "high"
+      ]
     },
     "other": {
       "label": "其他 · Other",
       "enabled": true,
       "executor": "dsh",
       "provider": "Codex",
-      "model": "deepseek-v4.1-flash",
+      "model": "gpt-6.1-terra",
       "supports_vision": true,
       "strengths": [
         "reasoning",
@@ -127,7 +153,31 @@
         "writing"
       ],
       "strengths_description": "模板补充角色：资料搜索、长文本归纳、文档和交接材料、低风险编码及轻量检查；用于补充主力模型的工作量。",
-      "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。"
+      "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。",
+      "supported_reasoning": [
+        "high",
+        "medium"
+      ]
+    },
+    "magpie_wb": {
+      "label": "magpie·wb",
+      "enabled": true,
+      "executor": "dsh",
+      "provider": "wb",
+      "model": "group/never-stuck",
+      "supported_reasoning": [
+        "medium",
+        "high"
+      ],
+      "strengths": [
+        "coding",
+        "reasoning",
+        "search",
+        "review",
+        "writing"
+      ],
+      "supports_vision": true,
+      "strengths_description": "模板通用角色：按既定方案编码、接口联调、错误处理、测试与回归修复；资料搜索、长文本归纳、文档和交接材料、低风险编码及轻量检查;范围清晰的小修复、格式整理、样例补充及轻量验收清单核对；复杂方案、跨模块安全复核应升级处理。"
     }
   },
   "scenarios": {
@@ -157,8 +207,12 @@
     "browser_operation": {
       "label": "浏览器操作",
       "description": "使用页面结构或经确认的截图完成网页导航、字段读取及表单操作；执行前仍须按任务授权。",
-      "required_capabilities": ["reasoning"],
-      "browser": {"mode": "direct"}
+      "required_capabilities": [
+        "reasoning"
+      ],
+      "browser": {
+        "mode": "subagent"
+      }
     },
     "quick_fix": {
       "label": "小改动与快速修复",
@@ -314,47 +368,30 @@
     },
     "mixed": {
       "label": "按场景使用模型",
-      "description": "示例分工：默认 Codex，方案和复核用 Claude，文档用 DSH；可自行改为其他分配。",
+      "description": "默认使用 Codex；复核和文档使用 Claude，资料调研使用 DSH。具体分配以场景配置为准。",
       "default": {
-        "tier": "codex_main"
+        "tier": "magpie_wb"
       },
       "scenarios": {
         "planning": {
           "tier": "plan_astra"
         },
-        "review": {
-          "tier": "claude_main"
-        },
-        "documentation": {
-          "tier": "claude_main"
-        },
+        "review": {},
+        "documentation": {},
         "implementation": {
           "tier": "codex_main"
         },
-        "simple_execution": {
-          "tier": "simple_flash"
-        },
-        "research": {
-          "tier": "deepseek_main"
-        },
+        "simple_execution": {},
+        "research": {},
         "coordination": {
           "tier": "plan_astra"
         },
-        "frontend_implementation": {
-          "tier": "codex_main"
-        },
-        "api_integration": {
-          "tier": "deepseek_main"
-        },
-        "quick_fix": {
-          "tier": "simple_flash"
-        },
-        "acceptance": {
-          "tier": "claude_main"
-        },
-        "intake": {
-          "tier": "claude_main"
-        }
+        "frontend_implementation": {},
+        "api_integration": {},
+        "quick_fix": {},
+        "acceptance": {},
+        "intake": {},
+        "browser_operation": {}
       }
     },
     "dsh_native": {

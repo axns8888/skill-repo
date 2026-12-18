@@ -9,10 +9,10 @@
 | [axns-skill-evolution](skills/axns-skill-evolution/README.md) | `1.0.0-rc.1` | 收集任意技能的实际问题、用户评审与改进移交 | `_doc/skill进化树/<技能名称>/YYMMDD-标题.md`，批准范围及分层验证证据；可独立使用 |
 | [axns-config-dsh-multica-runtime](skills/axns-config-dsh-multica-runtime/README.md) | `0.1.0` | 多台 Windows 电脑配置、检查、安装、验证或回退 Multica 原生 DSH runtime | 固定来源的可审查构建包、本机备份与逐机验收；不代替凭据配置或 Agent 绑定 |
 | [axns-ops-bt](skills/axns-ops-bt/README.md) | `1.0.0-rc.1` | 宝塔面板运维、网站部署与接口兼容性修复 | 只读 API 诊断、三级执行流程及脱敏修复记录 |
-| [axns-devflow](skills/axns-devflow/README.md) | `1.0.0-rc.11` | 不限语言、框架和应用形态的项目开发、修复与任务交接 | 通用开发工作流、目录初始化脚本、阶段提示词、项目与任务模板 |
+| [axns-devflow](skills/axns-devflow/README.md) | `1.0.0-rc.12` | 不限语言、框架和应用形态的项目开发、修复与任务交接 | 通用开发工作流、目录初始化脚本、阶段提示词、项目与任务模板 |
 | [axns-devflow-migrate](skills/axns-devflow-migrate/SKILL.md) | 迁移工具 | 已在使用 Devflow 的项目升级到当前工作流基线 | 安全迁移步骤、旧协作预设处理、验证和回滚 |
 | [axns-devflow-ext-worktree](skills/axns-devflow-ext-worktree/README.md) | `1.0.0-rc.4` | 项目显式启用后的多任务窗口隔离与协调 | worktree 生命周期、共享登记、修改权校验、项目模型表维护及独立快照 |
-| [axns-devflow-ext-autopilot](skills/axns-devflow-ext-autopilot/README.md) | `1.0.0-rc.17` | 项目显式启用后的任务巡检与调度建议 | 只读判定、配置中心、可选执行层、互斥领取与证据回调 |
+| [axns-devflow-ext-autopilot](skills/axns-devflow-ext-autopilot/README.md) | `1.0.0-rc.18` | 项目显式启用后的任务巡检与调度建议 | 只读判定、配置中心、可选执行层、互斥领取与证据回调 |
 | [dsh-browser-execution](skills/dsh-browser-execution/README.md) | `1.0.0-rc.3` | 按浏览器场景选择 DSH 执行方式 | 从 `browser_operation` 场景读取当前会话、子智能体模型或固定工作流，不另存项目模式 |
 | [axns-ui-img2vue](skills/axns-ui-img2vue/README.md) | `1.0.0-rc.1` | 单图、批量设计图转 Vue 3，或按图修改已有页面 | 页面与组件、多状态整合、素材复用及验证结果；由当前会话模型直接完成 |
 | [axns-copyright-gen](skills/axns-copyright-gen/README.md) | `1.0.0-rc.1` | 初始化配置、编排整套材料 | 三类独立配置、源码 Word、Agent 待办 |
@@ -160,4 +160,6 @@ npx skills add . --list
 
 ### 已有项目跟进更新
 
-现有项目先按 [项目增量升级提示词](skills/axns-devflow/prompts/project-upgrade.md) 同步到完整技能能力基线，再在新版项目配置中心点击“检查模板更新”，补齐缺失项或选择同步并显式保存。项目自定义默认保留，更新不启用自动执行。旧配置页服务需保全草稿后重启。
+在已加载新版技能的目标项目会话里说「把这个项目同步到最新 Devflow 能力基线」。Agent 按[增量升级流程](skills/axns-devflow/prompts/project-upgrade.md)执行预览、自动补缺和回读。已有模型、方案、场景选择和自动执行开关保持原样；已有值的差异仍可在配置中心按需采纳。
+
+用 Devflow 初始化新项目时，默认复制[常用模型模板](skills/axns-devflow/assets/model-routing.personal.json)，可在各项目单独定制。模板沿用本仓库已验证的浏览器场景和模型路由，不包含凭据；使用前检查本机渠道权限。需要通用模板时可显式使用 `--models-from` 指向通用模型表。

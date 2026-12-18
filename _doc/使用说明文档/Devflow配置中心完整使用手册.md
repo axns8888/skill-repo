@@ -22,6 +22,8 @@ node "./skills/axns-devflow-ext-autopilot/scripts/model-page.cjs"
 
 参见 [模型表发现](../../skills/axns-devflow/scripts/lib/model-project.cjs#L19)、[模型页服务](../../skills/axns-devflow-ext-autopilot/scripts/model-page.cjs)。
 
+现有项目要补齐新版场景时，可以在目标项目会话对已加载新版技能的 Agent 说「把这个项目同步到最新 Devflow 能力基线」。Agent 会按[项目增量升级流程](../../skills/axns-devflow/prompts/project-upgrade.md)预览、补缺和回读。新项目走工作流初始化时，默认复制[常用模型模板](../../skills/axns-devflow/assets/model-routing.personal.json)，之后可独立定制。
+
 ## 2. 按页签设置
 
 页签依次为「项目状态」「模型配置」「开发配置」「场景&模型」「阶段与模型方案」「导入 / JSON」。窄屏通过「配置区域」下拉列表切换。
