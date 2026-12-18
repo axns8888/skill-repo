@@ -173,7 +173,8 @@
         "coding",
         "reasoning",
         "search",
-        "review"
+        "review",
+        "writing"
       ],
       "supports_vision": true,
       "strengths_description": "模板通用角色：按既定方案编码、接口联调、错误处理、测试与回归修复；资料搜索、长文本归纳、文档和交接材料、低风险编码及轻量检查;范围清晰的小修复、格式整理、样例补充及轻量验收清单核对；复杂方案、跨模块安全复核应升级处理。"
@@ -202,6 +203,16 @@
       "required_capabilities": [
         "coding"
       ]
+    },
+    "browser_operation": {
+      "label": "浏览器操作",
+      "description": "使用页面结构或经确认的截图完成网页导航、字段读取及表单操作；执行前仍须按任务授权。",
+      "required_capabilities": [
+        "reasoning"
+      ],
+      "browser": {
+        "mode": "subagent"
+      }
     },
     "quick_fix": {
       "label": "小改动与快速修复",
@@ -359,45 +370,28 @@
       "label": "按场景使用模型",
       "description": "默认使用 Codex；复核和文档使用 Claude，资料调研使用 DSH。具体分配以场景配置为准。",
       "default": {
-        "tier": "codex_main"
+        "tier": "magpie_wb"
       },
       "scenarios": {
         "planning": {
           "tier": "plan_astra"
         },
-        "review": {
-          "tier": "execute_sol"
-        },
-        "documentation": {
-          "tier": "simple_flash"
-        },
+        "review": {},
+        "documentation": {},
         "implementation": {
           "tier": "codex_main"
         },
-        "simple_execution": {
-          "tier": "simple_flash"
-        },
-        "research": {
-          "tier": "other"
-        },
+        "simple_execution": {},
+        "research": {},
         "coordination": {
           "tier": "plan_astra"
         },
-        "frontend_implementation": {
-          "tier": "codex_main"
-        },
-        "api_integration": {
-          "tier": "execute_sol"
-        },
-        "quick_fix": {
-          "tier": "simple_flash"
-        },
-        "acceptance": {
-          "tier": "execute_sol"
-        },
-        "intake": {
-          "tier": "other"
-        }
+        "frontend_implementation": {},
+        "api_integration": {},
+        "quick_fix": {},
+        "acceptance": {},
+        "intake": {},
+        "browser_operation": {}
       }
     },
     "dsh_native": {

@@ -1,5 +1,32 @@
 使用已安装的最新版 axns-devflow 及本项目启用的扩展，对当前项目执行一次增量升级。
 
+## 快速同步到最新能力基线
+
+现有项目先同步技能源码，再把新场景和新字段并入项目模型表。以下命令在技能源码仓库执行，不在目标业务项目里生成技能副本。
+
+```sh
+git pull --ff-only
+npm run skills:sync -- --profile all
+npm run skills:check -- --profile all
+```
+
+默认 `skills:sync` 会同步 `skills.lock.json` 中的全部技能；`--profile devflow` 只包含 devflow、worktree、autopilot，不含 `dsh-browser-execution`。要获得浏览器场景能力，使用默认或 `--profile all`。Node 版本按仓库 `.nvmrc`。
+
+同步后重启 DSH 会话或按平台方式重载技能列表，并从**最新安装目录**启动配置页。旧配置页进程仍提供旧 HTML，关闭并重新启动后再操作。
+
+在目标项目配置中心依次完成：
+
+1. 先保全未保存草稿，点「检查模板更新」，选择常用或个人模板，核对新增的 `browser_operation` 场景与 `browser.mode` 字段。
+2. 在「开发配置 → 浏览器操作方式」选择当前会话、子智能体或固定工作流。选子智能体时，可以继承活动方案默认模型，只要解析结果是启用的 DSH 模型；默认模型不是 DSH 时，再到「场景&模型」给该场景显式分配。
+3. 保留项目自己的模型 ID、Provider、Model、推理强度、启用状态、活动预设和任务配置；冲突项按项目实际逐项确认，不自动覆盖。
+4. 显式保存模型配置，重新加载页面，在「项目状态」核对「浏览器执行方式」摘要。可用只读命令复核：
+
+```sh
+node "<已安装技能目录>/dsh-browser-execution/resolve.cjs" --project "<目标项目根目录>"
+```
+
+解析结果应显示 `mode: "subagent"`、`inherited: true` 或显式 `tier`，以及可用的 DSH Provider / Model。不要改 DSH 全局默认模型或凭据；保存配置不启动浏览器、模型或自动任务。
+
 已经使用旧版工作流、发现历史 DSH 协作预设或需要跨越工作流基线时，先使用 `axns-devflow-migrate` 做只读检查并确定迁移计划；不要把“检查模板更新”当作完整迁移。
 
 1. 核实实际加载的技能路径、版本和版本记录，确认配置页服务来自当前安装目录；不要把源码仓库版本当作已安装版本。

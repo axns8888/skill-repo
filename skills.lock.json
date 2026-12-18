@@ -72,10 +72,10 @@
       }
     },
     "axns-devflow": {
-      "sha256": "9cb47e0defec108553a2b6374df68d5dc358c494185b45ca543878f68bed7479",
+      "sha256": "3b3f347f4a1c4bfdb0bf4c9b5f6edc22cbf5bd8554c8c823853e8368d690d107",
       "files": {
-        "README.md": "8b2762279d03cb7935e5f374c625c4fbdcdc3e1168341c31afa8a66286b23451",
-        "SKILL.md": "445dd7262905add98a1b31dd957a303f6b2743bb522cc67849145c2ce2b9c9fd",
+        "README.md": "4022596ab754a5db5798dc30d620fd6778be568bffc3292c3810f15627a739a0",
+        "SKILL.md": "fb42e68ae0c3029e63bd59908bab3dad71425d542e6439045fce826f3354eff1",
         "agents/openai.yaml": "d7bece94f1a35dc19af7503eeb5f377ee05021e5d15662135896157f716bcf30",
         "assets/architecture-baseline.md": "179ffd20c12a1d23a01608826d138cdf9ce6631d096ffdce5310fbc9d7cfdfac",
         "assets/coding-baseline.md": "3e381b04a9a3499b6c522f8bc8d05d862ddf0642c6a132658ec3d83be1d9cdf2",
@@ -106,7 +106,7 @@
         "assets/workflow/_plan/templates/README.md": "9ffd8c562f87a0cfc1a4eacb8f26ff0c27ece4fc808dbed7f05bf2db864cca25",
         "assets/workflow/_plan/templates/execution-orca.json": "899e378d61d24e61934b4af3a23cff60ead1ed285acb807ce2f89998278ea8d1",
         "assets/workflow/_plan/templates/execution-session.json": "7050a5654838b2c0df083a79966eeb57ba0c4e5a5f72d7b7d4baf3ea25ac196e",
-        "prompts/project-upgrade.md": "97c63e6af596cae1e02820d9b8265a13e79cfef7e308d1c0347cb58498067dbc",
+        "prompts/project-upgrade.md": "b3043cc0a826955edeaeaed2b3188592c9452988d90fca83a23926cef5427845",
         "prompts/window/P0-open.md": "c27815e52320042288e3525520238f94258d633607e2d6564ac7f3d243848480",
         "prompts/window/P1-register.md": "c81ee953f21ad1b3d280dc9159bf18480cda5a66bee836cafd2b7059cc5f8397",
         "prompts/window/P2-execute.md": "94db9967d089f51328bdbfbf243a37fec24043e90b097706a58ca12e0a561c0b",
