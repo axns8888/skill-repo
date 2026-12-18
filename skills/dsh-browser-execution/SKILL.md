@@ -2,7 +2,7 @@
 name: dsh-browser-execution
 description: "在 DSH 中按 Devflow 的 browser_operation 场景执行浏览器任务。场景直接决定当前会话、指定模型子智能体或本机固定工作流；子智能体模型只从该场景的活动方案分配读取。用于浏览器选模、省 Token、配置浏览器场景以及明确点名此技能。不操作浏览器前先核对场景授权。"
 metadata:
-  version: "1.0.0-rc.2"
+  version: "1.0.0-rc.3"
 ---
 
 # DSH 浏览器执行
@@ -22,7 +22,7 @@ node "<本技能目录>/resolve.cjs" --project "<项目根目录>"
 | 模式 | 场景配置 | 执行方式 |
 | --- | --- | --- |
 | `direct` | `browser.mode: "direct"`，可不分配模型 | 当前 DSH 会话直接操作，使用当前会话模型 |
-| `subagent` | `browser.mode: "subagent"`，活动方案对该场景显式分配 DSH 模型 | 新开独立上下文的子智能体，使用模型条目的 Provider、Model 和可选强度 |
+| `subagent` | `browser.mode: "subagent"`，活动方案显式分配或继承默认 DSH 模型 | 新开独立上下文的子智能体，使用模型条目的 Provider、Model 和可选强度 |
 | `workflow` | `browser.mode: "workflow"`，`browser.workflow` 填本机固定流程名 | 按 Wincu 已保存流程运行，不给流程步骤换模型 |
 
 场景不存在、模式缺失或配置无效时返回 `unconfigured` 或报错。停下并说明缺少什么，请用户在配置中心「场景&模型」修改；不要静默回退到当前会话、宿主默认模型或本机偏好。用户本次明确指定的方式或路由优先于保存的场景，但不写入项目。

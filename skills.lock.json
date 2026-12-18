@@ -132,10 +132,10 @@
       }
     },
     "axns-devflow-ext-autopilot": {
-      "sha256": "1cd3e71a2d933d3ea36cbc5931a0f36c040df058624c67120d4d37e32e74f7ec",
+      "sha256": "017509b6a59f96f41475c5985aa96179c68b769728cdda7b1a532115f979e1ab",
       "files": {
-        "README.md": "76bc4c4947b1b15284d52d5d33f94e63ad44e31909af9044bc89037473eaecf8",
-        "SKILL.md": "ec6e10639a2e04d981742e005a19956d994c8db13a7c4e3223ff1cc713ebaf96",
+        "README.md": "570d32e8ae7e6adf781d0c6c3b87c90407eb5934ab16a856e5f958033bf1a227",
+        "SKILL.md": "e8c5bc78e7e6d7ba78fea6b5779ef6ca25ad80269c13896effebe3981869c982",
         "evals/execution-modes.json": "ca822d6881406f82c0ddb9a8e902589566a108bde715df39c69f353961d2bc9f",
         "evals/model-page.json": "0660e32ea16f41918662e342b85fe93260b120fb422ca2e324fb16ae9da90b21",
         "references/config.md": "f39bc3eabcc0ba4d988d7cf4a2f140a249ff8372857c46cd187a6a9ed5c72e04",
@@ -145,7 +145,7 @@
         "references/execution-plan.example.json": "635015fce4621489fc36646a07722a043997273417ef40ad1043427376f6ee61",
         "references/execution.md": "22317a81847e419f661da7770c5ea195ee8adfae763ad4eedbecc65d8b18722b",
         "references/launch-controls.md": "adeabcd95871fa9472570ceee7caaf04d56f35a5bb8eded64988069d0cc22222",
-        "references/model-page.html": "2f6e0a02ac0191b4fa011712fcee047962e456519e9c9824f3cdc0258c01bc69",
+        "references/model-page.html": "235f19bcebb4134e75e94eb6c6e0b8d236c065dde8fef606a9b22991de58106a",
         "references/platforms.md": "1b9d83129d696e9a185078237e9a328782eb20b8681aa387a0b4cd4abd0e2195",
         "references/protocol.md": "e0bd98bcc25f9024f159df89e1f17cbdd5d566cd1fb63b1c44128ccf85e78b56",
         "scripts/adapters/command.cjs": "50c63a2a6cd67f2ae35276f8c0de60fb0d3710fe9b1315150eb840ab0e548bd7",
@@ -169,13 +169,13 @@
         "scripts/lib/dsh-context.cjs": "06441d87a8c030276b6db88ab212142d601cb2e162de42cbc8b8181771215f78",
         "scripts/lib/dsh-scenes.cjs": "6f6efb0529e8f2aaf912efe53ce285422d6c85388b22dc4ff9b794fd1da3bdfc",
         "scripts/lib/launch-policy.cjs": "8a35b4e1709a87b9a8fc97a58171b292196fc1c61f3d0d315a57d4c8153ce8f9",
-        "scripts/lib/model-config.cjs": "204238dcd9d987bd9a4037059c703dd3793506a0f4ce7a04778fa9979bce422c",
+        "scripts/lib/model-config.cjs": "63dfd4ffcce24b97a17aa2deb4f126419582900453e6a033d774c362e9ce2f59",
         "scripts/lib/plan.cjs": "7fe53200b5f3927a3c9de551fded147805c804c2b5e929eb054ab9dbd7934816",
         "scripts/lib/process-lock.cjs": "0526517a194417667b9cf1a67bd95d2f47db162ba7e73959f3279d3df1604a90",
         "scripts/lib/runtime.cjs": "4728f3b3fb3fc3609b4780c04df926de3a0e091cb8e901c7adb8de71200e9232",
         "scripts/lib/units.cjs": "4669e52ef1664469b335cb1ab6708d7e859792757e6234cd0848fd2bb19c361c",
         "scripts/model-config.cjs": "d005e6c7e40b802742674e3f5d308a2bfb2c5a6e3e0b41bbdb712c75e93f3a41",
-        "scripts/model-page.cjs": "4194fe8d5f6ab3645aaca037dd1a9870fac53eea7a715592b58363b9c5421fd5",
+        "scripts/model-page.cjs": "d2dbff8a7f7932e7b1311e0f254b83513b9cabce8480e2b596f0e86af9763a12",
         "scripts/orca-controller.cjs": "fbe65f69332923a66ef1ebac52ec442ea6114262330ba8a5b9e67ddaa4ffe445",
         "scripts/runner.cjs": "46c211da4693c89a391c4a74dd92f44e2ccfdea5774eb94f030002c9b8e507ee"
       }
@@ -235,11 +235,11 @@
       }
     },
     "dsh-browser-execution": {
-      "sha256": "dbbfe95e2359e78b2b2d9f0a54cdb4fd6bd5ee9b7e676813b2fa82e55a41b58a",
+      "sha256": "8f5bf4599ba01b8d890c60cfb3ff58156762974103561c1368b980de5b3701cf",
       "files": {
-        "README.md": "71d1b7b40cf4f39585ca64b1732326ead018c1edbe93d0e945c18776e0aa2c69",
-        "SKILL.md": "ed30962ab8bd20b2e16101645e1c4aa10c152f6e97f0a6924889721b96229df2",
-        "resolve.cjs": "d5cf470d8d5c33efb3af51b95abf13f4a2adadc9f574f2a9fb4f670186d3e2ce"
+        "README.md": "bc019cde20a3f6f6dfe50a68de07738b2d4a01d831ee2647132ef0aa0460cbc1",
+        "SKILL.md": "6544fa50c2eea2c6287201e799ac4bcf867e2a5fa7fac6def440448959eb5de2",
+        "resolve.cjs": "f3a0b4b0eda77e52c5173efbe9bb7babde479782806cda683ba7c8d6cb9cb0a6"
       }
     }
   }

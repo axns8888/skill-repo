@@ -322,15 +322,19 @@ function setRadio(name, value) {
 function routingAssociated(){return radioValue('modelRouting')==='project';}
 function browserExecutionMode(){return radioValue('browserExecutionMode')||'direct';}
 function browserScenario(){return doc.scenarios.browser_operation;}
+function browserModelRoute(){
+  const preset=doc.presets[doc.active_preset],explicit=preset?.scenarios?.browser_operation?.tier,tier=explicit??preset?.default?.tier,model=tier?doc.models[tier]:null;
+  return {tier,model,inherited:!explicit};
+}
 function browserSummary(){
   const scenario=browserScenario();
   if(!scenario)return '未配置浏览器操作场景';
   const config=scenario.browser??{mode:'direct'},labels={direct:'当前会话直接操作',subagent:'指定模型的子智能体',workflow:'固定浏览器工作流'},label=labels[config.mode]??'设置无效';
   if(config.mode==='workflow')return label+'：'+(config.workflow||'未填写本机流程名');
   if(config.mode==='subagent'){
-    const tier=doc.presets[doc.active_preset]?.scenarios?.browser_operation?.tier,model=tier?doc.models[tier]:null;
+    const route=browserModelRoute(),model=route.model;
     if(!model)return label+'（模型未分配）';
-    return label+'：'+model.label+'（'+model.provider+' / '+model.model+'）';
+    return label+'（'+(route.inherited?'继承默认模型':'显式分配')+'）：'+model.label+'（'+model.provider+' / '+model.model+'）';
   }
   return label+'（当前会话模型）';
 }
@@ -340,12 +344,12 @@ function renderBrowserScene(){
   setRadio('browserExecutionMode',mode);
   $('browserWorkflowField').hidden=mode!=='workflow';
   $('browserWorkflow').value=config.workflow??'';
-  const tier=doc.presets[doc.active_preset]?.scenarios?.browser_operation?.tier,model=tier?doc.models[tier]:null;
-  let statusText=mode==='direct'?'当前会话直接操作；该场景不读取模型分配。':mode==='workflow'?'固定工作流：'+(config.workflow||'未填写'):'尚未分配模型，请到“场景&模型”给 browser_operation 分配 DSH 模型。';
+  const route=browserModelRoute(),model=route.model;
+  let statusText=mode==='direct'?'当前会话直接操作；该场景不读取模型分配。':mode==='workflow'?'固定工作流：'+(config.workflow||'未填写'):'尚未解析到模型。';
   if(mode==='subagent'){
-    if(!model)statusText='browser_operation 尚未显式分配模型。请到“场景&模型”选择已启用的 DSH 模型。';
-    else if(!model.enabled||model.executor!=='dsh'||!model.provider?.trim()||!model.model?.trim())statusText='当前 browser_operation 指向的模型未启用或不是 DSH 执行器，请检查场景分配。';
-    else statusText='子智能体模型：'+model.label+' · '+model.provider+' / '+model.model+(model.reasoning?' · '+model.reasoning:'');
+    if(!model)statusText='browser_operation 没有可解析的模型。请检查活动方案默认模型或场景分配。';
+    else if(!model.enabled||model.executor!=='dsh'||!model.provider?.trim()||!model.model?.trim())statusText='browser_operation 解析到的模型未启用或不是 DSH 执行器，请检查场景分配或活动方案默认模型。';
+    else statusText=(route.inherited?'继承默认模型：':'子智能体模型：')+model.label+' · '+model.provider+' / '+model.model+(model.reasoning?' · '+model.reasoning:'');
   }
   $('browserSceneStatus').textContent=statusText;
 }

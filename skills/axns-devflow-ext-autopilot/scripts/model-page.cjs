@@ -44,12 +44,7 @@ function save(file, doc, revision, options = {}) {
     catalog.validate(doc);
     for (const id of projects.REQUIRED) if (!Object.hasOwn(doc.scenarios, id)) throw Error('必备场景不可缺少：' + id);
     const browserScene = doc.scenarios.browser_operation;
-    if (browserScene?.browser?.mode === 'subagent') {
-      const tier = doc.presets[doc.active_preset]?.scenarios?.browser_operation?.tier;
-      const model = tier && doc.models[tier];
-      if (!tier || !model || !model.enabled || model.executor !== 'dsh' || !model.provider?.trim() || !model.model?.trim())
-        throw Error('browser_operation 需要显式分配已启用的 DSH 模型');
-    }
+    if (browserScene?.browser?.mode === 'subagent') catalog.browserRoute(doc);
     if (options.routing !== false) catalog.compile(doc);
     const source = JSON.stringify(doc, null, 2) + '\n';
     if (Buffer.byteLength(source) > catalog.MAX_BYTES) throw Error('模型文件超过128 KiB');

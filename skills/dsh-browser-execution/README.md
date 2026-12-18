@@ -1,8 +1,8 @@
 # DSH 浏览器执行
 
-当前版本为 `1.0.0-rc.2`，版本来源为 [SKILL.md](SKILL.md)。
+当前版本为 `1.0.0-rc.3`，版本来源为 [SKILL.md](SKILL.md)。
 
-浏览器执行方式直接保存在 Devflow 模型的 `browser_operation` 场景里，不再有独立的项目设置或本机偏好。场景的 `browser.mode` 取 `direct`、`subagent` 或 `workflow`。`subagent` 用活动方案对该场景的显式 DSH 模型分配；`workflow` 用 `browser.workflow` 保存本机固定流程名。
+浏览器执行方式直接保存在 Devflow 模型的 `browser_operation` 场景里，不再有独立的项目设置或本机偏好。场景的 `browser.mode` 取 `direct`、`subagent` 或 `workflow`。`subagent` 用活动方案对该场景的显式分配或继承默认 DSH 模型；`workflow` 用 `browser.workflow` 保存本机固定流程名。
 
 执行前用 `node "<本技能目录>/resolve.cjs" --project "<项目根目录>"` 只读解析场景和路线。未配置或配置不完整时停止并提示用户修改场景，不自动回退。
 
@@ -11,4 +11,5 @@
 | 版本 | 日期 | 变更记录 | 验证与状态 |
 | --- | --- | --- | --- |
 | `1.0.0-rc.1` | 2026-12-18 | 初版浏览器执行方式与本机模型偏好。 | 模拟评测与配置检查。 |
+| `1.0.0-rc.3` | 2026-12-18 | 浏览器子智能体模型允许继承活动方案默认模型，仍校验解析后的 DSH 路线。 | 场景解析与配置页回归通过。 |
 | `1.0.0-rc.2` | 2026-12-18 | 简化为单一场景源，删除独立模式设置和本机偏好。 | 场景解析、配置回归与配置中心页面检查。 |

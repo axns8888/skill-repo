@@ -33,8 +33,16 @@ test('browser resolver reads mode, workflow and subagent route from the browser 
   assert.deepEqual(resolved.executor, { provider: 'fixture', model: 'fixture/browser', reasoning_effort: 'low' });
   assert.equal(resolved.supports_vision, true);
   assert.equal(resolved.tier, 'browser_fixture');
+  assert.equal(resolved.inherited, false);
   assert.deepEqual(fs.readFileSync(file), before);
   assert.equal(fs.existsSync(path.join(root, '.devflow', 'settings.json')), false);
+  delete doc.presets[doc.active_preset].scenarios.browser_operation;
+  doc.presets[doc.active_preset].default.tier = 'browser_fixture';
+  write(root, doc);
+  const inherited = resolveBrowser(root);
+  assert.equal(inherited.inherited, true);
+  assert.equal(inherited.tier, 'browser_fixture');
+  assert.deepEqual(inherited.executor, { provider: 'fixture', model: 'fixture/browser', reasoning_effort: 'low' });
 });
 test('browser resolver reports unconfigured and rejects invalid scene configurations', t => {
   const root = temp(t, 'browser-invalid-');

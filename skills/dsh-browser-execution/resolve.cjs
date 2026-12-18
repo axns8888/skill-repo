@@ -19,13 +19,10 @@ function resolveBrowser(project) {
       throw Error('固定工作流需要在 browser_operation.browser.workflow 填写名称');
     return { ...base, workflow: config.workflow.trim() };
   }
-  const tier = doc.presets[doc.active_preset]?.scenarios?.browser_operation?.tier;
-  const model = tier && doc.models[tier];
-  if (!tier || !model || !model.enabled || model.executor !== 'dsh' || !model.provider?.trim() || !model.model?.trim())
-    throw Error('browser_operation 需要显式分配已启用的 DSH 模型');
-  return { ...base, tier,
-    executor: { provider: model.provider, model: model.model, ...(model.reasoning ? { reasoning_effort: model.reasoning } : {}) },
-    supports_vision: model.supports_vision === true };
+  const route = catalog.browserRoute(doc);
+  return { ...base, tier: route.tier, inherited: route.inherited,
+    executor: { provider: route.model.provider, model: route.model.model, ...(route.model.reasoning ? { reasoning_effort: route.model.reasoning } : {}) },
+    supports_vision: route.model.supports_vision === true };
 }
 if (require.main === module) {
   try {

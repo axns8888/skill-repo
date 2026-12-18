@@ -156,4 +156,16 @@ function inspect(doc) {
       ...(activeReady ? { selection: preview(doc, doc.active_preset, id) } : {}) })),
     availability: 'enabled_by_user_only; model access and billing are not probed' };
 }
-module.exports = { parse, validate, compile, inspect, preview, children, MAX_BYTES };
+function browserRoute(doc, presetId = doc.active_preset) {
+  validate(doc);
+  if (!doc.scenarios.browser_operation) throw Error('模型表缺少 browser_operation 场景');
+  const preset = doc.presets[presetId];
+  if (!preset) throw Error('未知预设：' + presetId);
+  const explicit = preset.scenarios?.browser_operation?.tier;
+  const tier = explicit ?? preset.default.tier;
+  const model = doc.models[tier];
+  if (!model || !model.enabled || model.executor !== 'dsh' || !model.provider?.trim() || !model.model?.trim())
+    throw Error('browser_operation 需要显式分配或继承一个已启用的 DSH 模型');
+  return { tier, model, inherited: !explicit };
+}
+module.exports = { parse, validate, compile, inspect, preview, children, browserRoute, MAX_BYTES };

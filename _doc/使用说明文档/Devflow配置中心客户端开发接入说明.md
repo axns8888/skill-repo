@@ -109,7 +109,7 @@ x-devflow-token: <本次进程握手令牌，不记录>
 | `autopilot` | 已保存配置投影：`declared`、`configPath`、`configValid`、`executionEnabled`、`error`、`worktreeEnabled`、`worktreeDeclared`、`taskWorkspace`、`worktreeAvailable`、`integrationBranch`、`branchExists`、`branches`（`name/current/selectable`）、`branchListAvailable`，以及 `agentsFile/agentsRevision`、`configFile/configRevision`。`adapter/commandFile/commandArgs` 用于兼容保存；`platformVerified` 是固定 `false`，不读取运行平台。 |
 | `projectSettings`, `projectSettingsRevision` | `.devflow/settings.json` 的内容投影与磁盘修订。若有 `model_association`，GET 将展示的 `preset` 对齐 `doc.active_preset`，不改变磁盘文件。 |
 
-`doc.scenarios.browser_operation` 可含 `browser: {"mode":"direct"|"subagent"|"workflow","workflow":"本机流程名"}`。模式由场景自己决定，项目设置不再有浏览器模式字段；页面在「开发配置」以三张卡片呈现，选择后写回该场景。`subagent` 要求当前活动预设的 `scenarios.browser_operation.tier` 显式指向 enabled 且 `executor: "dsh"`、Provider/Model 非空的模型；`workflow` 要求 `workflow` 为单行的本机流程名。`direct` 不读取场景模型分配。保存只写模型表，不写 `.devflow/settings.json`，也不启动浏览器或子智能体。
+`doc.scenarios.browser_operation` 可含 `browser: {"mode":"direct"|"subagent"|"workflow","workflow":"本机流程名"}`。模式由场景自己决定，项目设置不再有浏览器模式字段；页面在「开发配置」以三张卡片呈现，选择后写回该场景。`subagent` 允许活动预设对 `browser_operation` 显式分配 `tier`，也可以继承活动预设默认模型；最终解析出的模型必须 enabled、`executor: "dsh"` 且 Provider/Model 非空；`workflow` 要求 `workflow` 为单行的本机流程名。`direct` 不读取场景模型分配。保存只写模型表，不写 `.devflow/settings.json`，也不启动浏览器或子智能体。
 | `templateSync`, `upgradePrompt` | 模板来源、标签/版本、当前指纹 `revision`、`state_revision`、`adopted_revision`、`updated_at`、`update_available`（未建立基线时为 `null`）；以及升级提示词正文。读取不执行提示词或更新。 |
 
 修订是基于磁盘内容计算的 SHA-256 或缺失占位，不是递增数字，也不是草稿哈希。客户端应原样回传。

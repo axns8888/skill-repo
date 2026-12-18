@@ -560,7 +560,7 @@ test('development cards write browser mode and workflow into the scenario draft'
   assert.deepEqual(JSON.parse(JSON.stringify(p.run('doc.scenarios.browser_operation.browser'))),{mode:'workflow',workflow:'报表查询'});
   assert.equal(p.run('elements.browserWorkflowField.hidden'),false);
 });
-test('subagent browser scene requires an explicit enabled DSH model route at save time',async t=>{
+test('subagent browser scene accepts inherited or explicit enabled DSH models',async t=>{
   const root=fixture(t),doc=project.read(project.TEMPLATE),file=put(root,'model-routing.json',doc);
   const running=await editor(t,root),loaded=(await running.call()).body;
   loaded.doc.scenarios.browser_operation.browser={mode:'subagent'};
@@ -574,12 +574,18 @@ test('subagent browser scene requires an explicit enabled DSH model route at sav
   const after=(await running.call()).body;
   assert.equal(after.doc.presets[after.doc.active_preset].scenarios.browser_operation.tier,'browser_test');
   assert.equal(JSON.stringify(after.projectSettings).includes('test-provider'),false);
+  const inherited=after.doc;
+  delete inherited.presets[inherited.active_preset].scenarios.browser_operation.tier;
+  inherited.presets[inherited.active_preset].default.tier='browser_test';
+  assert.equal((await running.call('PUT',{doc:inherited,revision:after.revision})).status,200);
 });
 test('project status summarizes saved browser mode and route',()=>{
   const p=pageDraft(project.read(project.TEMPLATE));
   assert.match(p.run('browserSummary()'),/当前会话直接操作/);
   p.run("doc.scenarios.browser_operation.browser={mode:'subagent'};doc.models.browser_fixture={label:'Browser fixture',enabled:true,executor:'dsh',provider:'fixture',model:'fixture/browser'};doc.presets[doc.active_preset].scenarios.browser_operation={tier:'browser_fixture'};");
   assert.match(p.run('browserSummary()'),/Browser fixture/);
+  p.run("delete doc.presets[doc.active_preset].scenarios.browser_operation.tier;doc.presets[doc.active_preset].default.tier='browser_fixture';");
+  assert.match(p.run('browserSummary()'),/继承默认模型/);
   p.run("doc.scenarios.browser_operation.browser={mode:'workflow',workflow:'报表查询'};");
   assert.match(p.run('browserSummary()'),/报表查询/);
 });
