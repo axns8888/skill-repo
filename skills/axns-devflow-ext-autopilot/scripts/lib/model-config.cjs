@@ -26,6 +26,12 @@ function choice(value, models, label) {
   keys(value, ['tier', 'team'], label);
   policy.selection(value, models, label);
 }
+function browserScene(value, label) {
+  keys(value, ['mode', 'workflow'], label);
+  if (!['direct', 'subagent', 'workflow'].includes(value.mode)) throw Error(label + '.mode 需要 direct、subagent 或 workflow');
+  if (value.mode === 'workflow') text(value.workflow, label + '.workflow', 128);
+  else if (value.workflow !== undefined) throw Error(label + '.workflow 仅在 workflow 模式可用');
+}
 function validate(doc) {
   keys(doc, ['version', 'description', 'notes', 'active_preset', 'models', 'scenarios', 'stage_scenarios', 'presets', 'dsh'], 'model_config');
   if (doc.version !== 1) throw Error('model_config.version 必须为 1');
@@ -55,9 +61,10 @@ function validate(doc) {
       (typeof entry[key] !== 'string' || entry[key].length > 256 || /[\r\n\0]/.test(entry[key]))) throw Error('models.' + id + '.' + key + ' 无效');
   }
   for (const [id, scenario] of Object.entries(doc.scenarios)) {
-    keys(scenario, ['label', 'description', 'required_capabilities'], 'scenarios.' + id);
+    keys(scenario, ['label', 'description', 'required_capabilities', ...(id === 'browser_operation' ? ['browser'] : [])], 'scenarios.' + id);
     if (scenario.required_capabilities !== undefined) capabilities(scenario.required_capabilities, ['coding', 'reasoning', 'vision', 'search', 'writing', 'review'], 'scenarios.' + id + '.required_capabilities');
     text(scenario.label, 'scenarios.' + id + '.label', 128); text(scenario.description, 'scenarios.' + id + '.description');
+    if (id === 'browser_operation' && scenario.browser !== undefined) browserScene(scenario.browser, 'scenarios.browser_operation.browser');
   }
   keys(doc.stage_scenarios, STAGES, 'stage_scenarios');
   for (const [stage, scenario] of Object.entries(doc.stage_scenarios)) if (!Object.hasOwn(doc.scenarios, scenario))

@@ -157,7 +157,8 @@
     "browser_operation": {
       "label": "浏览器操作",
       "description": "使用页面结构或经确认的截图完成网页导航、字段读取及表单操作；执行前仍须按任务授权。",
-      "required_capabilities": ["reasoning"]
+      "required_capabilities": ["reasoning"],
+      "browser": {"mode": "direct"}
     },
     "quick_fix": {
       "label": "小改动与快速修复",

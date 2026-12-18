@@ -109,7 +109,7 @@ x-devflow-token: <本次进程握手令牌，不记录>
 | `autopilot` | 已保存配置投影：`declared`、`configPath`、`configValid`、`executionEnabled`、`error`、`worktreeEnabled`、`worktreeDeclared`、`taskWorkspace`、`worktreeAvailable`、`integrationBranch`、`branchExists`、`branches`（`name/current/selectable`）、`branchListAvailable`，以及 `agentsFile/agentsRevision`、`configFile/configRevision`。`adapter/commandFile/commandArgs` 用于兼容保存；`platformVerified` 是固定 `false`，不读取运行平台。 |
 | `projectSettings`, `projectSettingsRevision` | `.devflow/settings.json` 的内容投影与磁盘修订。若有 `model_association`，GET 将展示的 `preset` 对齐 `doc.active_preset`，不改变磁盘文件。 |
 
-`projectSettings` 可含 `browser_execution: {"mode":"inherit"|"direct"|"subagent"|"workflow"}`。它是独立项目偏好，与 `model_association`、autopilot 和工作区策略互不代替；缺失表示尚无已保存浏览器选择，页面按 `inherit` 展示。不要因 `model_association: null` 而隐藏或禁用 `browser_operation` 场景：`subagent` 可在此场景显式选模型。`subagent` 的保存校验要求当前模型表活动方案的 `scenarios.browser_operation.tier` 明确指向 enabled 且 `executor: "dsh"`、Provider/Model 均非空的模型；不能依赖默认模型继承、宿主子智能体默认或本机技能偏好替代。该字段只引用模型表配置，不在设置中复制 Provider/Model/强度。`workflow` 保存执行方式而非流程定义，具体 Wincu 固定流程名称由任务提供并在本机核对。
+`doc.scenarios.browser_operation` 可含 `browser: {"mode":"direct"|"subagent"|"workflow","workflow":"本机流程名"}`。模式由场景自己决定，项目设置不再有浏览器模式字段。`subagent` 要求当前活动预设的 `scenarios.browser_operation.tier` 显式指向 enabled 且 `executor: "dsh"`、Provider/Model 非空的模型；`workflow` 要求 `workflow` 为单行的本机流程名。`direct` 不读取场景模型分配。保存只写模型表，不写 `.devflow/settings.json`，也不启动浏览器或子智能体。
 | `templateSync`, `upgradePrompt` | 模板来源、标签/版本、当前指纹 `revision`、`state_revision`、`adopted_revision`、`updated_at`、`update_available`（未建立基线时为 `null`）；以及升级提示词正文。读取不执行提示词或更新。 |
 
 修订是基于磁盘内容计算的 SHA-256 或缺失占位，不是递增数字，也不是草稿哈希。客户端应原样回传。
@@ -152,7 +152,6 @@ x-devflow-token: <本次进程握手令牌，不记录>
 | `adapter`, `commandFile`, `commandArgs` | 协议仍要求 `adapter` 为 `session` 或 `command`。常规 UI 不提供入口选择；新配置用 `session`，已有合法 `command` 及其路径/字面参数数组原样透传（不要自行执行或改成 `session`；服务在 `session` 模式会移除 `execution.command`）。当前非法或未登记的已有 autopilot 配置不应被编辑器覆盖。 |
 | `modelAssociation` | 省略表示不写关联文件；`null` 表示保存为使用会话当前模型；对象为 `{workspace_mode, preset}`，前者取 `single` 或 `worktree`，后者填已有方案 ID。保留旧 `workspace_mode`；新对象可按当前工作区填写 v1 兼容值，但不能用它驱动路由。 |
 | `modelAssociationFile` | 独立设置接口选方案时，用已绑定模型表的 `file` 提供校验来源。否则服务默认以 `_plan/model-routing.json` 校验，并不会重复模型发现规则；不要在常规 UI 接受任意文件路径。组合接口使用已绑定的表和本次 `doc`，覆盖这个辅助字段。 |
-| `browserExecution` | 可选 `{mode}`，mode 取 `inherit`、`direct`、`subagent`、`workflow`。`PUT /api/project-settings` 的顶层 body 使用 `browserExecution`；`PUT /api/config` 的 body 使用 `settings.browserExecution`。省略表示保留原值，不清除它。保存到 `.devflow/settings.json.browser_execution`。`subagent` 校验活动方案的 `browser_operation` 显式 DSH 路由；不要求 `modelAssociation` 非空。 |
 
 单独保存示例：在另一个未建设置的临时项目登记 autopilot，保持自动派发关闭，不建立模型关联，也不改集成分支。响应为 `{autopilot: ...}` 的完整状态，可以看到 `declared: true`、`executionEnabled: false`；随后 GET 获取全量基线（包括可能变化的其他修订）。
 
@@ -168,7 +167,6 @@ x-devflow-token: <本次进程握手令牌，不记录>
 }
 ```
 
-只单独保存浏览器方式时，可在 `PUT /api/project-settings` 的请求体顶层增加 `"browserExecution":{"mode":"subagent"}`（实际值须按需要选择），并继续携带刚读基线的三个修订字段；服务响应后再 `GET /api/config`，以 `projectSettings.browser_execution.mode` 及新的 `projectSettingsRevision` 确认。组合保存时放在 `settings` 对象内：`{"settings":{"...":"...","browserExecution":{"mode":"workflow"}}}`。客户端必须保留未编辑设置字段；旧调用不发送 `browserExecution` 时不应清空该设置。示例只说明请求形状，不表示执行过或验证了实际浏览器、模型或工作流。
 
 ### 4.3 组合保存：`PUT /api/config`
 
@@ -348,13 +346,8 @@ contract-tests/  临时项目夹具、协议行为、保存/回滚和打包验�
 
 ### 当前文档核对范围
 
-- 按当前工作树（基于 `3806806`，含原有未提交修改）核对网页、路由、项目发现和服务。隔离用例：[配置页测试](../../tests/model-page.test.cjs) 44 项、[工作流初始化测试](../../tests/workflow-init.test.cjs) 9 项（在带两个技能源码的临时副本运行，Team 使用模拟宿主和临时配置）、旧桌面契约相关测试 8 项（如握手（新版工作树 `devflow-config-client/tests/center-handshake.test.cjs`）、两端交替保存（新版工作树 `devflow-config-client/tests/cross-center.test.cjs`）、设置/冲突（新版工作树 `devflow-config-client/tests/settings-web-e2e.test.cjs`）、模板预览/应用（新版工作树 `devflow-config-client/tests/template-web-e2e.test.cjs`）），均通过。本轮运行 Node `v26.15.0`；未以仓库所固定的 [`v24.21.0`](../../.nvmrc) 重跑。
-- 已检查相对链接、命令路径及 JSON 解析；将设置与组合保存示例交给当前服务的校验和写入函数在临时目录验证，另核对模板预览、应用、保存和过期票据。Python 示例用模拟响应验证 JSON 负载组装，不是已运行的 FastAPI / Tauri 客户端。
-- 本轮没有做浏览器实测或新版/旧 EXE 桌面验收；名称含 `web-e2e` 的选中用例为 Node HTTP 调临时回环服务。没有启动真实 DSH 会话或调用模型，没有验证账户、Team 运行态、实际调度、跨机一致性或 Tauri 安装包。
+- 按当前工作树核对网页、路由、项目发现和服务。浏览器场景与配置定向回归四组共六十八项通过；技能快照校验通过。本轮运行 Node `v26.15.0`，未以仓库固定的 [`v24.21.0`](../../.nvmrc) 重跑。
+- 已检查相对链接、命令路径与 JSON 解析；临时回环页面确认浏览器操作方式出现在「场景&模型」中，保存与回读由 API 测试覆盖。
+- 本轮只做临时配置页面的控件检查，没有操作真实站点、启动浏览器子智能体或调用模型。没有验证账户、Team 运行态、实际调度、跨机一致性或 Tauri 安装包。
 
 ## 附录：兼容读取与显式迁移
-
-- `dsh_native`、`dsh_team`、`default.team`、`scenarios.*.team` 和 `dsh.{child_preset,scenarios,native_reasoning_models}` 为兼容数据。`dsh.child_preset` 必须引用已有方案；`dsh.scenarios` 必须是非空、不重复的已登记场景数组；`native_reasoning_models` 只可引用 Codex/Claude Code 执行器的配置 ID，表示接受其原生强度。旧 `team` 要求布尔 `enabled`；`worktree` 如有则为布尔；开启时才允许显式 `mode: "subagent"` / `"team"` 或 `max_members`（1–32，包含 leader，`subagent` 模式不支持人数上限）。不把这些字段映射成现代页面的 Team 开关。普通方案缺省走默认分配；有旧 `team` 的例外按源码继承相应规则，例如显式覆盖为非 DSH 执行器且未给 `team` 时不沿用默认的 `team`。仅已接线的历史子级路径才消费 `dsh_children`，普通 DSH 子智能体不据此自动调用。
-- **本项目排障案例**：[根模型表](../../model-routing.json)中 `deepseek_main` 临时保留启用；历史 `dsh.child_preset` 指向 `dsh_native`，后者没有单独场景覆盖，子级场景会回退到 `deepseek_main`。即使当前可见的活动方案没有采用 DeepSeek，组合保存编译阶段仍可能因历史子级目标未启用而拒绝保存。用例应先保留草稿，只读追踪引用链；本次不禁用、不删除、不改绑、不重存本项目配置。
-- 新版常规界面不提供「自动执行入口 / 命令桥」表单、「DSH 协作」页签或旧协作预设入口。旧命令参数、Orca 互调残留仅识别为迁移资料，不是当前或推荐执行路径。当前名称「按场景使用模型」「按任务使用模型」为显示层名称，保留 `mixed`/`project_balanced` 引用，不因换名改路由；保留用户自定义显示名。不要仅为“干净”删除仍被引用的历史方案，或用模板同步完成整套迁移。
-- 完整迁移由 [axns-devflow-migrate](../../skills/axns-devflow-migrate/SKILL.md) 按[迁移手册](../../skills/axns-devflow-migrate/references/migration-playbook.md)处理：只读盘点、三方差异、保留工作区/会话与任务快照、明确文件清单和备份、用户确认后的最小差异及分层验收。不让客户端在加载、选择或保存时静默迁移。

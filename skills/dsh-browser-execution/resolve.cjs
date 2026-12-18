@@ -1,28 +1,29 @@
 #!/usr/bin/env node
 'use strict';
-const fs = require('node:fs');
 const path = require('node:path');
 const projects = require('../axns-devflow/scripts/lib/model-project.cjs');
 const catalog = require('../axns-devflow-ext-autopilot/scripts/lib/model-config.cjs');
 function resolveBrowser(project) {
-  const root = path.resolve(project);
-  const file = path.join(root, '.devflow', 'settings.json');
-  if (!fs.existsSync(file)) return { source: 'project', mode: 'inherit' };
-  const settings = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''));
-  if (settings.version !== 1) throw Error('不支持的项目设置版本');
-  const browser = settings.browser_execution;
-  if (browser === undefined) return { source: 'project', mode: 'inherit' };
-  if (!browser || typeof browser !== 'object' || Array.isArray(browser) || !['inherit', 'direct', 'subagent', 'workflow'].includes(browser.mode))
-    throw Error('项目浏览器执行方式无效');
-  if (browser.mode !== 'subagent') return { source: 'project', mode: browser.mode };
-  const found = projects.discover(root);
+  const found = projects.discover(path.resolve(project));
   const doc = projects.read(found.file);
   catalog.validate(doc);
+  const scenario = doc.scenarios.browser_operation;
+  if (!scenario) return { source: 'scene', scenario: 'browser_operation', mode: 'unconfigured' };
+  const config = scenario.browser ?? { mode: 'direct' };
+  if (!['direct', 'subagent', 'workflow'].includes(config.mode))
+    throw Error('browser_operation.browser.mode 无效');
+  const base = { source: 'scene', scenario: 'browser_operation', preset: doc.active_preset, mode: config.mode };
+  if (config.mode === 'direct') return base;
+  if (config.mode === 'workflow') {
+    if (typeof config.workflow !== 'string' || !config.workflow.trim())
+      throw Error('固定工作流需要在 browser_operation.browser.workflow 填写名称');
+    return { ...base, workflow: config.workflow.trim() };
+  }
   const tier = doc.presets[doc.active_preset]?.scenarios?.browser_operation?.tier;
   const model = tier && doc.models[tier];
-  if (!doc.scenarios.browser_operation || !model?.enabled || model.executor !== 'dsh' || !model.provider?.trim() || !model.model?.trim())
-    throw Error('browser_operation 需要明确分配已启用的 DSH 模型');
-  return { source: 'project', mode: 'subagent', preset: doc.active_preset, tier,
+  if (!tier || !model || !model.enabled || model.executor !== 'dsh' || !model.provider?.trim() || !model.model?.trim())
+    throw Error('browser_operation 需要显式分配已启用的 DSH 模型');
+  return { ...base, tier,
     executor: { provider: model.provider, model: model.model, ...(model.reasoning ? { reasoning_effort: model.reasoning } : {}) },
     supports_vision: model.supports_vision === true };
 }
