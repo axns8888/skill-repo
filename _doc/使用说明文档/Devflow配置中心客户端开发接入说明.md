@@ -108,6 +108,8 @@ x-devflow-token: <本次进程握手令牌，不记录>
 | `inspection` | 包含 `active_preset`、`ready`、`models`、`presets`、`scenarios`、`availability`；只有活动方案可编译时才附解析的场景 `selection`。这是配置检查，不是健康探测或模型权限检测。|
 | `autopilot` | 已保存配置投影：`declared`、`configPath`、`configValid`、`executionEnabled`、`error`、`worktreeEnabled`、`worktreeDeclared`、`taskWorkspace`、`worktreeAvailable`、`integrationBranch`、`branchExists`、`branches`（`name/current/selectable`）、`branchListAvailable`，以及 `agentsFile/agentsRevision`、`configFile/configRevision`。`adapter/commandFile/commandArgs` 用于兼容保存；`platformVerified` 是固定 `false`，不读取运行平台。 |
 | `projectSettings`, `projectSettingsRevision` | `.devflow/settings.json` 的内容投影与磁盘修订。若有 `model_association`，GET 将展示的 `preset` 对齐 `doc.active_preset`，不改变磁盘文件。 |
+
+`projectSettings` 可含 `browser_execution: {"mode":"inherit"|"direct"|"subagent"|"workflow"}`。它是独立项目偏好，与 `model_association`、autopilot 和工作区策略互不代替；缺失表示尚无已保存浏览器选择，页面按 `inherit` 展示。不要因 `model_association: null` 而隐藏或禁用 `browser_operation` 场景：`subagent` 可在此场景显式选模型。`subagent` 的保存校验要求当前模型表活动方案的 `scenarios.browser_operation.tier` 明确指向 enabled 且 `executor: "dsh"`、Provider/Model 均非空的模型；不能依赖默认模型继承、宿主子智能体默认或本机技能偏好替代。该字段只引用模型表配置，不在设置中复制 Provider/Model/强度。`workflow` 保存执行方式而非流程定义，具体 Wincu 固定流程名称由任务提供并在本机核对。
 | `templateSync`, `upgradePrompt` | 模板来源、标签/版本、当前指纹 `revision`、`state_revision`、`adopted_revision`、`updated_at`、`update_available`（未建立基线时为 `null`）；以及升级提示词正文。读取不执行提示词或更新。 |
 
 修订是基于磁盘内容计算的 SHA-256 或缺失占位，不是递增数字，也不是草稿哈希。客户端应原样回传。
@@ -150,6 +152,7 @@ x-devflow-token: <本次进程握手令牌，不记录>
 | `adapter`, `commandFile`, `commandArgs` | 协议仍要求 `adapter` 为 `session` 或 `command`。常规 UI 不提供入口选择；新配置用 `session`，已有合法 `command` 及其路径/字面参数数组原样透传（不要自行执行或改成 `session`；服务在 `session` 模式会移除 `execution.command`）。当前非法或未登记的已有 autopilot 配置不应被编辑器覆盖。 |
 | `modelAssociation` | 省略表示不写关联文件；`null` 表示保存为使用会话当前模型；对象为 `{workspace_mode, preset}`，前者取 `single` 或 `worktree`，后者填已有方案 ID。保留旧 `workspace_mode`；新对象可按当前工作区填写 v1 兼容值，但不能用它驱动路由。 |
 | `modelAssociationFile` | 独立设置接口选方案时，用已绑定模型表的 `file` 提供校验来源。否则服务默认以 `_plan/model-routing.json` 校验，并不会重复模型发现规则；不要在常规 UI 接受任意文件路径。组合接口使用已绑定的表和本次 `doc`，覆盖这个辅助字段。 |
+| `browserExecution` | 可选 `{mode}`，mode 取 `inherit`、`direct`、`subagent`、`workflow`。`PUT /api/project-settings` 的顶层 body 使用 `browserExecution`；`PUT /api/config` 的 body 使用 `settings.browserExecution`。省略表示保留原值，不清除它。保存到 `.devflow/settings.json.browser_execution`。`subagent` 校验活动方案的 `browser_operation` 显式 DSH 路由；不要求 `modelAssociation` 非空。 |
 
 单独保存示例：在另一个未建设置的临时项目登记 autopilot，保持自动派发关闭，不建立模型关联，也不改集成分支。响应为 `{autopilot: ...}` 的完整状态，可以看到 `declared: true`、`executionEnabled: false`；随后 GET 获取全量基线（包括可能变化的其他修订）。
 
@@ -164,6 +167,8 @@ x-devflow-token: <本次进程握手令牌，不记录>
   "adapter": "session"
 }
 ```
+
+只单独保存浏览器方式时，可在 `PUT /api/project-settings` 的请求体顶层增加 `"browserExecution":{"mode":"subagent"}`（实际值须按需要选择），并继续携带刚读基线的三个修订字段；服务响应后再 `GET /api/config`，以 `projectSettings.browser_execution.mode` 及新的 `projectSettingsRevision` 确认。组合保存时放在 `settings` 对象内：`{"settings":{"...":"...","browserExecution":{"mode":"workflow"}}}`。客户端必须保留未编辑设置字段；旧调用不发送 `browserExecution` 时不应清空该设置。示例只说明请求形状，不表示执行过或验证了实际浏览器、模型或工作流。
 
 ### 4.3 组合保存：`PUT /api/config`
 

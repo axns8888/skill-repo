@@ -72,16 +72,16 @@
       }
     },
     "axns-devflow": {
-      "sha256": "737cdac1c0b158c9f55ff1ae472258f83591cb9c18808561acc811bf8254d131",
+      "sha256": "d9bb871e9a1b68f42a658cb8f403fc29b7bcea7ba485511f5bb5037ebd7297d6",
       "files": {
-        "README.md": "d18bda21b9ea0f545633148e89341d68864a596403b08ba40f2e899712f6fa16",
-        "SKILL.md": "3a22f0656e77066ee158c9378201e587f650c95734da38f237fdf5d10c3a9a0f",
+        "README.md": "5547e795352ea142ed856d2bfc9aad6f86d6c0560dee58cf3e49194ea54627f0",
+        "SKILL.md": "15b6f6243b592344e58965291144e37083b6f9632535aa4fdaaf9907db481c9b",
         "agents/openai.yaml": "d7bece94f1a35dc19af7503eeb5f377ee05021e5d15662135896157f716bcf30",
         "assets/architecture-baseline.md": "179ffd20c12a1d23a01608826d138cdf9ce6631d096ffdce5310fbc9d7cfdfac",
         "assets/coding-baseline.md": "3e381b04a9a3499b6c522f8bc8d05d862ddf0642c6a132658ec3d83be1d9cdf2",
         "assets/host-defaults.json": "19967a96b78eebafc3bf9486f0122b174053cd3675fc995801117cd6a47b9a81",
-        "assets/model-routing.json": "40e230bcc6a7f3b9e76cefe3ae86ae1b3df09fcb07f05bc36f6123347ed57484",
-        "assets/model-routing.personal.json": "7cb24b27c2094be0bdfd8567ef75be5c5aa524149d9f70109ecfa77485b66537",
+        "assets/model-routing.json": "f55053b53d241fd096526a05344ae974d745edf44cccf07a2cd9012163527390",
+        "assets/model-routing.personal.json": "9685794dfd50232ad1cb2df7df4543c7268e72c22a42dee984786fba0dcd78e4",
         "assets/project-baseline.md": "87f9627f3a4f6db0bc3b4731f0e76032d3ac29808a3a92837cdbff783d2ad20d",
         "assets/task-records.md": "480a6bb71cfbcf1bd536b0e0e0f65fe80566be3c3ff18f262390e37a4b28f2f7",
         "assets/ui-baseline.md": "f854837bdbcab30cfb3adf0dc602ee0ecf1464635ed70a919b24235c29282066",
@@ -132,10 +132,10 @@
       }
     },
     "axns-devflow-ext-autopilot": {
-      "sha256": "688926135d7ae9ff2ee53025c4018ed8c3a1d8d5b6f3adfea6029727ab4ba38f",
+      "sha256": "9c7cd663581f7f23f274b3781c2f765d5505ff5d7c3b983dcd058bcc1a4b894a",
       "files": {
-        "README.md": "00741aea1bea978ef205e9661e88c34cca2e1e79796f35e819c423900c066f83",
-        "SKILL.md": "f2925d32c67cf5e5076fd658dcc8726b6e9786ecea345f4a6c0c9b0807324d24",
+        "README.md": "3fd381bf76a8205b9e42176e3ff352002c0f3c939a1403e5a778825c67da5b4a",
+        "SKILL.md": "f96b8fb97cb9f90b83d0f3aaba4ef6977e6e347ddd2fabbb6cfebf0825cbf9c4",
         "evals/execution-modes.json": "ca822d6881406f82c0ddb9a8e902589566a108bde715df39c69f353961d2bc9f",
         "evals/model-page.json": "0660e32ea16f41918662e342b85fe93260b120fb422ca2e324fb16ae9da90b21",
         "references/config.md": "f39bc3eabcc0ba4d988d7cf4a2f140a249ff8372857c46cd187a6a9ed5c72e04",
@@ -145,7 +145,7 @@
         "references/execution-plan.example.json": "635015fce4621489fc36646a07722a043997273417ef40ad1043427376f6ee61",
         "references/execution.md": "22317a81847e419f661da7770c5ea195ee8adfae763ad4eedbecc65d8b18722b",
         "references/launch-controls.md": "adeabcd95871fa9472570ceee7caaf04d56f35a5bb8eded64988069d0cc22222",
-        "references/model-page.html": "20cc90fbf0b2f7fce73adf09477ba12236473735f2ad37b678270f5da663a42c",
+        "references/model-page.html": "562d8a03dbdb28284154f04280d4f570ca6f26afe02a39881687e6473621c093",
         "references/platforms.md": "1b9d83129d696e9a185078237e9a328782eb20b8681aa387a0b4cd4abd0e2195",
         "references/protocol.md": "e0bd98bcc25f9024f159df89e1f17cbdd5d566cd1fb63b1c44128ccf85e78b56",
         "scripts/adapters/command.cjs": "50c63a2a6cd67f2ae35276f8c0de60fb0d3710fe9b1315150eb840ab0e548bd7",
@@ -175,7 +175,7 @@
         "scripts/lib/runtime.cjs": "4728f3b3fb3fc3609b4780c04df926de3a0e091cb8e901c7adb8de71200e9232",
         "scripts/lib/units.cjs": "4669e52ef1664469b335cb1ab6708d7e859792757e6234cd0848fd2bb19c361c",
         "scripts/model-config.cjs": "d005e6c7e40b802742674e3f5d308a2bfb2c5a6e3e0b41bbdb712c75e93f3a41",
-        "scripts/model-page.cjs": "4fe64765355cd0f587242761d9974d28b1fb8c10ac8fbe498b4fa8582ca8f752",
+        "scripts/model-page.cjs": "a44f7a91382941fb5d6d094bf3efccfa809435ca229ab3f9022df0c328bde7e7",
         "scripts/orca-controller.cjs": "fbe65f69332923a66ef1ebac52ec442ea6114262330ba8a5b9e67ddaa4ffe445",
         "scripts/runner.cjs": "46c211da4693c89a391c4a74dd92f44e2ccfdea5774eb94f030002c9b8e507ee"
       }
@@ -232,6 +232,14 @@
       "files": {
         "README.md": "4465a2c011be2195b167fe80663194142b747bd0dcbaa93982ee4edcbf84df4d",
         "SKILL.md": "60a4dfb4e5ddb613ea58482b06f09c5ba91f4a62e9cd7d6880aefb298521a4d2"
+      }
+    },
+    "dsh-browser-execution": {
+      "sha256": "0fb9fdfe12064f2b77c3f6c7d8eae2efefe42c7addb51b4268afa9786537e2f4",
+      "files": {
+        "README.md": "ba3d6902e0aebf3f00bae121d36d03642af8298ddbee1694d7013331a4beb146",
+        "SKILL.md": "5aa0362aad728cd6edb10258c35961953a2e9e3431f3a3bd67b31579095d87a1",
+        "resolve.cjs": "6bac7502486fe2df4b2b35012ffde03e6cba6e1686039acb7ed128dbe7deb067"
       }
     }
   }

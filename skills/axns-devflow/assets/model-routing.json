@@ -85,6 +85,11 @@
         "coding"
       ]
     },
+    "browser_operation": {
+      "label": "浏览器操作",
+      "description": "使用页面结构或经确认的截图完成网页导航、字段读取及表单操作；执行前仍须按任务授权。",
+      "required_capabilities": ["reasoning"]
+    },
     "quick_fix": {
       "label": "小改动与快速修复",
       "description": "处理局部、可快速验证的调整；仍遵守短工单范围与停止条件。",

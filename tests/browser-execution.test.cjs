@@ -1,0 +1,48 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { resolveBrowser } = require('../skills/dsh-browser-execution/resolve.cjs');
+const projects = require('../skills/axns-devflow/scripts/lib/model-project.cjs');
+test('browser resolver uses project mode and explicit scene model without writing files', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'browser-resolve-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  assert.equal(resolveBrowser(root).mode, 'inherit');
+  fs.mkdirSync(path.join(root, '.devflow'));
+  const settingsFile = path.join(root, '.devflow/settings.json');
+  const putMode = mode => fs.writeFileSync(settingsFile, JSON.stringify({ version: 1, model_association: null, browser_execution: { mode } }));
+  for (const mode of ['inherit', 'direct', 'workflow']) { putMode(mode); assert.equal(resolveBrowser(root).mode, mode); }
+  putMode('subagent');
+  const doc = projects.read(projects.TEMPLATE);
+  doc.models.browser = { label: 'Browser', enabled: true, executor: 'dsh', provider: 'fixture', model: 'fixture/browser', reasoning: 'low', supports_vision: true };
+  doc.presets[doc.active_preset].scenarios.browser_operation = { tier: 'browser' };
+  const modelFile = path.join(root, 'model-routing.json');
+  fs.writeFileSync(modelFile, JSON.stringify(doc));
+  const before = fs.readFileSync(modelFile);
+  const resolved = resolveBrowser(root);
+  assert.deepEqual(resolved.executor, { provider: 'fixture', model: 'fixture/browser', reasoning_effort: 'low' });
+  assert.equal(resolved.supports_vision, true);
+  assert.equal(resolved.tier, 'browser');
+  assert.deepEqual(fs.readFileSync(modelFile), before);
+  delete doc.presets[doc.active_preset].scenarios.browser_operation;
+  fs.writeFileSync(modelFile, JSON.stringify(doc));
+  assert.throws(() => resolveBrowser(root), /browser_operation/);
+  fs.writeFileSync(settingsFile, '{bad');
+  assert.throws(() => resolveBrowser(root));
+});
+test('browser resolver respects registered model file and rejects ambiguous defaults', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'browser-path-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, '.devflow')); fs.mkdirSync(path.join(root, '_plan'));
+  fs.writeFileSync(path.join(root, '.devflow/settings.json'), JSON.stringify({ version: 1, browser_execution: { mode: 'subagent' } }));
+  const doc = projects.read(projects.TEMPLATE);
+  doc.models.browser = { label: 'Browser', enabled: true, executor: 'dsh', provider: 'fixture', model: 'fixture/browser' };
+  doc.presets[doc.active_preset].scenarios.browser_operation = { tier: 'browser' };
+  for (const name of ['model-routing.json', '_plan/model-routing.json']) fs.writeFileSync(path.join(root, name), JSON.stringify(doc));
+  assert.throws(() => resolveBrowser(root), /两份模型表/);
+  fs.writeFileSync(path.join(root, 'AGENTS.md'), 'autopilot_config: _plan/autopilot.json'+String.fromCharCode(10));
+  fs.writeFileSync(path.join(root, '_plan/autopilot.json'), JSON.stringify({ version: 1, model_config_file: 'model-routing.json' }));
+  assert.equal(resolveBrowser(root).executor.provider, 'fixture');
+});

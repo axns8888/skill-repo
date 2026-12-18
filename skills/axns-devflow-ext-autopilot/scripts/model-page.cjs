@@ -106,6 +106,17 @@ function replaceTopLevel(text, key, line) {
   } else lines[index] = line;
   return lines.join('\n');
 }
+function validateBrowserExecution(doc, settings) {
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings) || !['inherit', 'direct', 'subagent', 'workflow'].includes(settings.mode))
+    throw Error('浏览器执行方式需要选择继承偏好、当前会话、子智能体或固定工作流');
+  if (settings.mode !== 'subagent') return;
+  if (!doc) throw Error('配置浏览器子智能体模型时需要读取当前项目模型表');
+  const preset = doc.presets[doc.active_preset];
+  const tier = preset?.scenarios?.browser_operation?.tier;
+  const model = tier && doc.models[tier];
+  if (!doc.scenarios?.browser_operation || !model || !model.enabled || model.executor !== 'dsh' || !model.provider?.trim() || !model.model?.trim())
+    throw Error('请先在“场景&模型”给 browser_operation 明确分配已启用的 DSH 模型');
+}
 function saveProjectSettings(project, body, options = {}) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw Error('配置字段无效');
   const current = autopilotStatus(project);
@@ -178,6 +189,16 @@ function saveProjectSettings(project, body, options = {}) {
     projectSettings = JSON.parse(fs.readFileSync(projectSettingsFile, 'utf8'));
     if (projectSettings.version !== 1) throw Error('不支持的 .devflow/settings.json 版本');
   }
+  const browserExecution = body.browserExecution !== undefined ? body.browserExecution : projectSettings.browser_execution;
+  if (browserExecution !== undefined) {
+    const browserDoc = browserExecution?.mode === 'subagent'
+      ? options.doc || load(body.modelAssociationFile ? path.resolve(project, body.modelAssociationFile) : projects.discover(project).file).doc
+      : null;
+    validateBrowserExecution(browserDoc, browserExecution);
+  }
+  if (body.browserExecution !== undefined) {
+    projectSettings.browser_execution = { mode: body.browserExecution.mode };
+  }
   if (body.modelAssociation !== undefined) {
     if (body.modelAssociation !== null) {
       const association = body.modelAssociation;
@@ -188,7 +209,7 @@ function saveProjectSettings(project, body, options = {}) {
     } else projectSettings.model_association = null;
   }
   const projectSettingsSource = JSON.stringify(projectSettings, null, 2) + '\n';
-  const writeProjectSettings = body.modelAssociation !== undefined;
+  const writeProjectSettings = body.modelAssociation !== undefined || body.browserExecution !== undefined;
   if (Buffer.byteLength(configSource) > 128 * 1024) throw Error('autopilot 配置超过128 KiB');
   projects.safeParents(configFile); projects.safeParents(agentsFile); projects.safeParents(projectSettingsFile);
   for (const target of [configFile, agentsFile, projectSettingsFile])
@@ -227,6 +248,13 @@ function saveWorkspace(project,file,body){
     projects.safeParents(file);fs.mkdirSync(path.dirname(file),{recursive:true});releaseModel=acquire(file+'.lock');
     if(body.settings!==undefined&&(!body.settings||typeof body.settings!=='object'||Array.isArray(body.settings)))throw Error('项目设置无效');
     const plan=body.settings?saveProjectSettings(project,{...body.settings,modelAssociationFile:file},{collect:true,doc:body.doc}):{writes:[]};
+    if(!body.settings){
+      const prefsFile=path.join(project,'.devflow','settings.json');
+      if(fs.existsSync(prefsFile)){
+        const preferences=JSON.parse(fs.readFileSync(prefsFile,'utf8'));
+        if(preferences.browser_execution!==undefined)validateBrowserExecution(body.doc,preferences.browser_execution);
+      }
+    }
     if(body.templateUpdate!==undefined)plan.writes.push(templates.savePlan(project,file,body.templateUpdate));
     const targets=[file,...plan.writes.map(([name])=>name)],before=new Map();
     for(const name of targets){if(fs.existsSync(name)&&fs.lstatSync(name).isSymbolicLink())throw Error('拒绝覆盖符号链接：'+name);before.set(name,fs.existsSync(name)?fs.readFileSync(name):null);}

@@ -535,3 +535,79 @@ test('common templates describe every model and scene with validated capability 
     for(const scene of Object.values(doc.scenarios))assert.ok(scene.required_capabilities?.length);
   }
 });
+test('browser execution settings are project-owned and subagent mode requires an explicit enabled DSH scene route',async t=>{
+  const root=fixture(t),running=await editor(t,root),loaded=(await running.call()).body;
+  const settings=workspaceSettings(loaded,null);settings.browserExecution={mode:'subagent'};
+  const original=fs.existsSync(running.file)?fs.readFileSync(running.file):null;
+  const invalid=await running.call('PUT',{doc:loaded.doc,revision:loaded.revision,settings});
+  assert.equal(invalid.status,400);assert.match(invalid.body.error,/browser_operation/);
+  assert.equal(fs.existsSync(path.join(root,'.devflow','settings.json')),false);
+  assert.equal(fs.existsSync(running.file),original!==null);
+  if(original)assert.deepEqual(fs.readFileSync(running.file),original);
+  const preset=loaded.doc.presets[loaded.doc.active_preset];
+  loaded.doc.models.browser_test={label:'测试浏览器模型',enabled:true,executor:'dsh',provider:'test-provider',model:'test/browser-model'};
+  loaded.doc.scenarios.browser_operation={label:'浏览器操作',description:'隔离测试场景。',required_capabilities:['reasoning']};
+  (preset.scenarios??={}).browser_operation={tier:'browser_test'};
+  const saved=await running.call('PUT',{doc:loaded.doc,revision:loaded.revision,settings});
+  assert.equal(saved.status,200,saved.body.error);
+  const after=(await running.call()).body;
+  assert.deepEqual(after.projectSettings.browser_execution,{mode:'subagent'});
+  assert.equal(after.doc.presets[after.doc.active_preset].scenarios.browser_operation.tier,'browser_test');
+  const projectSettings=JSON.parse(fs.readFileSync(path.join(root,'.devflow','settings.json'),'utf8'));
+  assert.deepEqual(projectSettings.browser_execution,{mode:'subagent'});
+  assert.equal(JSON.stringify(projectSettings).includes('test-provider'),false);
+  assert.notDeepEqual(fs.readFileSync(running.file),original);
+});
+test('browser modes without a browser model route preserve local per-skill fallback semantics',async t=>{
+  const root=fixture(t),running=await editor(t,root);
+  let loaded=(await running.call()).body;
+  for(const mode of ['inherit','direct','workflow']){
+    const settings=workspaceSettings(loaded,null);settings.browserExecution={mode};
+    const result=await running.call('PUT',{doc:loaded.doc,revision:loaded.revision,settings});
+    assert.equal(result.status,200,result.body.error);
+    loaded=(await running.call()).body;
+    assert.deepEqual(loaded.projectSettings.browser_execution,{mode});
+  }
+  const raw=JSON.parse(fs.readFileSync(path.join(root,'.devflow','settings.json'),'utf8'));
+  assert.equal(raw.browser_execution.mode,'workflow');
+  assert.equal(Object.hasOwn(raw.browser_execution,'provider'),false);
+  assert.equal(Object.hasOwn(raw.browser_execution,'model'),false);
+});
+test('browser mode drafts survive rendering and permit scene editing without task association', () => {
+  const p=pageDraft(project.read(project.TEMPLATE));
+  p.run("info={projectSettings:{browser_execution:{mode:'direct'}}}; globalThis.currentBrowserMode='subagent'; radioValue=name=>name==='browserExecutionMode'?currentBrowserMode:'session';");
+  p.run("globalThis.elements={browserModelRouteStatus:{},addBrowserScenario:{},sceneEditor:{},sceneReadOnly:{},preset:{},comparePresets:{},stagePanel:{querySelectorAll:()=>[]}}; document.getElementById=id=>elements[id];");
+  p.run('renderBrowserExecution();syncRoutingControls();');
+  assert.equal(p.run('browserExecutionMode()'),'subagent');
+  assert.equal(p.run('elements.sceneEditor.disabled'),false);
+  assert.equal(p.run('elements.preset.disabled'),true);
+  assert.equal(p.run('elements.browserModelRouteStatus.textContent.includes("尚未显式分配")'),true);
+});
+test('standalone browser settings discover the project table and old saves preserve route protection', async t => {
+  const root=fixture(t),running=await editor(t,root);
+  let loaded=(await running.call()).body;
+  loaded.doc.models.browser={label:'Browser',enabled:true,executor:'dsh',provider:'fixture',model:'fixture/browser'};
+  loaded.doc.scenarios.browser_operation={label:'Browser',description:'Browser fixture.'};
+  (loaded.doc.presets[loaded.doc.active_preset].scenarios??={}).browser_operation={tier:'browser'};
+  assert.equal((await running.call('PUT',{doc:loaded.doc,revision:loaded.revision})).status,200);
+  loaded=(await running.call()).body;
+  const settings=workspaceSettings(loaded,null); delete settings.modelAssociation;
+  settings.browserExecution={mode:'subagent'};
+  const response=await fetch(running.origin+'/api/project-settings',{method:'PUT',headers:{'x-devflow-token':running.token,'Content-Type':'application/json'},body:JSON.stringify(settings)});
+  assert.equal(response.status,200,JSON.stringify(await response.json()));
+  loaded=(await running.call()).body;
+  assert.equal(loaded.projectSettings.browser_execution.mode,'subagent');
+  loaded.doc.models.browser.enabled=false;
+  const rejected=await running.call('PUT',{doc:loaded.doc,revision:loaded.revision});
+  assert.equal(rejected.status,400);assert.match(rejected.body.error,/browser_operation/);
+  assert.equal((await running.call()).body.doc.models.browser.enabled,true);
+});
+test('invalid browser mode payloads cannot clear project settings', async t => {
+  const root=fixture(t),running=await editor(t,root),loaded=(await running.call()).body;
+  for(const browserExecution of [null,{},[],{mode:'invalid'}]){
+    const settings=workspaceSettings(loaded,null);settings.browserExecution=browserExecution;
+    const response=await running.call('PUT',{doc:loaded.doc,revision:loaded.revision,settings});
+    assert.equal(response.status,400);
+    assert.equal(fs.existsSync(path.join(root,'.devflow/settings.json')),false);
+  }
+});
