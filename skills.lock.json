@@ -72,10 +72,10 @@
       }
     },
     "axns-devflow": {
-      "sha256": "2f09bce655f30c634d7e113f71fd6acdedf9b90185613c1855915f3f6a989368",
+      "sha256": "8bdae6e5822278da14aea5208a99d61999830d35e8da0dd5ad4f1e6c56fecaa4",
       "files": {
-        "README.md": "c33566fa4c1fef7b913fc59097a87ba561ad57203bbf233ffe80d2d3a66f4bef",
-        "SKILL.md": "2d0db088d7e056b6c286583660f7f6116d6ea643916e5e8186847633dc6cf358",
+        "README.md": "2ffdc31e69027d22ebc10d5b386ea1b99c8ce7c16cfdd55174d785ed5ef31fd6",
+        "SKILL.md": "5148377a2109830a91951f7d8071010ee9ea5e62939a725ff90808f1625ccbce",
         "agents/openai.yaml": "d7bece94f1a35dc19af7503eeb5f377ee05021e5d15662135896157f716bcf30",
         "assets/architecture-baseline.md": "179ffd20c12a1d23a01608826d138cdf9ce6631d096ffdce5310fbc9d7cfdfac",
         "assets/coding-baseline.md": "3e381b04a9a3499b6c522f8bc8d05d862ddf0642c6a132658ec3d83be1d9cdf2",
@@ -181,6 +181,13 @@
         "scripts/sync-project-baseline.cjs": "dc2522d294edce20d64ef71a1226131283d2deadd0a2b6da9a45f45cc66d379b"
       }
     },
+    "axns-devflow-ext-browser-control": {
+      "sha256": "2bdae3e8d95ae60ffc8b0fb61eaf96a7e6eb95640dc95d452b17b3f306450890",
+      "files": {
+        "README.md": "af63463f6c91dc9700f92f361c9144729845abf4b1721f690e88e4e4446eeb24",
+        "SKILL.md": "8652bb7992ab758a8965979634bda34d2cca70424868733d29c364888740de4a"
+      }
+    },
     "axns-devflow-ext-worktree": {
       "sha256": "607e0d4875bf37527bd785250524bb1ec2997d91d60b6e86f668c7711bbb6620",
       "files": {
@@ -221,10 +228,10 @@
       }
     },
     "axns-skill-evolution": {
-      "sha256": "fa5066a93b67c66e45ac0ea707024d4d48d673550c432fa60230b5ab1bf723e4",
+      "sha256": "4444fc4aec87622a4c38f5d7408ce249f73fc9764928da802f1b564d7f5dde79",
       "files": {
-        "README.md": "0d7d52783a5dbe24c432c12b4ef3f7d6353c55b338d338b4888bdebb7861afa5",
-        "SKILL.md": "f7df4b388dedc048f509b4e7950074b98822d906ec8ae98210b8c2cd13b0a0af",
+        "README.md": "991ec7193f0a20d416b91076f369b21a62423a08f3ae75b2f4ecb830bab6c46c",
+        "SKILL.md": "8ae1434e139a92961ed6fd72df069dfa3e32a444157fee7477b8be68cbf8a4d5",
         "assets/need-record.md": "37fffe83866db75e480ff888ac1d2f7bbcafddd238785294638fe7d7fe1ef266"
       }
     },
@@ -236,10 +243,10 @@
       }
     },
     "dsh-browser-execution": {
-      "sha256": "8f5bf4599ba01b8d890c60cfb3ff58156762974103561c1368b980de5b3701cf",
+      "sha256": "08354783b657e647ebdf403ee0cd84f5a0435fc03f4dc467e26abde10e2771da",
       "files": {
-        "README.md": "bc019cde20a3f6f6dfe50a68de07738b2d4a01d831ee2647132ef0aa0460cbc1",
-        "SKILL.md": "6544fa50c2eea2c6287201e799ac4bcf867e2a5fa7fac6def440448959eb5de2",
+        "README.md": "5cebd5525d1ce92436393b2eee9f825248cc9c7c92e4c24374273bf25d279024",
+        "SKILL.md": "d61d8cce86a358bd60f247e1c0b6b14809fc002acbf095db35df8099acfa72cd",
         "resolve.cjs": "f3a0b4b0eda77e52c5173efbe9bb7babde479782806cda683ba7c8d6cb9cb0a6"
       }
     }

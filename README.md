@@ -1,19 +1,20 @@
 # skill-repo
 
-本仓库提供多机 DSH runtime 配置、宝塔面板运维、项目开发流程、设计图转 Vue 3 与中国软件著作权材料准备的 Agent Skills。开发流程由不绑定语言与框架的 axns-devflow 统一提供，技术约定保存在各项目中；软著技能包含操作手册、源码文档、登记信息及聚合编排，以当前项目已实现功能为依据生成材料。
+本仓库提供多机 DSH runtime 配置、宝塔面板运维、项目开发流程、浏览器视觉验收、设计图转 Vue 3 与中国软件著作权材料准备的 Agent Skills。开发流程由不绑定语言与框架的 axns-devflow 统一提供，技术约定保存在各项目中；软著技能包含操作手册、源码文档、登记信息及聚合编排，以当前项目已实现功能为依据生成材料。
 
 ## 技能列表
 
 | Skill | 当前版本 | 适用场景 | 产出 |
 | --- | --- | --- | --- |
-| [axns-skill-evolution](skills/axns-skill-evolution/README.md) | `1.0.0-rc.1` | 收集任意技能的实际问题、用户评审与改进移交 | `_doc/skill进化树/<技能名称>/YYMMDD-标题.md`，批准范围及分层验证证据；可独立使用 |
+| [axns-skill-evolution](skills/axns-skill-evolution/README.md) | `1.0.0-rc.2` | 收集任意技能的实际问题、用户评审与改进移交 | `_doc/skill进化树/<技能名称>/YYMMDD-标题.md`，Gitee 源码接续、批准范围及分层验证证据；可独立使用 |
 | [axns-config-dsh-multica-runtime](skills/axns-config-dsh-multica-runtime/README.md) | `0.1.0` | 多台 Windows 电脑配置、检查、安装、验证或回退 Multica 原生 DSH runtime | 固定来源的可审查构建包、本机备份与逐机验收；不代替凭据配置或 Agent 绑定 |
 | [axns-ops-bt](skills/axns-ops-bt/README.md) | `1.0.0-rc.1` | 宝塔面板运维、网站部署与接口兼容性修复 | 只读 API 诊断、三级执行流程及脱敏修复记录 |
-| [axns-devflow](skills/axns-devflow/README.md) | `1.0.0-rc.12` | 不限语言、框架和应用形态的项目开发、修复与任务交接 | 通用开发工作流、目录初始化脚本、阶段提示词、项目与任务模板 |
+| [axns-devflow](skills/axns-devflow/README.md) | `1.0.0-rc.13` | 不限语言、框架和应用形态的项目开发、修复与任务交接 | 通用开发工作流、目录初始化脚本、阶段提示词、项目与任务模板 |
 | [axns-devflow-migrate](skills/axns-devflow-migrate/SKILL.md) | 迁移工具 | 已在使用 Devflow 的项目升级到当前工作流基线 | 安全迁移步骤、旧协作预设处理、验证和回滚 |
 | [axns-devflow-ext-worktree](skills/axns-devflow-ext-worktree/README.md) | `1.0.0-rc.4` | 项目显式启用后的多任务窗口隔离与协调 | worktree 生命周期、共享登记、修改权校验、项目模型表维护及独立快照 |
 | [axns-devflow-ext-autopilot](skills/axns-devflow-ext-autopilot/README.md) | `1.0.0-rc.18` | 项目显式启用后的任务巡检与调度建议 | 只读判定、配置中心、可选执行层、互斥领取与证据回调 |
-| [dsh-browser-execution](skills/dsh-browser-execution/README.md) | `1.0.0-rc.3` | 按浏览器场景选择 DSH 执行方式 | 从 `browser_operation` 场景读取当前会话、子智能体模型或固定工作流，不另存项目模式 |
+| [axns-devflow-ext-browser-control](skills/axns-devflow-ext-browser-control/README.md) | `1.0.0-rc.1` | DSH Wincu 浏览器控制、视觉验收、目标站对照与本机回归 | 登录交接、只读对照、独立样例及可追溯验收证据 |
+| [dsh-browser-execution](skills/dsh-browser-execution/README.md) | `1.0.0-rc.6` | 按浏览器场景选择 DSH 执行方式 | 从 `browser_operation` 场景读取当前会话、子智能体模型或固定工作流，不另存项目模式 |
 | [axns-ui-img2vue](skills/axns-ui-img2vue/README.md) | `1.0.0-rc.1` | 单图、批量设计图转 Vue 3，或按图修改已有页面 | 页面与组件、多状态整合、素材复用及验证结果；由当前会话模型直接完成 |
 | [axns-copyright-gen](skills/axns-copyright-gen/README.md) | `1.0.0-rc.1` | 初始化配置、编排整套材料 | 三类独立配置、源码 Word、Agent 待办 |
 | [axns-copyright-gen-doc](skills/axns-copyright-gen-doc/README.md) | `1.0.0-rc.1` | 用户操作手册、截图与 Word 嵌图 | Markdown / Word 手册及截图 |
@@ -28,7 +29,7 @@
 
 ## 安装
 
-个人开发机优先从本仓库同步，GitHub 用于发布已验证版本并供其他电脑复用。详见 [本地开发与跨机一致性](docs/local-development.md)。
+本仓库 Gitee 源（`https://gitee.com/sdtckj/skill-repo.git`）是技能源码与 PR 接续入口；GitHub 可继续用于已有的发布工作流。开发机优先从 Gitee 检出并用本仓库脚本同步。详见 [本地开发与跨机一致性](docs/local-development.md)。
 
 ```sh
 npm run skills:sync
@@ -37,10 +38,12 @@ npm run skills:check
 
 默认同步并检查锁文件中的全部本仓库技能；只有显式追加 `-- --profile devflow` 时，才仅处理 devflow、worktree、autopilot 三项。首次使用前按 `.nvmrc` 准备 Node。修改源码后先 `npm run skills:lock` 和 `npm run validate`，再同步。其他电脑按文档检出固定 tag 或提交。
 
-以下为通用远程安装方式：
+从 Gitee 源码仓库克隆后，可用本地仓库路径安装：
 
 ```bash
-npx skills add axns8888/skill-repo
+git clone https://gitee.com/sdtckj/skill-repo.git
+cd skill-repo
+npx skills add .
 ```
 
 在安装界面选择技能和目标 Agent。需要 worktree 隔离时同时选择 axns-devflow 与 axns-devflow-ext-worktree，并按扩展说明在项目中启用；默认单任务。需要调度建议时可再选择 axns-devflow-ext-autopilot，按其说明显式启用；自动执行需开启执行配置并按说明接入平台会话。使用整套软著聚合流程时，请同时选择全部 4 个 axns-copyright 技能。单独使用操作手册、源码或登记信息时，只安装对应技能即可。
@@ -48,18 +51,18 @@ npx skills add axns8888/skill-repo
 只安装指定技能：
 
 ```bash
-npx skills add axns8888/skill-repo --skill axns-copyright-gen-code
+npx skills add . --skill axns-copyright-gen-code
 ```
 
 预览仓库中的可用技能：
 
 ```bash
-npx skills add axns8888/skill-repo --list
+npx skills add . --list
 ```
 
 资源路径均相对于实际加载的 skill 目录。聚合 CLI 默认在本 skill 的相邻目录寻找子技能；安装位置分散时，传入 `--skills-dir "<包含子技能目录的父目录>"`。
 
-开发流程的本地路径调用与初始化方式见 [使用说明](skills/axns-devflow/README.md)。新增技能通过远程命令安装前，需先发布到远程仓库。
+开发流程的本地路径调用与初始化方式见 [使用说明](skills/axns-devflow/README.md)。新增技能通过远程命令安装前，需先合入 Gitee 技能源码仓库；本地验证可从克隆目录用 `npx skills add .`。
 
 ## 名称迁移
 

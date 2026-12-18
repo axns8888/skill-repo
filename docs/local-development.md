@@ -1,6 +1,6 @@
 # 本地开发、验证与跨电脑复用
 
-源码唯一入口是本仓库。日常在源码目录修改，从本地同步到技能安装目录，在实际项目验证后再提交并发布到 GitHub。其他电脑使用同一个已验证提交或 tag，运行同样的同步与检查命令。
+源码唯一入口是本仓库，Gitee `https://gitee.com/sdtckj/skill-repo.git` 是源码与 PR 接续入口。日常在源码目录修改，从本地同步到技能安装目录，在实际项目验证后提交到 Gitee PR；其他电脑使用同一个已验证提交或 tag，运行同样的同步与检查命令。现有 GitHub 发布工作流仍可用于已验证版本发布，但不是技能源码或 PR 的默认入口。
 
 ```mermaid
 flowchart TD
@@ -9,7 +9,7 @@ flowchart TD
     C --> D[备份并同步本机技能]
     D --> E[DSH 或 Orca 实际使用验证]
     E -->|发现问题| A
-    E -->|验证通过| F[提交并发布 GitHub 固定版本]
+    E -->|验证通过| F[提交 Gitee PR 并合入]
     F --> G[其他电脑检出相同 tag 或完整提交]
     G --> H[同步技能并检查内容与 Node 版本]
 ```
@@ -52,12 +52,12 @@ npm run skills:check
 npm run release:check
 ```
 
-该命令检查技能快照、精确 Node 版本、Git 干净状态并执行完整回归。GitHub 工作流在 PR、main/master 推送和 `skills-v*` tag 上重复验证 Windows/Linux。实际使用验证通过后，可在 Actions 中手动运行 `Validate and publish skills`，选择已提交的分支/版本，填写 `release_tag`（例如 `skills-v2026.11.13.1`）。两套系统检查全部成功后才会为本次精确提交创建 tag 和 GitHub Release；已有 tag 拒绝覆盖。留空则只验证。工作流不会代替平台实机验收，也不会替你提交或推送本机改动。
+该命令检查技能快照、精确 Node 版本、Git 干净状态并执行完整回归。Gitee PR 是源码评审与合入入口。现有 GitHub 工作流在 GitHub PR、main/master 推送和 `skills-v*` tag 上重复验证 Windows/Linux；它仅承担已配置的 GitHub 发布流程，不改变 Gitee 源码的优先级。实际使用验证通过后，可在 Actions 中手动运行 `Validate and publish skills`，选择已提交的分支/版本，填写 `release_tag`（例如 `skills-v2026.11.13.1`）。两套系统检查全部成功后才会为本次精确提交创建 tag 和 GitHub Release；已有 tag 拒绝覆盖。留空则只验证。工作流不会代替平台实机验收，也不会替你提交或推送本机改动。
 
 其他电脑首次获取本仓库后，检出你选择的已验证 tag 或完整提交：
 
 ```sh
-git clone https://github.com/axns8888/skill-repo.git
+git clone https://gitee.com/sdtckj/skill-repo.git
 cd skill-repo
 git checkout --detach <已验证tag或完整提交SHA>
 # 按 .nvmrc 安装或切换 Node
@@ -67,7 +67,7 @@ npm run skills:check -- --targets agents,codex,dsh
 
 之后更新时 `git fetch --tags`，再切到下一已验证版本并重复同步。使用固定 tag/完整提交保证多台电脑复用同一份内容；浮动 main 可能已经进入下一轮修改。目标电脑已有未提交修改时先保留，不能强制切换丢弃工作。
 
-`npx skills add axns8888/skill-repo` 仍可用于一般安装；需要本套内容指纹、备份和一致性检查时使用以上仓库脚本。
+从 Gitee 克隆仓库后可在仓库根目录使用 `npx skills add .` 进行通用安装；需要本套内容指纹、备份和一致性检查时使用以上仓库脚本。
 
 ## DSH、Orca、PyCharm 的边界
 
