@@ -322,6 +322,18 @@ function setRadio(name, value) {
 function routingAssociated(){return radioValue('modelRouting')==='project';}
 function browserExecutionMode(){return radioValue('browserExecutionMode')||'direct';}
 function browserScenario(){return doc.scenarios.browser_operation;}
+function browserSummary(){
+  const scenario=browserScenario();
+  if(!scenario)return '未配置浏览器操作场景';
+  const config=scenario.browser??{mode:'direct'},labels={direct:'当前会话直接操作',subagent:'指定模型的子智能体',workflow:'固定浏览器工作流'},label=labels[config.mode]??'设置无效';
+  if(config.mode==='workflow')return label+'：'+(config.workflow||'未填写本机流程名');
+  if(config.mode==='subagent'){
+    const tier=doc.presets[doc.active_preset]?.scenarios?.browser_operation?.tier,model=tier?doc.models[tier]:null;
+    if(!model)return label+'（模型未分配）';
+    return label+'：'+model.label+'（'+model.provider+' / '+model.model+'）';
+  }
+  return label+'（当前会话模型）';
+}
 function renderBrowserScene(){
   const scenario=browserScenario(),config=scenario?.browser??{mode:'direct'},mode=config.mode;
   $('addBrowserScenario').hidden=!!scenario;
@@ -513,7 +525,7 @@ function renderProjectAssociation() {
   updateProjectFields();
 }
 function renderAutopilot(a){
-  const rows=[['autopilot 扩展',a.declared?'项目已声明':'项目未声明'],['新任务工作区',a.taskWorkspace==='worktree'?'独立工作区（Git worktree）':'单工作区'],['worktree 扩展',a.worktreeDeclared?'项目已声明':a.worktreeAvailable?'可用，项目未声明':'不可用'],['集成分支',a.worktreeEnabled?(a.integrationBranch||'未配置'):'不适用（单工作区）'],['autopilot 配置',a.configValid?'校验通过':a.configPath?'无效或缺失':'未登记'],['允许 Devflow 自动派发',a.executionEnabled?'开启（不代表正在执行）':'关闭或不可用']];
+  const rows=[['autopilot 扩展',a.declared?'项目已声明':'项目未声明'],['新任务工作区',a.taskWorkspace==='worktree'?'独立工作区（Git worktree）':'单工作区'],['worktree 扩展',a.worktreeDeclared?'项目已声明':a.worktreeAvailable?'可用，项目未声明':'不可用'],['集成分支',a.worktreeEnabled?(a.integrationBranch||'未配置'):'不适用（单工作区）'],['autopilot 配置',a.configValid?'校验通过':a.configPath?'无效或缺失':'未登记'],['允许 Devflow 自动派发',a.executionEnabled?'开启（不代表正在执行）':'关闭或不可用'],['浏览器执行方式',browserSummary()]];
   $('autopilotStates').replaceChildren(...rows.map(([label,value])=>{const row=node('tr'),name=node('th',label);name.scope='row';row.append(name,node('td',value));return row;}));
   $('autopilotDetail').textContent=a.error?'配置校验错误：'+a.error:'配置路径：'+(a.configPath||'未登记');
   $('worktreeEnabled').checked=a.worktreeEnabled;$('worktreeEnabled').disabled=!a.worktreeAvailable;$('autopilotEnabled').checked=a.declared;$('executionEnabled').checked=a.executionEnabled;renderBranches(a);

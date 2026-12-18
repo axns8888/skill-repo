@@ -575,3 +575,11 @@ test('subagent browser scene requires an explicit enabled DSH model route at sav
   assert.equal(after.doc.presets[after.doc.active_preset].scenarios.browser_operation.tier,'browser_test');
   assert.equal(JSON.stringify(after.projectSettings).includes('test-provider'),false);
 });
+test('project status summarizes saved browser mode and route',()=>{
+  const p=pageDraft(project.read(project.TEMPLATE));
+  assert.match(p.run('browserSummary()'),/当前会话直接操作/);
+  p.run("doc.scenarios.browser_operation.browser={mode:'subagent'};doc.models.browser_fixture={label:'Browser fixture',enabled:true,executor:'dsh',provider:'fixture',model:'fixture/browser'};doc.presets[doc.active_preset].scenarios.browser_operation={tier:'browser_fixture'};");
+  assert.match(p.run('browserSummary()'),/Browser fixture/);
+  p.run("doc.scenarios.browser_operation.browser={mode:'workflow',workflow:'报表查询'};");
+  assert.match(p.run('browserSummary()'),/报表查询/);
+});
