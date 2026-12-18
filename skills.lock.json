@@ -132,10 +132,10 @@
       }
     },
     "axns-devflow-ext-autopilot": {
-      "sha256": "0b9900cf332a781b18d91176e5dd4c2866d171970bea7ee5e292158953296c86",
+      "sha256": "b98ec7efe0dbf60445b5e3bda199c803be49ab438c65e39c929a6e773e25adbb",
       "files": {
-        "README.md": "968169111e2eb134f62c1d2ce7e57b871140582d3b20471898a9fba97eca7fa0",
-        "SKILL.md": "7310936ec5e0cc73a2b8ff73d31c9bd1cb1befe876eaa132bb10201c3b2822a0",
+        "README.md": "c0022bd9006e5a212fac84f0903154b22850c3f326d78c148a15ebd8126002b3",
+        "SKILL.md": "3d7c527186e41885ee11129500ce21dc8995386e6c9a5c2aa5bd2fdfc9187085",
         "evals/execution-modes.json": "ca822d6881406f82c0ddb9a8e902589566a108bde715df39c69f353961d2bc9f",
         "evals/model-page.json": "0660e32ea16f41918662e342b85fe93260b120fb422ca2e324fb16ae9da90b21",
         "references/config.md": "f39bc3eabcc0ba4d988d7cf4a2f140a249ff8372857c46cd187a6a9ed5c72e04",
@@ -145,7 +145,7 @@
         "references/execution-plan.example.json": "635015fce4621489fc36646a07722a043997273417ef40ad1043427376f6ee61",
         "references/execution.md": "22317a81847e419f661da7770c5ea195ee8adfae763ad4eedbecc65d8b18722b",
         "references/launch-controls.md": "adeabcd95871fa9472570ceee7caaf04d56f35a5bb8eded64988069d0cc22222",
-        "references/model-page.html": "1804e7b83a5508c92a928dec25c170884539dd12e315497de9d1a3411070328a",
+        "references/model-page.html": "53e924944fde33333504f65e3f2d662831771061274b1676b858e74c35cc7ac9",
         "references/platforms.md": "1b9d83129d696e9a185078237e9a328782eb20b8681aa387a0b4cd4abd0e2195",
         "references/protocol.md": "e0bd98bcc25f9024f159df89e1f17cbdd5d566cd1fb63b1c44128ccf85e78b56",
         "scripts/adapters/command.cjs": "50c63a2a6cd67f2ae35276f8c0de60fb0d3710fe9b1315150eb840ab0e548bd7",

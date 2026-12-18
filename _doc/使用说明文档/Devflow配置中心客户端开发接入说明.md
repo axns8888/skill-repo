@@ -109,7 +109,7 @@ x-devflow-token: <本次进程握手令牌，不记录>
 | `autopilot` | 已保存配置投影：`declared`、`configPath`、`configValid`、`executionEnabled`、`error`、`worktreeEnabled`、`worktreeDeclared`、`taskWorkspace`、`worktreeAvailable`、`integrationBranch`、`branchExists`、`branches`（`name/current/selectable`）、`branchListAvailable`，以及 `agentsFile/agentsRevision`、`configFile/configRevision`。`adapter/commandFile/commandArgs` 用于兼容保存；`platformVerified` 是固定 `false`，不读取运行平台。 |
 | `projectSettings`, `projectSettingsRevision` | `.devflow/settings.json` 的内容投影与磁盘修订。若有 `model_association`，GET 将展示的 `preset` 对齐 `doc.active_preset`，不改变磁盘文件。 |
 
-`doc.scenarios.browser_operation` 可含 `browser: {"mode":"direct"|"subagent"|"workflow","workflow":"本机流程名"}`。模式由场景自己决定，项目设置不再有浏览器模式字段。`subagent` 要求当前活动预设的 `scenarios.browser_operation.tier` 显式指向 enabled 且 `executor: "dsh"`、Provider/Model 非空的模型；`workflow` 要求 `workflow` 为单行的本机流程名。`direct` 不读取场景模型分配。保存只写模型表，不写 `.devflow/settings.json`，也不启动浏览器或子智能体。
+`doc.scenarios.browser_operation` 可含 `browser: {"mode":"direct"|"subagent"|"workflow","workflow":"本机流程名"}`。模式由场景自己决定，项目设置不再有浏览器模式字段；页面在「开发配置」以三张卡片呈现，选择后写回该场景。`subagent` 要求当前活动预设的 `scenarios.browser_operation.tier` 显式指向 enabled 且 `executor: "dsh"`、Provider/Model 非空的模型；`workflow` 要求 `workflow` 为单行的本机流程名。`direct` 不读取场景模型分配。保存只写模型表，不写 `.devflow/settings.json`，也不启动浏览器或子智能体。
 | `templateSync`, `upgradePrompt` | 模板来源、标签/版本、当前指纹 `revision`、`state_revision`、`adopted_revision`、`updated_at`、`update_available`（未建立基线时为 `null`）；以及升级提示词正文。读取不执行提示词或更新。 |
 
 修订是基于磁盘内容计算的 SHA-256 或缺失占位，不是递增数字，也不是草稿哈希。客户端应原样回传。
@@ -347,7 +347,7 @@ contract-tests/  临时项目夹具、协议行为、保存/回滚和打包验�
 ### 当前文档核对范围
 
 - 按当前工作树核对网页、路由、项目发现和服务。浏览器场景与配置定向回归四组共六十八项通过；技能快照校验通过。本轮运行 Node `v26.15.0`，未以仓库固定的 [`v24.21.0`](../../.nvmrc) 重跑。
-- 已检查相对链接、命令路径与 JSON 解析；临时回环页面确认浏览器操作方式出现在「场景&模型」中，保存与回读由 API 测试覆盖。
+- 已检查相对链接、命令路径与 JSON 解析；临时回环页面确认浏览器操作方式卡片出现在「开发配置」中，保存与回读由 API 测试覆盖。
 - 本轮只做临时配置页面的控件检查，没有操作真实站点、启动浏览器子智能体或调用模型。没有验证账户、Team 运行态、实际调度、跨机一致性或 Tauri 安装包。
 
 ## 附录：兼容读取与显式迁移

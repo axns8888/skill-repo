@@ -550,13 +550,13 @@ test('browser scene stores execution mode in the model table without touching pr
   delete after.doc.scenarios.browser_operation.browser.workflow;
   assert.throws(()=>catalog.validate(after.doc),/workflow/);
 });
-test('browser scene controls write mode and workflow into the scenario draft',()=>{
+test('development cards write browser mode and workflow into the scenario draft',()=>{
   const p=pageDraft(project.read(project.TEMPLATE));
-  p.run("globalThis.elements={browserSceneField:{hidden:true},addBrowserScenario:{hidden:false},browserMode:{value:'direct'},browserWorkflowField:{hidden:true},browserWorkflow:{value:''},browserSceneStatus:{}};document.getElementById=id=>elements[id];");
+  p.run("globalThis.selectedMode='direct';radioValue=name=>name==='browserExecutionMode'?selectedMode:'session';setRadio=(name,value)=>{selectedMode=value;};globalThis.elements={addBrowserScenario:{hidden:false},browserWorkflowField:{hidden:true},browserWorkflow:{value:''},browserSceneStatus:{}};document.getElementById=id=>elements[id];");
   p.run('renderBrowserScene();');
-  assert.equal(p.run('elements.browserSceneField.hidden'),false);
-  assert.equal(p.run('elements.browserMode.value'),'direct');
-  p.run("elements.browserMode.value='workflow';elements.browserWorkflow.value='报表查询';updateBrowserScene();renderBrowserScene();");
+  assert.equal(p.run('selectedMode'),'direct');
+  assert.equal(p.run('elements.addBrowserScenario.hidden'),true);
+  p.run("selectedMode='workflow';elements.browserWorkflow.value='报表查询';updateBrowserScene();renderBrowserScene();");
   assert.deepEqual(JSON.parse(JSON.stringify(p.run('doc.scenarios.browser_operation.browser'))),{mode:'workflow',workflow:'报表查询'});
   assert.equal(p.run('elements.browserWorkflowField.hidden'),false);
 });

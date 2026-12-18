@@ -111,6 +111,20 @@
           <p class="note" id="modelAssociationHelp">选择包含默认模型和场景分配的方案，与“阶段与模型方案”共享同一选择。保存后用于后续新会话，不更换正在运行的会话模型。</p>
         </div>
       </div>
+      <div class="field settings-field" id="browserExecutionField">
+        <span id="browserExecutionLabel">浏览器操作方式</span>
+        <div>
+          <div class="radio-options" role="radiogroup" aria-labelledby="browserExecutionLabel" aria-describedby="browserExecutionHelp">
+            <label class="radio-choice"><input type="radio" name="browserExecutionMode" value="direct" checked><span><strong>当前会话直接操作</strong><small>当前 DSH 会话直接调用浏览器工具，使用当前会话模型。</small></span></label>
+            <label class="radio-choice"><input type="radio" name="browserExecutionMode" value="subagent"><span><strong>指定模型的子智能体</strong><small>交给独立子智能体操作，使用 browser_operation 场景绑定的 DSH 模型。</small></span></label>
+            <label class="radio-choice"><input type="radio" name="browserExecutionMode" value="workflow"><span><strong>固定浏览器工作流</strong><small>按 Wincu 本机保存的流程名称和步骤执行，不给步骤换模型。</small></span></label>
+          </div>
+          <label class="field" id="browserWorkflowField" hidden for="browserWorkflow"><span>固定工作流名称</span><input id="browserWorkflow" maxlength="128" placeholder="Wincu 固定工作流名称"></label>
+          <p id="browserExecutionHelp" class="note">这里只选择浏览器执行方式，值写回 browser_operation 场景。模型请在「场景&模型」给该场景分配；保存不会启动浏览器或子智能体。</p>
+          <p id="browserSceneStatus" class="note route-id" role="status"></p>
+          <button type="button" id="addBrowserScenario" hidden>加入浏览器操作场景</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -122,7 +136,7 @@
   <p id="autopilotDetail" class="note" role="status"></p><div class="project-paths"><p id="file"></p><small id="scope"></small></div></div>
 </section>
 <section class="panel workspace-panel" id="modelPanel" hidden><div class="panel-title"><h2>模型配置</h2><span>逐项填写模型路由与能力声明</span></div><div class="panel-body"><p class="note">本项目由 DeepSeek Harness 管理会话。模型执行器决定由哪套执行器处理模型配置，不改变宿主。自动派发在“开发配置”中设置；保存本页不会启动会话。</p><details><summary>各字段如何使用</summary><p><strong>启用 enabled：</strong>允许路由引用此配置，不代表账号或模型已验证。<br><strong>显示名称 label：</strong>仅供页面识别，与供应商 ID 无关。<br><strong>配置 ID：</strong>模型表内引用键，场景和预设通过 tier 引用；不是供应商或模型 ID。<br><strong>模型执行器 executor：</strong>选择运行本模型会话的执行器：Codex、Claude Code 或 DSH 原生执行器。这里不选择运行宿主，也不填写启动命令。<br><strong>模型 ID model：</strong>填写所选程序和供应商实际接受的模型标识。<br><strong>供应商 ID provider：</strong>填写所选程序使用的供应商标识；填写当前执行器实际接受的渠道标识；DSH 使用已登记的 provider。<br><strong>可选强度 supported_reasoning：</strong>多选仅记录人工确认的支持范围；默认强度 reasoning 每次启动只传一个值，留空则使用程序原有设置。medium 是常见拼写，具体以渠道为准。<br><strong>能力、图像识别及擅长范围：</strong>用于场景匹配提示，是人工声明，不验证实际权限或效果。</p><p>如需自动领取已登记的 Devflow 工单，在“开发配置”中设置；模型表本身不会发起任务。</p></details></div><div class="table-search"><label class="field"><span>搜索模型</span><input id="modelSearch" type="search" placeholder="按名称、配置 ID 或模型ID 搜索"></label><span id="modelCount" class="note"></span></div><div class="scroll"><table class="model-table"><thead><tr><th>启用</th><th>显示名称</th><th>配置 ID</th><th>模型执行器</th><th>模型ID</th><th>设置</th></tr></thead><tbody id="models"></tbody></table></div><form id="addModel" class="add"><label><span>配置 ID</span><input name="id" required pattern="[a-z][a-z0-9_-]{0,63}" placeholder="例如 project_claude"></label><label><span>显示名称</span><input name="label" required maxlength="128" placeholder="例如 项目 Claude"></label><button>添加模型</button><span class="note">默认保留 Codex、Claude 和 DeepSeek；新增模型先禁用，填好参数后再启用。</span></form></section>
-<section class="panel workspace-panel" id="scenePanel" hidden><div class="panel-title"><h2>场景&模型</h2><span>模型分配直接生效于草稿，保存后用于新会话</span></div><p class="routing-notice" id="sceneReadOnly" hidden>当前使用会话模型，场景分配仅供查看。要编辑并使用场景分配，请在“开发配置”中选择“按项目方案选择模型”。</p><fieldset id="sceneEditor" class="editor-fields"><div class="defaults"><div class="field default-model-field"><label for="defaultModel">默认任务模型</label><div><select id="defaultModel"></select><p class="note route-id" id="defaultModelId"></p></div></div></div><div class="table-search"><label class="field"><span>搜索场景</span><input id="sceneSearch" type="search" placeholder="按场景名称或 ID 搜索"></label><span id="sceneCount" class="note"></span></div><div class="scroll"><table class="scene-table"><thead><tr><th>场景名称</th><th>场景 ID</th><th>分配模型</th><th>使用边界</th></tr></thead><tbody id="scenes"></tbody></table></div><form id="addScene" class="add"><label><span>场景 ID</span><input name="id" required pattern="[a-z][a-z0-9_-]{0,63}" placeholder="例如 database_migration"></label><label><span>场景名称</span><input name="label" required maxlength="128" placeholder="例如 数据库迁移"></label><label><span>使用边界</span><input name="description" required maxlength="2000" placeholder="何时使用这个场景"></label><button>添加项目场景</button></form><div class="panel-body template-picker"><label class="field" for="sceneTemplate"><span>常见项目场景</span><select id="sceneTemplate"><option value="database_migration">数据库迁移（计划模型）</option><option value="security_review">安全复核（计划模型）</option><option value="frontend_implementation">前端实现（执行模型）</option><option value="api_integration">接口联调（执行模型）</option><option value="deployment">部署准备（执行模型）</option><option value="browser_operation">浏览器操作（选择 DSH 模型）</option></select></label><button id="addTemplate">加入当前项目</button></div><div class="panel-body browser-scene" id="browserSceneField" hidden><label class="field" for="browserMode"><span>浏览器操作方式</span><select id="browserMode"><option value="direct">当前会话直接操作</option><option value="subagent">指定模型的子智能体</option><option value="workflow">固定浏览器工作流</option></select></label><label class="field" id="browserWorkflowField" hidden for="browserWorkflow"><span>固定工作流名称</span><input id="browserWorkflow" maxlength="128" placeholder="Wincu 固定工作流名称"></label><p id="browserSceneStatus" class="note route-id" role="status"></p><p class="note">浏览器操作场景自己决定执行方式。选择子智能体时，在上方给它分配一个已启用的 DSH 模型；选择固定工作流时填写本机流程名称。保存模型配置后生效，页面不启动浏览器。</p><button type="button" id="addBrowserScenario" hidden>加入浏览器操作场景</button></div></fieldset></section>
+<section class="panel workspace-panel" id="scenePanel" hidden><div class="panel-title"><h2>场景&模型</h2><span>模型分配直接生效于草稿，保存后用于新会话</span></div><p class="routing-notice" id="sceneReadOnly" hidden>当前使用会话模型，场景分配仅供查看。要编辑并使用场景分配，请在“开发配置”中选择“按项目方案选择模型”。</p><fieldset id="sceneEditor" class="editor-fields"><div class="defaults"><div class="field default-model-field"><label for="defaultModel">默认任务模型</label><div><select id="defaultModel"></select><p class="note route-id" id="defaultModelId"></p></div></div></div><div class="table-search"><label class="field"><span>搜索场景</span><input id="sceneSearch" type="search" placeholder="按场景名称或 ID 搜索"></label><span id="sceneCount" class="note"></span></div><div class="scroll"><table class="scene-table"><thead><tr><th>场景名称</th><th>场景 ID</th><th>分配模型</th><th>使用边界</th></tr></thead><tbody id="scenes"></tbody></table></div><form id="addScene" class="add"><label><span>场景 ID</span><input name="id" required pattern="[a-z][a-z0-9_-]{0,63}" placeholder="例如 database_migration"></label><label><span>场景名称</span><input name="label" required maxlength="128" placeholder="例如 数据库迁移"></label><label><span>使用边界</span><input name="description" required maxlength="2000" placeholder="何时使用这个场景"></label><button>添加项目场景</button></form><div class="panel-body template-picker"><label class="field" for="sceneTemplate"><span>常见项目场景</span><select id="sceneTemplate"><option value="database_migration">数据库迁移（计划模型）</option><option value="security_review">安全复核（计划模型）</option><option value="frontend_implementation">前端实现（执行模型）</option><option value="api_integration">接口联调（执行模型）</option><option value="deployment">部署准备（执行模型）</option><option value="browser_operation">浏览器操作（选择 DSH 模型）</option></select></label><button id="addTemplate">加入当前项目</button></div></fieldset></section>
 <section class="panel workspace-panel" id="stagePanel" hidden><div class="panel-title"><h2>项目阶段与模型方案</h2><span>设置阶段场景，定制当前模型方案</span></div><div class="panel-body"><div class="preset-summary" id="activePresetSummary"></div><div id="presetFields" class="preset-fields"></div><p class="note">阶段自动使用这里关联的场景。任务或短工单可以用 launch.scenario 指定自定义场景；优先级沿用 Devflow 的任务与工单覆盖规则。</p><div id="stages" class="stage-grid"></div><form id="addPreset" class="add"><label><span>新模型方案 ID</span><input name="id" required pattern="[a-z][a-z0-9_-]{0,63}" placeholder="例如 project_frontend"></label><label><span>显示名称</span><input name="label" required maxlength="128" placeholder="例如 前端项目配置"></label><button>复制模型分配并切换</button></form></div></section>
 <section class="panel workspace-panel" id="advanced" hidden><div class="panel-title"><h2>导入 / JSON</h2><span>与表格共用当前草稿</span></div><div class="panel-body"><div><p class="note">表格、页面草稿和 JSON 使用同一份数据。JSON 修改后先应用到表格，再保存到文件。可以继续在编辑器中直接修改磁盘上的 JSON；页面保存会检查文件是否被其他窗口改过。</p><textarea id="json" class="json" spellcheck="false" aria-label="配置 JSON"></textarea><div class="bar"><button id="applyJson">应用 JSON 到表格</button><label><span>导入模型表</span><input id="import" type="file" accept=".json,application/json"></label></div></div></div></section>
 <footer>项目与模型配置统一保存，用于后续新会话。运行宿主由实际会话或平台接入决定，不由模型方案选择。</footer></main>
@@ -306,17 +320,16 @@ function setRadio(name, value) {
   for (const radio of document.querySelectorAll(`input[name="${name}"]`)) radio.checked = radio.value === value;
 }
 function routingAssociated(){return radioValue('modelRouting')==='project';}
+function browserExecutionMode(){return radioValue('browserExecutionMode')||'direct';}
 function browserScenario(){return doc.scenarios.browser_operation;}
 function renderBrowserScene(){
-  const scenario=browserScenario(),field=$('browserSceneField');
-  field.hidden=!scenario;$('addBrowserScenario').hidden=!!scenario;
-  if(!scenario)return;
-  const config=scenario.browser??{mode:'direct'},mode=config.mode;
-  $('browserMode').value=mode;
+  const scenario=browserScenario(),config=scenario?.browser??{mode:'direct'},mode=config.mode;
+  $('addBrowserScenario').hidden=!!scenario;
+  setRadio('browserExecutionMode',mode);
   $('browserWorkflowField').hidden=mode!=='workflow';
   $('browserWorkflow').value=config.workflow??'';
   const tier=doc.presets[doc.active_preset]?.scenarios?.browser_operation?.tier,model=tier?doc.models[tier]:null;
-  let statusText=mode==='direct'?'当前会话直接操作；该场景不读取模型分配。':mode==='workflow'?'固定工作流：'+(config.workflow||'未填写'):'尚未分配模型，请在此场景选择已启用的 DSH 模型。';
+  let statusText=mode==='direct'?'当前会话直接操作；该场景不读取模型分配。':mode==='workflow'?'固定工作流：'+(config.workflow||'未填写'):'尚未分配模型，请到“场景&模型”给 browser_operation 分配 DSH 模型。';
   if(mode==='subagent'){
     if(!model)statusText='browser_operation 尚未显式分配模型。请到“场景&模型”选择已启用的 DSH 模型。';
     else if(!model.enabled||model.executor!=='dsh'||!model.provider?.trim()||!model.model?.trim())statusText='当前 browser_operation 指向的模型未启用或不是 DSH 执行器，请检查场景分配。';
@@ -325,8 +338,12 @@ function renderBrowserScene(){
   $('browserSceneStatus').textContent=statusText;
 }
 function updateBrowserScene(){
-  const scenario=browserScenario();if(!scenario)return;
-  const mode=$('browserMode').value,workflow=$('browserWorkflow').value.trim();
+  let scenario=browserScenario();
+  if(!scenario){
+    doc.scenarios.browser_operation={label:'浏览器操作',description:'使用页面结构或经确认的截图完成网页导航、查找与表单操作；有副作用的操作仍须符合本次任务授权。',required_capabilities:['reasoning']};
+    scenario=browserScenario();
+  }
+  const mode=browserExecutionMode(),workflow=$('browserWorkflow').value.trim();
   if(mode==='workflow'&&!workflow)throw Error('固定工作流需要填写本机流程名称');
   scenario.browser={mode,...(mode==='workflow'?{workflow}:{})};
   changed();render();
@@ -555,6 +572,7 @@ $('downloadUpgradePrompt').addEventListener('click',()=>{const url=URL.createObj
 
 $('projectPanel').addEventListener('change',event=>{
   if (event.target.id==='worktreeEnabled'||event.target.name==='modelRouting') updateProjectFields();
+  if(event.target.name==='browserExecutionMode'){settingsDirty=true;updateBrowserScene();}
 });
 $('saveProjectSettings').addEventListener('click',act(saveWorkspace));
 function addBrowserScenario(){
@@ -565,7 +583,6 @@ function addBrowserScenario(){
   status('浏览器操作场景已加入模型草稿；请到“场景&模型”明确选择 DSH 模型，然后保存。');
 }
 $('addBrowserScenario').addEventListener('click',act(addBrowserScenario));
-$('browserMode').addEventListener('change',act(updateBrowserScene));
 $('browserWorkflow').addEventListener('change',act(updateBrowserScene));
 for(const button of document.querySelectorAll('[data-view]'))button.addEventListener('click',()=>showView(button.dataset.view));
 document.addEventListener('input',event=>{if(event.target.tagName==='TEXTAREA'&&event.target.id!=='json')resizeAreas(event.target.parentElement);});
