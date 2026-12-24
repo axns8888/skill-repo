@@ -29,40 +29,106 @@
 
 ## 安装
 
-本仓库 Gitee 源（`https://gitee.com/sdtckj/skill-repo.git`）是技能源码与 PR 接续入口；GitHub 可继续用于已有的发布工作流。开发机优先从 Gitee 检出并用本仓库脚本同步。详见 [本地开发与跨机一致性](docs/local-development.md)。
+本仓库同时维护两个远端，内容以同一套已验证提交为基础：
 
-```sh
+| 来源 | 地址 | 定位 | 安装入口 |
+| --- | --- | --- | --- |
+| Gitee（源码与 PR 入口） | `https://gitee.com/sdtckj/skill-repo.git` | 日常开发、评审、PR 接续 | `npx skills add https://gitee.com/sdtckj/skill-repo.git` |
+| GitHub（发布与分发入口） | `https://github.com/axns8888/skill-repo.git` | 既有发布工作流、GitHub 生态分发 | `npx skills add axns8888/skill-repo` 或 `npx skills add https://github.com/axns8888/skill-repo.git` |
+
+两种来源都可用，安装器会把实际来源写入 `skills-lock.json`；`npx skills update` 按该来源更新，不会自动跨源切换。要更换来源，用目标来源重新执行 `npx skills add`。详见 [本地开发与跨机一致性](docs/local-development.md)。
+
+### 通用安装器（npx skills）
+
+无需先克隆仓库，按你要使用的仓库复制下面对应一组命令即可。
+
+从 Gitee 安装（源码与 PR 入口）：
+
+```bash
+# 安装全部技能
+npx skills add https://gitee.com/sdtckj/skill-repo.git
+# 只安装指定技能
+npx skills add https://gitee.com/sdtckj/skill-repo.git --skill axns-copyright-gen-code
+# 预览仓库中的可用技能
+npx skills add https://gitee.com/sdtckj/skill-repo.git --list
+```
+
+从 GitHub 安装（发布与分发入口，`axns8888/skill-repo` 简写默认解析到 GitHub）：
+
+```bash
+# 安装全部技能
+npx skills add axns8888/skill-repo
+# 只安装指定技能
+npx skills add axns8888/skill-repo --skill axns-copyright-gen-code
+# 预览仓库中的可用技能
+npx skills add axns8888/skill-repo --list
+```
+
+交互式安装时选择技能和目标 Agent。需要 worktree 隔离时同时选择 axns-devflow 与 axns-devflow-ext-worktree，并按扩展说明在项目中启用；默认单任务。需要调度建议时可再选择 axns-devflow-ext-autopilot，按其说明显式启用；自动执行需开启执行配置并按说明接入平台会话。使用整套软著聚合流程时，请同时选择全部 4 个 axns-copyright 技能。单独使用操作手册、源码或登记信息时，只安装对应技能即可。
+
+### 开发机同步脚本（本仓库）
+
+需要本仓库的内容指纹、备份和一致性检查时，从 Gitee 或 GitHub 克隆均可（开发机优先 Gitee），并按 `.nvmrc` 准备 Node：
+
+```bash
+git clone https://gitee.com/sdtckj/skill-repo.git   # 或 https://github.com/axns8888/skill-repo.git
+cd skill-repo
 npm run skills:sync
 npm run skills:check
 ```
 
-默认同步并检查锁文件中的全部本仓库技能；只有显式追加 `-- --profile devflow` 时，才仅处理 devflow、worktree、autopilot 三项。首次使用前按 `.nvmrc` 准备 Node。修改源码后先 `npm run skills:lock` 和 `npm run validate`，再同步。其他电脑按文档检出固定 tag 或提交。
-
-从 Gitee 源码仓库克隆后，可用本地仓库路径安装：
-
-```bash
-git clone https://gitee.com/sdtckj/skill-repo.git
-cd skill-repo
-npx skills add .
-```
-
-在安装界面选择技能和目标 Agent。需要 worktree 隔离时同时选择 axns-devflow 与 axns-devflow-ext-worktree，并按扩展说明在项目中启用；默认单任务。需要调度建议时可再选择 axns-devflow-ext-autopilot，按其说明显式启用；自动执行需开启执行配置并按说明接入平台会话。使用整套软著聚合流程时，请同时选择全部 4 个 axns-copyright 技能。单独使用操作手册、源码或登记信息时，只安装对应技能即可。
-
-只安装指定技能：
-
-```bash
-npx skills add . --skill axns-copyright-gen-code
-```
-
-预览仓库中的可用技能：
-
-```bash
-npx skills add . --list
-```
+默认同步并检查锁文件中的全部本仓库技能；只有显式追加 `-- --profile devflow` 时，才仅处理 devflow、worktree、autopilot 三项。修改源码后先 `npm run skills:lock` 和 `npm run validate`，再同步。其他电脑按文档检出固定 tag 或提交。
 
 资源路径均相对于实际加载的 skill 目录。聚合 CLI 默认在本 skill 的相邻目录寻找子技能；安装位置分散时，传入 `--skills-dir "<包含子技能目录的父目录>"`。
 
-开发流程的本地路径调用与初始化方式见 [使用说明](skills/axns-devflow/README.md)。新增技能通过远程命令安装前，需先合入 Gitee 技能源码仓库；本地验证可从克隆目录用 `npx skills add .`。
+开发流程的本地路径调用与初始化方式见 [使用说明](skills/axns-devflow/README.md)。新增技能通过远程命令安装前，需先合入 Gitee 源码仓库并同步到 GitHub；本地验证可从克隆目录用 `npx skills add .`，但这种方式会把本地路径写入安装锁，跨机安装与后续更新请改用上面的显式来源。
+
+## 更新
+
+本仓库支持两种更新方式，按安装方式选择。两种机制不要交替管理同一份技能目录：若 `npx skills` 覆盖了同步脚本安装的技能，`npm run skills:check` 会报告差异。
+
+### 方式一：按安装来源更新（npx skills）
+
+对 `npx skills add` 安装的副本，按锁文件记录的来源更新，也可用 `--source` 显式限定 Gitee 或 GitHub 来源：
+
+```bash
+# Gitee 来源
+npx skills update -y --source https://gitee.com/sdtckj/skill-repo.git
+
+# GitHub 来源（锁中来源为简写时用 axns8888/skill-repo）
+npx skills update -y --source axns8888/skill-repo
+```
+
+`--source` 必须与安装时写入 `skills-lock.json` 的来源字符串一致；不确定时直接运行 `npx skills update -y` 按锁内来源更新。要从 GitHub 切换到 Gitee：
+
+```bash
+npx skills add https://gitee.com/sdtckj/skill-repo.git --skill axns-devflow -y
+npx skills update -y --source https://gitee.com/sdtckj/skill-repo.git
+```
+
+要从 Gitee 切换到 GitHub：
+
+```bash
+npx skills add axns8888/skill-repo --skill axns-devflow -y
+npx skills update -y --source axns8888/skill-repo
+```
+
+### 方式二：检出同步更新（git + 仓库脚本）
+
+对使用本仓库同步脚本的开发机，先运行 `git fetch --tags`，再 `git checkout --detach` 到选定的已验证 tag 或完整提交 SHA（不要用浮动 main），然后同步，带内容指纹、备份与一致性检查：
+
+```bash
+npm run skills:sync
+npm run skills:check
+```
+
+两个来源的已验证提交一致时，任选其一克隆即可执行此流程。
+
+### 已有项目跟进更新
+
+在已加载新版技能的目标项目会话里说「把这个项目同步到最新 Devflow 能力基线」。Agent 按[增量升级流程](skills/axns-devflow/prompts/project-upgrade.md)执行预览、自动补缺和回读。已有模型、方案、场景选择和自动执行开关保持原样；已有值的差异仍可在配置中心按需采纳。
+
+用 Devflow 初始化新项目时，默认复制[常用模型模板](skills/axns-devflow/assets/model-routing.personal.json)，可在各项目单独定制。模板沿用本仓库已验证的浏览器场景和模型路由，不包含凭据；使用前检查本机渠道权限。需要通用模板时可显式使用 `--models-from` 指向通用模型表。
 
 ## 名称迁移
 
@@ -152,17 +218,12 @@ CLI 的 `generator` 执行源码 Word 导出；登记信息正文、操作手册
 
 ```bash
 node --test tests/axns-copyright.test.cjs tests/axns-ops-bt.test.cjs tests/workflow-init.test.cjs tests/worktree.test.cjs tests/autopilot.test.cjs tests/autopilot-runner.test.cjs
-npx skills add . --list
+npx skills add https://gitee.com/sdtckj/skill-repo.git --list
+npx skills add https://github.com/axns8888/skill-repo.git --list
 ```
 
-第一条运行软著行为测试、本地模拟面板测试，以及开发流程目录初始化、重复执行保留已有文件和可移植性测试，以及隔离 Git 仓库中的 worktree 登记、范围/持权冲突、依赖、验收清理及 autopilot 阶段、去重建议、验收身份、执行互斥、回调与恢复测试；第二条检查实际技能发现。完整 Word 导出和真实页面截图还需相应运行依赖与环境。
+第一条运行软著行为测试、本地模拟面板测试，以及开发流程目录初始化、重复执行保留已有文件和可移植性测试，以及隔离 Git 仓库中的 worktree 登记、范围/持权冲突、依赖、验收清理及 autopilot 阶段、去重建议、验收身份、执行互斥、回调与恢复测试；后两条检查 Gitee 与 GitHub 两个远端的实际技能发现是否一致。完整 Word 导出和真实页面截图还需相应运行依赖与环境。
 
 ## 许可证
 
 [MIT](LICENSE)
-
-### 已有项目跟进更新
-
-在已加载新版技能的目标项目会话里说「把这个项目同步到最新 Devflow 能力基线」。Agent 按[增量升级流程](skills/axns-devflow/prompts/project-upgrade.md)执行预览、自动补缺和回读。已有模型、方案、场景选择和自动执行开关保持原样；已有值的差异仍可在配置中心按需采纳。
-
-用 Devflow 初始化新项目时，默认复制[常用模型模板](skills/axns-devflow/assets/model-routing.personal.json)，可在各项目单独定制。模板沿用本仓库已验证的浏览器场景和模型路由，不包含凭据；使用前检查本机渠道权限。需要通用模板时可显式使用 `--models-from` 指向通用模型表。
