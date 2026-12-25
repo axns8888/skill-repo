@@ -7,6 +7,7 @@ const { spawnSync } = require('node:child_process');
 const core = require('./core.cjs');
 const units = require('./units.cjs');
 const plan = require('./plan.cjs');
+const contract = require('./contract.cjs');
 const { fail, safe, git, context, verify, evaluate } = core;
 
 function text(value, label) {
@@ -119,12 +120,13 @@ function order(ctx, d, decision, owner) {
     P0: 'P0：核对本派发身份、执行授权及当前阻断，记录必要证据。仅当本次用户要求先确认或缺少必要决定时等待；不能用历史授权替代这次待确认事项。',
     P1: 'P1：核对已有登记、工作区与依赖；按需补齐现行计划的本批目标、范围、成功标准及验证方式。不另建任务、指针或 worktree。',
   }[stage];
+  const runnerContract = contract.identity();
   const callbacks = {
-    takeover: [process.execPath, runner, 'takeover', ...common, '--session-id', '<真实平台会话标识>', '--cwd', d.taskRoot],
-    yield: [process.execPath, runner, 'yield', ...common, '--evidence', '<相对record_dir的证据文件名>', '--next-unit', '<相对record_dir的下一工单文件名>'],
-    heartbeat: [process.execPath, runner, 'heartbeat', ...common, ...(workUnit ? ['--steps', '<累计完成步数>'] : [])],
-    complete: [process.execPath, runner, 'complete', ...common, '--evidence', '<相对record_dir的证据文件名>', '--handoff'],
-    fail: [process.execPath, runner, 'fail', ...common, '--evidence', '<相对record_dir的失败证据文件名>', '--handoff'],
+    takeover: [process.execPath, runner, 'takeover', ...common, '--session-id', '<真实平台会话标识>', '--cwd', d.taskRoot, '--runner-sha256', runnerContract.runner_sha256],
+    yield: [process.execPath, runner, 'yield', ...common, '--evidence', '<相对record_dir的证据文件名>', '--next-unit', '<相对record_dir的下一工单文件名>', '--runner-sha256', runnerContract.runner_sha256],
+    heartbeat: [process.execPath, runner, 'heartbeat', ...common, ...(workUnit ? ['--steps', '<累计完成步数>'] : []), '--runner-sha256', runnerContract.runner_sha256],
+    complete: [process.execPath, runner, 'complete', ...common, '--evidence', '<相对record_dir的证据文件名>', '--handoff', '--runner-sha256', runnerContract.runner_sha256],
+    fail: [process.execPath, runner, 'fail', ...common, '--evidence', '<相对record_dir的失败证据文件名>', '--handoff', '--runner-sha256', runnerContract.runner_sha256],
   };
   const prefix = [
     '使用 axns-devflow 及当前项目约定，执行本派发指定阶段中的一个有界工作单元；不把整个大阶段塞入同一会话。',
@@ -151,6 +153,9 @@ function order(ctx, d, decision, owner) {
     previous_dispatch_id: d.stage.last_dispatch_id ?? null, previous_owner: d.stage.owner ?? null,
     record_dir: recordDir,
     route: decision.model, team: decision.team,
+    runner_contract: runnerContract,
+    effective_route: null, route_source: decision.route_source ?? 'config_declared', route_status: decision.model ? 'route_declared' : 'route_unverified',
+    route_evidence: contract.routeEvidence(decision.model, 'config_declared'),
     ...(decision.model?.executor === 'dsh' && decision.team?.enabled && decision.team.mode === 'subagent' && ctx.cfg.dsh_children ? { dsh_children: ctx.cfg.dsh_children } : {}),
     ...(decision.preset ? { launch_context: { preset: decision.preset, scenario: decision.scenario } } : {}),
     prompt: prefix + (dispatchedStage ?? fs.readFileSync(source, 'utf8').replaceAll('{{task-id}}', d.task.task_id)
@@ -204,12 +209,14 @@ function reserve(project, opts, adapter) {
       matching(current, opts.owner, existing.window.dispatch_id); samePreflight(existing, current);
       if (current.stage?.state !== 'running' || current.window.phase !== 'running') fail('该派发需要恢复，不可重复领取');
       verify(ctx);
-      return { code: 0, result: { action: 'claimed', resumed: true, request: current.window.request } };
+      return { code: 0, result: { action: 'claimed', resumed: true, route_status: current.window.request.route_status ?? 'route_declared',
+        effective_route: current.window.request.effective_route ?? null, request: current.window.request } };
     });
   }
   const picked = choose(initial, opts.id); if (!picked.decision) { verify(initial); return picked; }
   if (adapter === 'session' && !routeMatches(picked.decision.model, opts.route)) {
-    verify(initial); return { code: 2, result: { action: 'hold', reason: 'session_model_mismatch', required_route: picked.decision.model } };
+    verify(initial); return { code: 2, result: { action: 'hold', reason: 'session_model_mismatch', route_status: 'route_unverified',
+      required_route: picked.decision.model, required_evidence: contract.routeEvidence(picked.decision.model, 'config_declared') } };
   }
   if (adapter === 'session' && !teamMatches(picked.decision.team, opts.team)) {
     verify(initial); return { code: 2, result: { action: 'hold', reason: 'session_team_mismatch', required_team: picked.decision.team } };
@@ -251,7 +258,7 @@ function reserve(project, opts, adapter) {
       task_id: d.task.task_id, stage: request.stage, state: 'running', owner: opts.owner, updated_at: now,
       attempts: d.stage.stage === request.stage ? d.stage.attempts ?? 0 : 0,
       ...(d.stage.stage === request.stage ? { last_dispatch_id: d.stage.last_dispatch_id, last_session_id: d.stage.last_session_id } : {}),
-      ...unitState(request) });
+      ...unitState(request), ...rebaseState(d.stage) });
     return { code: 0, result: { action: adapter === 'session' ? 'claimed' : 'reserved', request } };
   });
 }
@@ -303,6 +310,7 @@ function callback(project, command, opts) {
     verify(initial); return { code: prior.outcome === 'fail' ? 2 : 0, result: { action: prior.outcome, duplicate: true, receipt: prior } };
   }
   matching(d0, opts.owner, opts.dispatch);
+  const contractStatus = contract.assertCompatible(d0.window.request.runner_contract, opts.contract, command);
   if (command === 'complete') preflight(initial, d0); else verify(initial);
   return locked(project, ctx => {
     const d = task(ctx, opts.id), w = matching(d, opts.owner, opts.dispatch);
@@ -364,6 +372,8 @@ function callback(project, command, opts) {
       receipt = { task_id: opts.id, owner: opts.owner, dispatch_id: opts.dispatch, stage: w.stage, outcome: command,
         unit_id: w.unit_id ?? w.request.work_unit?.spec?.id ?? null, window_index: w.window_index ?? null,
          evidence: opts.evidence, session_id: w.session_id, head: d.head, worktree_snapshot: core.projectState(d.taskRoot, ctx.root, !!ctx.common),
+        effective_route: w.request.effective_route ?? null, route_status: w.request.route_status ?? 'route_unverified',
+        route_source: w.request.route_source ?? 'config_declared', runner_contract_status: contractStatus.status,
         at: new Date().toISOString() };
       atomic(receiptFile(ctx, opts.id, opts.dispatch), receipt, true);
     }
@@ -409,6 +419,31 @@ function interrupt(project, opts) {
     return { code: 2, result: { action: 'interrupted', receipt, reason: 'stage_requires_review' } };
   }, false);
 }
+function routeReport(project, opts) {
+  const ctx = context(project);
+  const d = opts.id ? task(ctx, opts.id) : null;
+  const w = d?.window ?? null;
+  const decision = evaluate(ctx).result.decisions.find(v => d && v.task_id === d.task.task_id);
+  const configured = decision?.model ?? null;
+  const unitOverride = w?.request?.work_unit?.spec?.route ?? d?.stage?.next_unit?.spec?.route ?? null;
+  const effective = w?.effective_route ?? w?.request?.effective_route ?? null;
+  return { code: 0, result: {
+    action: 'route_report', task_id: opts.id ?? null,
+    config_file: ctx.catalog?.file ?? ctx.cfgPath ?? null, config_sha256: ctx.catalog?.sha256 ?? null,
+    stage: d?.stage?.stage ?? null, tier: decision?.tier ?? null,
+    configured_route: configured, short_unit_override: unitOverride,
+    effective_route: effective, route_status: w?.route_status ?? w?.request?.route_status ?? (configured ? 'route_declared' : 'route_unverified'),
+    route_source: w?.request?.route_source ?? 'config_declared',
+    route_evidence: w?.route_evidence ?? w?.request?.route_evidence ?? contract.routeEvidence(configured, 'config_declared'),
+    seed_session_id: w?.session_id ?? null,
+    runner_contract: w?.request?.runner_contract ?? contract.identity()
+  } };
+}
+function rebaseState(stage) {
+  return stage?.rebase_at ? { rebase_from_snapshot: stage.rebase_from_snapshot, rebase_to_snapshot: stage.rebase_to_snapshot,
+    rebase_evidence: stage.rebase_evidence, rebase_by: stage.rebase_by, rebase_reason: stage.rebase_reason,
+    rebase_at: stage.rebase_at, rebase_dispatch_id: stage.rebase_dispatch_id, rebase_owner: stage.rebase_owner } : {};
+}
 function unitState(request) { return request.work_unit ? { next_unit: request.work_unit, next_unit_stage: request.stage } : {}; }
 module.exports = { unitState, text, atomic, read, writable, locked, task, readyTask, file, receiptFile, event, preflight,
-  samePreflight, matching, finalize, reserve, initialize, callback, handoff, interrupt, retry };
+  samePreflight, matching, finalize, reserve, initialize, callback, handoff, interrupt, retry, routeReport, rebaseState };

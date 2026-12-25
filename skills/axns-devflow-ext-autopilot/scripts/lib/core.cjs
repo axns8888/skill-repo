@@ -362,7 +362,7 @@ function context(project, lockToken = null) {
     return { task, taskRoot, head, worktreeSnapshot, stage, window, marker_hits: markerHits, deps,
       wait_exceeded: waiting !== null && now - waiting > settings.timeout * 60000 };
   });
-  return { root, common, enabled: true, settings, cfg, cfgPath, acceptancePath, acceptancePolicy, runtime, detailed, now, read, unlocked };
+  return { root, common, enabled: true, settings, cfg, cfgPath, catalog, acceptancePath, acceptancePolicy, runtime, detailed, now, read, unlocked };
 }
 function decide(d, ctx, busy) {
   const { task, stage, window } = d; const { cfg } = ctx;
@@ -401,7 +401,10 @@ function decide(d, ctx, busy) {
     if (!receipt || receipt.task_id !== task.task_id || receipt.dispatch_id !== stage.last_dispatch_id ||
         receipt.owner !== stage.owner || !['yield', 'complete'].includes(receipt.outcome)) return hold('handoff_receipt_invalid', true);
     if (receipt.head !== d.head) return hold('handoff_head_changed', true);
-    if (receipt.worktree_snapshot !== d.worktreeSnapshot) return hold('handoff_worktree_changed', true);
+    if (receipt.worktree_snapshot !== d.worktreeSnapshot &&
+        !(stage.rebase_dispatch_id === stage.last_dispatch_id && stage.rebase_from_snapshot === receipt.worktree_snapshot &&
+          stage.rebase_to_snapshot === d.worktreeSnapshot && stage.rebase_reason && stage.rebase_evidence &&
+          stage.rebase_by && stage.rebase_at)) return hold('handoff_worktree_changed', true);
     if (!receipt.evidence || !ctx.read.text(safe(d.taskRoot, `_plan/process/${task.task_id}/${relativePath(receipt.evidence)}`))?.trim())
       return hold('handoff_evidence_missing', true);
   }

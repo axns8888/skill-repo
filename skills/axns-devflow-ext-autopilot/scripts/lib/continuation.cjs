@@ -4,6 +4,7 @@ const core = require('./core.cjs');
 const r = require('./runtime.cjs');
 const units = require('./units.cjs');
 const plan = require('./plan.cjs');
+const contract = require('./contract.cjs');
 function finishYield(ctx, d, window, receipt) {
   r.atomic(r.file(ctx, d.task.task_id, 'stage.json'), { task_id: d.task.task_id, stage: window.stage, state: 'ready', owner: window.owner,
     updated_at: receipt.at, attempts: d.stage.attempts ?? 0, last_dispatch_id: window.dispatch_id, last_session_id: receipt.session_id,
@@ -14,7 +15,8 @@ function brief(project, opts) {
   core.id(opts.id);
   const ctx = core.context(project), assessment = core.evaluate(ctx), d = r.task(ctx, opts.id);
   const window = d.window;
-  const receipt = window ? ctx.read.json(r.receiptFile(ctx, opts.id, window.dispatch_id)) : null;
+  const receipt = window ? ctx.read.json(r.receiptFile(ctx, opts.id, window.dispatch_id))
+    : (d.stage?.last_dispatch_id ? ctx.read.json(r.receiptFile(ctx, opts.id, d.stage.last_dispatch_id)) : null);
   const unit = receipt?.outcome === 'yield' ? receipt.next_unit : window?.request.work_unit ?? d.stage?.next_unit;
   const result = { action: 'resume_brief', task_id: opts.id, cwd: d.taskRoot, head: d.head,
     runner: path.resolve(__dirname, '../runner.cjs'),
@@ -22,10 +24,17 @@ function brief(project, opts) {
     decision: assessment.result.decisions.find(value => value.task_id === opts.id),
     execution_plan: plan.summary(ctx, d),
     work_unit: unit ? { file: unit.file, sha256: unit.sha256, id: unit.spec.id, goal: unit.spec.goal, budget: unit.spec.budget } : null,
+    effective_route: window?.effective_route ?? window?.request?.effective_route ?? receipt?.effective_route ?? null,
+    route_status: window?.route_status ?? window?.request?.route_status ?? receipt?.route_status ?? (window?.request?.route ? 'route_declared' : 'route_unverified'),
+    route_source: window?.request?.route_source ?? receipt?.route_source ?? 'config_declared',
+    route_evidence: window?.route_evidence ?? window?.request?.route_evidence ?? receipt?.route_evidence ?? null,
+    runner_contract: window?.request?.runner_contract ?? contract.identity(),
+    rebaseline: d.stage?.rebase_at ? { from_snapshot: d.stage.rebase_from_snapshot, to_snapshot: d.stage.rebase_to_snapshot,
+      evidence: d.stage.rebase_evidence, by: d.stage.rebase_by, reason: d.stage.rebase_reason, at: d.stage.rebase_at } : null,
     window: window ? { owner: window.owner, dispatch_id: window.dispatch_id, session_id: window.session_id ?? null,
       phase: window.phase, takeover_confirmed: !!window.acknowledged_at,
       result_recorded: !!receipt } : null,
-    receipt: receipt ? { file: r.receiptFile(ctx, opts.id, window.dispatch_id), outcome: receipt.outcome,
+    receipt: receipt ? { file: r.receiptFile(ctx, opts.id, window?.dispatch_id ?? d.stage?.last_dispatch_id), outcome: receipt.outcome,
       evidence: receipt.evidence ?? null, next_unit: receipt.next_unit?.file ?? null } : null,
     evidence: receipt?.evidence ?? d.stage?.evidence ?? null };
   result.prompt = [
@@ -35,6 +44,7 @@ function brief(project, opts) {
     '活动窗口存在时保留原 owner/dispatch；先查询原执行者，不能因上下文溢出或心跳过期认定停止。',
     '若已核实原会话停止，保存非空恢复证据和下一短工单，用 runner resume-yield --confirmed-stopped 完成交接，再由全新会话领取。',
     '无活动窗口时按原判定 prepare/claim 或 tick；不能清锁、重置 attempts 或刷新成果快照来绕过门禁。',
+    '若 yield 后工作区新增授权成果导致 handoff_worktree_changed，用 runner rebaseline 提供非空证据与原因重基线；旧回执保留，禁止手工改 stage。',
     '本轮只推进一个短目标，源码/日志按需分块；结果落盘并只回传摘要，结束本轮。',
   ].join('\n');
   if (Buffer.byteLength(JSON.stringify(result, null, 2) + '\n') > 12288) core.fail('接续摘要超过 12 KiB；缩小工单目标或身份字段');
@@ -60,6 +70,7 @@ function takeover(project, opts) {
   r.text(opts['session-id'], 'session-id'); r.text(opts.cwd, 'cwd');
   return r.locked(project, ctx => {
     const d = r.task(ctx, opts.id), w = r.matching(d, opts.owner, opts.dispatch);
+    contract.assertCompatible(w.request.runner_contract, opts.contract, 'takeover');
     r.readyTask(d);
     if (path.resolve(opts.cwd) !== d.taskRoot || w.request.cwd !== d.taskRoot || w.request.head !== d.head) core.fail('接管 cwd 或 HEAD 与原工单不一致');
     if (r.read(r.receiptFile(ctx, opts.id, opts.dispatch))) core.fail('已有结果回执，不得再次接管');
@@ -93,7 +104,13 @@ function takeover(project, opts) {
       heartbeat_at: now, steps: 0, remaining_tokens: remaining };
     if (w.request.work_unit) updated.rotation_reasons = units.progress(updated, Date.now()).reasons;
     r.atomic(r.file(ctx, opts.id, 'stage.json'), { task_id: opts.id, stage: w.stage, state: 'running', owner: opts.owner,
-      updated_at: now, attempts: w.initial_stage.stage === w.stage ? w.initial_stage.attempts ?? 0 : 0, ...r.unitState(w.request) });
+      updated_at: now, attempts: w.initial_stage.stage === w.stage ? w.initial_stage.attempts ?? 0 : 0, ...r.unitState(w.request), ...r.rebaseState(d.stage) });
+    if (opts['effective-route']) {
+      let actual; try { actual = JSON.parse(opts['effective-route']); } catch { core.fail('effective-route 需要 JSON 字符串'); }
+      if (!require('./launch-policy.cjs').routeMatches(w.request.route, actual)) core.fail('平台实际请求头与派发路由不匹配');
+      updated.effective_route = actual; updated.route_status = 'route_verified';
+      updated.route_evidence = contract.routeEvidence(actual, 'platform_session_header');
+    }
     r.atomic(r.file(ctx, opts.id, 'window.json'), updated);
     return { code: 0, result: { action: 'takeover', dispatch_id: opts.dispatch, session_id: opts['session-id'],
       ...(w.request.work_unit ? { budget: units.progress(updated, Date.now()), work_permitted: !units.progress(updated, Date.now()).rotation_required } : {}) } };
@@ -134,10 +151,47 @@ function yieldUnit(project, opts) {
       unit_id: w.unit_id ?? w.request.work_unit?.spec?.id ?? null, window_index: w.window_index ?? null,
        evidence: opts.evidence, next_unit: next, session_id: w.session_id, head: d.head,
       ...(opts['confirmed-stopped'] ? { recovery: 'confirmed_stopped' } : {}),
-      worktree_snapshot: core.projectState(d.taskRoot, ctx.root, !!ctx.common), at: new Date().toISOString() };
+      worktree_snapshot: core.projectState(d.taskRoot, ctx.root, !!ctx.common),
+      effective_route: w.effective_route ?? w.request.effective_route ?? null,
+      route_status: w.route_status ?? w.request.route_status ?? 'route_declared',
+      route_source: w.request.route_source ?? 'config_declared', route_evidence: w.route_evidence ?? w.request.route_evidence ?? null,
+      runner_contract_status: contract.assertCompatible(w.request.runner_contract, opts.contract, 'yield').status,
+      ...(d.stage?.rebase_at ? { rebase_from_snapshot: d.stage.rebase_from_snapshot, rebase_to_snapshot: d.stage.rebase_to_snapshot } : {}),
+      at: new Date().toISOString() };
     r.atomic(r.receiptFile(ctx, opts.id, opts.dispatch), receipt, true);
     finishYield(ctx, d, w, receipt);
     return { code: 0, result: { action: 'yield', receipt, handoff: true } };
   }, false);
 }
-module.exports = { prepare, takeover, yieldUnit, brief };
+function rebaseline(project, opts) {
+  r.text(opts.owner, 'owner'); r.text(opts.reason, 'reason'); r.text(opts['rebase-by'], 'rebase-by');
+  return r.locked(project, ctx => {
+    const d = r.task(ctx, opts.id); r.readyTask(d);
+    if (d.window) core.fail('活动窗口存在，禁止 rebaseline');
+    const stage = d.stage;
+    if (stage?.state !== 'ready' || !stage.last_dispatch_id || !stage.next_unit) core.fail('仅当前阶段 ready 且有下一短工单时可 rebaseline');
+    if (stage.last_dispatch_id !== opts.dispatch) core.fail('dispatch 与当前交接回执不一致');
+    const old = r.read(r.receiptFile(ctx, opts.id, opts.dispatch));
+    if (!old || old.task_id !== opts.id || old.outcome !== 'yield' || old.owner !== opts.owner) core.fail('旧回执不是当前 owner 的 yield');
+    if (old.head !== d.head) core.fail('HEAD 已变化，拒绝 rebaseline');
+    const evidence = core.safe(d.taskRoot, '_plan/process/' + opts.id + '/' + core.relativePath(opts.evidence));
+    if (!ctx.read.text(evidence)?.trim()) core.fail('rebaseline 需要非空证据文件');
+    const allowed = new Set((opts['allow-paths'] ?? '').split(',').map(x => x.trim()).filter(Boolean));
+    allowed.add(core.relativePath(opts.evidence));
+    const status = core.git(d.taskRoot, ['status', '--porcelain', '--untracked-files=all'], true) || '';
+    const changed = status.split('\n').map(line => line.slice(3).trim()).filter(Boolean);
+    const foreign = changed.filter(p => !allowed.has(p) && !p.startsWith('_plan/process/' + opts.id + '/') &&
+      !p.startsWith('_plan/autopilot/') && !p.startsWith('_plan/prompts/') && p !== '_plan/.active_plan');
+    if (foreign.length) core.fail('存在无法归属的并发写入，拒绝 rebaseline（可用 --allow-paths 明确归属）：' + foreign.slice(0, 10).join(', '));
+    core.verify(ctx);
+    const now = new Date().toISOString();
+    const rebase = { rebase_from_snapshot: old.worktree_snapshot, rebase_to_snapshot: d.worktreeSnapshot,
+      rebase_evidence: opts.evidence, rebase_by: opts['rebase-by'], rebase_reason: opts.reason, rebase_at: now,
+      rebase_dispatch_id: opts.dispatch, rebase_owner: opts.owner };
+    r.atomic(r.file(ctx, opts.id, 'stage.json'), { ...stage, ...rebase });
+    r.event(d, 'handoff_rebaseline', { dispatch_id: opts.dispatch, owner: opts.owner, previous_session_id: old.session_id, ...rebase }, ctx.root);
+    return { code: 0, result: { action: 'rebaseline', task_id: opts.id, previous_dispatch_id: opts.dispatch,
+      previous_owner: opts.owner, previous_session_id: old.session_id, rebase: { ...rebase, old_receipt_preserved: true } } };
+  }, false);
+}
+module.exports = { prepare, takeover, yieldUnit, brief, rebaseline };

@@ -809,3 +809,54 @@ test('session claim must attest the selected executor before receiving task owne
   const result = json(run(f, 'claim', '--executor', 'claude', '--provider', 'own', '--model', 'known', '--reasoning', 'high'));
   assert.equal(result.request.route.executor, 'claude');
 });
+
+test('runner contract and effective_route are reported, verified and enforced across callbacks', t => {
+  const f = bounded(t);
+  config(f, { version: 1, models: { primary: { provider: 'super-gpt', model: 'gpt-6.2-sol', reasoning: 'high' } },
+    tiers: { P2: 'primary' }, execution: { enabled: true, require_units: true } });
+  const first = json(run(f, 'claim', '--owner', 'worker/one', '--provider', 'super-gpt', '--model', 'gpt-6.2-sol', '--reasoning', 'high')).request;
+  const c = JSON.parse(spawnSync(process.execPath, [runner, '--contract'], { encoding: 'utf8' }).stdout);
+  assert.equal(c.version, 2); assert.ok(c.commands.includes('rebaseline')); assert.ok(c.commands.includes('route'));
+  assert.equal(first.runner_contract.runner_sha256, c.runner_sha256);
+  assert.equal(first.route_status, 'route_declared');
+  assert.equal(first.route_evidence.source, 'config_declared');
+  const bad = run(f, 'takeover', ...args(first), '--session-id', 'session/one', '--cwd', f.root, '--runner-sha256', '0'.repeat(64));
+  assert.equal(bad.status, 1); assert.match(bad.stderr, /runner_incompatible/);
+  takeover(f, first, 'session/one', ['--runner-sha256', c.runner_sha256, '--effective-route', JSON.stringify(first.route)]);
+  const window = state(f, 'window.json');
+  assert.equal(window.route_status, 'route_verified'); assert.equal(window.route_evidence.source, 'platform_session_header');
+  const report = json(run(f, 'route', '--id', taskId));
+  assert.equal(report.action, 'route_report'); assert.equal(report.effective_route.model, first.route.model);
+  assert.equal(report.route_status, 'route_verified'); assert.equal(report.runner_contract.runner_sha256, c.runner_sha256);
+  unit(f, 'next.json'); evidence(f, 'handoff.md');
+  const yielded = json(run(f, 'yield', ...args(first), '--evidence', 'handoff.md', '--next-unit', 'next.json', '--runner-sha256', c.runner_sha256));
+  assert.equal(yielded.receipt.effective_route.model, first.route.model);
+  assert.equal(yielded.receipt.route_status, 'route_verified');
+  assert.equal(yielded.receipt.runner_contract_status, 'verified');
+  const brief = json(run(f, 'brief', '--id', taskId));
+  assert.equal(brief.effective_route.model, first.route.model); assert.equal(brief.runner_contract.runner_sha256, c.runner_sha256);
+});
+
+test('controlled handoff rebaseline preserves the old yield receipt and unblocks the next dispatch', t => {
+  const f = bounded(t, true), first = claim(f, 'worker/before').request;
+  takeover(f, first, 'session/before');
+  unit(f, 'next.json'); evidence(f, 'handoff.md');
+  json(run(f, 'yield', ...args(first), '--evidence', 'handoff.md', '--next-unit', 'next.json'));
+  const oldReceipt = JSON.parse(fs.readFileSync(path.join(f.root, '_plan/autopilot', taskId, 'receipts', first.dispatch_id + '.json'), 'utf8'));
+  put(f.root, 'src/authorized.md', 'authorized evidence added after yield\n');
+  assert.equal(json(run(f, 'claim', '--owner', 'worker/after'), 2).decisions[0].reason, 'handoff_worktree_changed');
+  const reject = run(f, 'rebaseline', ...args(first), '--evidence', 'handoff.md', '--reason', 'reconcile', '--rebase-by', 'coordinator/test');
+  assert.equal(reject.status, 1); assert.match(reject.stderr, /allow-paths/);
+  const rebased = json(run(f, 'rebaseline', ...args(first), '--evidence', 'handoff.md', '--reason', 'authorized work after yield',
+    '--rebase-by', 'coordinator/test', '--allow-paths', 'src/authorized.md'));
+  assert.equal(rebased.action, 'rebaseline'); assert.equal(rebased.previous_dispatch_id, first.dispatch_id);
+  assert.equal(rebased.previous_owner, 'worker/before'); assert.equal(rebased.previous_session_id, 'session/before');
+  const after = JSON.parse(fs.readFileSync(path.join(f.root, '_plan/autopilot', taskId, 'receipts', first.dispatch_id + '.json'), 'utf8'));
+  assert.deepEqual(after, oldReceipt);
+  const next = claim(f, 'worker/after').request;
+  assert.equal(next.previous_dispatch_id, first.dispatch_id);
+  assert.equal(next.previous_owner, 'worker/before');
+  assert.equal(next.previous_session_id, 'session/before');
+  assert.ok(state(f, 'stage.json').rebase_to_snapshot);
+  assert.equal(run(f, 'rebaseline', ...args(first), '--evidence', 'handoff.md', '--reason', 'again', '--rebase-by', 'coordinator/test').status, 1);
+});

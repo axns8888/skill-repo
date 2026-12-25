@@ -6,9 +6,10 @@ const runtime = require('./lib/runtime.cjs');
 const dispatch = require('./lib/dispatch.cjs');
 const continuation = require('./lib/continuation.cjs');
 const plan = require('./lib/plan.cjs');
+const contract = require('./lib/contract.cjs');
 const commands = {
   init: ['id', 'stage', 'owner', 'unit'], prepare: ['id', 'owner', 'unit'], claim: ['id', 'owner', 'executor', 'provider', 'model', 'reasoning', 'team-enabled', 'team-max-members', 'team-mode'], tick: ['id', 'owner'],
-  takeover: ['id', 'owner', 'dispatch', 'session-id', 'cwd', 'remaining-tokens'],
+  takeover: ['id', 'owner', 'dispatch', 'session-id', 'cwd', 'remaining-tokens', 'effective-route'],
   yield: ['id', 'owner', 'dispatch', 'evidence', 'next-unit'],
   'resume-yield': ['id', 'owner', 'dispatch', 'evidence', 'next-unit', 'confirmed-stopped'], brief: ['id'], plan: ['id'], progress: ['id'],
   heartbeat: ['id', 'owner', 'dispatch', 'steps', 'remaining-tokens'], complete: ['id', 'owner', 'dispatch', 'evidence', 'handoff', 'user-confirmed', 'accepted-head', 'human-accepted-by'],
@@ -16,6 +17,8 @@ const commands = {
   retry: ['id', 'owner', 'dispatch', 'evidence'],
   recover: ['id', 'owner', 'dispatch'], interrupt: ['id', 'owner', 'dispatch', 'evidence', 'confirmed-stopped'],
   finish: ['id'], precheck: [], automation: ['adapter', 'workspace', 'provider', 'trigger', 'name'],
+  rebaseline: ['id', 'owner', 'dispatch', 'evidence', 'reason', 'rebase-by', 'allow-paths'],
+  route: ['id'],
 };
 const flags = new Set(['handoff', 'user-confirmed', 'confirmed-stopped']);
 function main(argv) {
@@ -24,7 +27,7 @@ function main(argv) {
   const opts = {};
   while (argv.length) {
     const arg = argv.shift(); const key = arg.slice(2);
-    if (!arg.startsWith('--') || !['project', ...commands[command]].includes(key) || Object.hasOwn(opts, key)) core.fail('无效或重复参数：' + arg);
+    if (!arg.startsWith('--') || !['project', 'runner-contract', 'runner-path', 'runner-sha256', ...commands[command]].includes(key) || Object.hasOwn(opts, key)) core.fail('无效或重复参数：' + arg);
     if (flags.has(key)) opts[key] = true;
     else {
       if (!argv[0] || argv[0].startsWith('--')) core.fail(arg + ' 需要值');
@@ -36,6 +39,7 @@ function main(argv) {
   if (opts.owner !== undefined) runtime.text(opts.owner, 'owner');
   if (opts.id !== undefined) core.id(opts.id);
   opts.user_confirmed = opts['user-confirmed'];
+  opts.contract = contract.parseContract(opts);
   let value;
   if (command === 'automation') {
     if (opts.adapter !== 'orca') core.fail('目前 automation 安装计划只支持 orca；DSH 使用通用 session 接入');
@@ -46,6 +50,8 @@ function main(argv) {
     value = { code: actionable ? 0 : assessment.code || 3, result: { actionable: !!actionable, assessment: assessment.result } };
   } else if (command === 'finish') value = runtime.finalize(project, opts);
   else if (command === 'init') value = runtime.initialize(project, opts);
+  else if (command === 'route') value = runtime.routeReport(project, opts);
+  else if (command === 'rebaseline') value = continuation.rebaseline(project, opts);
   else if (command === 'prepare') value = continuation.prepare(project, opts);
   else if (command === 'brief') value = continuation.brief(project, opts);
   else if (command === 'claim') {
@@ -88,6 +94,7 @@ function main(argv) {
 }
 async function entry(argv) {
   if (!argv.length || argv.includes('--help')) { console.log('node runner.cjs <' + Object.keys(commands).join('|') + '> --project <项目> [参数]'); return 0; }
+  if (argv[0] === '--contract') { console.log(JSON.stringify(contract.identity(), null, 2)); return 0; }
   const callback = ['takeover', 'yield', 'resume-yield', 'heartbeat', 'complete', 'fail', 'handoff'].includes(argv[0]);
   for (let attempt = 0; ; attempt++) {
     try { return main([...argv]); }

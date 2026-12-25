@@ -10,7 +10,8 @@ function invoke(execution, operation, request) {
   if (r.error || r.status !== 0) {
     const detail = String(r.stderr || '').trim().slice(-1800);
     const reason = r.error?.message || 'bridge_exit_' + r.status;
-    return { state: 'unknown', reason: detail ? reason + ': ' + detail : reason };
+    return { state: 'unknown', reason: detail ? reason + ': ' + detail : reason, command: { file, args },
+      stderr: detail || null, recovery: '核对 runner 路径与命令契约后运行 runner recover 或按 brief 核实原会话停止再 interrupt' };
   }
   try {
     const v = object(JSON.parse(r.stdout), 'adapter response');

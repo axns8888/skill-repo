@@ -157,7 +157,7 @@ node "<扩展目录>/scripts/runner.cjs" progress --project "<项目>" --id "<ta
 
 `plan` 输出清单项、证据、窗口次数和当前窗口；`progress` 只输出汇总。每轮窗口沿用原 task-id/worktree，绑定清单项 ID、窗口序号、dispatch 和 session；清单依赖会在领取和交接时强制校验；没有清单文件的既有任务不受影响。DSH、Orca 的原生清单分工、唤醒提示词和 PyCharm 协作见 [平台接入](references/platforms.md)。模型路由配置存在时必须确认会话实际模型；不能靠配置文本在当前会话切换模型。
 
-失败阶段通过带原 dispatch 和处理依据的 `runner.cjs retry` 恢复，保留失败次数及历史；达到 max_attempts 时停止，不自动重置。非 Git 项目完成回执覆盖整个项目目录（仅排除 `_plan/autopilot/`），项目内容变化使旧证据失效。
+失败阶段通过带原 dispatch 和处理依据的 `runner.cjs retry` 恢复，保留失败次数及历史；达到 max_attempts 时停止，不自动重置。路由证据与 runner 契约用 `runner.cjs --contract` / `runner.cjs route` 查看；yield 后工作区新增授权成果导致 `handoff_worktree_changed` 时，用 `runner.cjs rebaseline` 受控重基线，旧回执保留并新增可追溯事件（详见 [决策协议](references/protocol.md)）。非 Git 项目完成回执覆盖整个项目目录（仅排除 `_plan/autopilot/`），项目内容变化使旧证据失效。
 
 字段默认值见 [配置](references/config.md)。行为测试为 tests/autopilot.test.cjs 与 tests/autopilot-runner.test.cjs；后者使用隔离临时项目和模拟平台桥，不代表真实平台联调。
 

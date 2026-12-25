@@ -27,17 +27,22 @@ function reconcile(project, opts, response) {
       if (w.acknowledged_at && w.session_id !== response.session_id) fail('平台查询的 session_id 与已确认接管者不一致');
       if (d.stage?.stage === w.stage && d.stage.state === 'running' && w.phase === 'running') {
         // Adapter query confirms liveness, not worker progress; it must not refresh the worker heartbeat.
-        atomic(file(ctx, opts.id, 'window.json'), { ...w, session_id: response.session_id });
+        atomic(file(ctx, opts.id, 'window.json'), { ...w, session_id: response.session_id,
+        ...(response.effective_route ? { effective_route: response.effective_route, route_status: 'route_verified',
+          route_evidence: require('./contract.cjs').routeEvidence(response.effective_route, 'platform_session_header') } : {}) });
       } else {
         if (JSON.stringify(d.stage) !== JSON.stringify(w.initial_stage)) fail('启动期间阶段发生变化，保留占位');
         atomic(file(ctx, opts.id, 'stage.json'), { task_id: opts.id, stage: w.stage, state: 'running', owner: opts.owner,
           updated_at: now, attempts: w.initial_stage.stage === w.stage ? w.initial_stage.attempts ?? 0 : 0,
           ...(w.initial_stage.stage === w.stage ? { last_dispatch_id: w.initial_stage.last_dispatch_id, last_session_id: w.initial_stage.last_session_id } : {}),
-          ...runtime.unitState(w.request) });
-        atomic(file(ctx, opts.id, 'window.json'), { ...w, phase: 'running', session_id: response.session_id, heartbeat_at: now });
+          ...runtime.unitState(w.request), ...runtime.rebaseState(d.stage) });
+        atomic(file(ctx, opts.id, 'window.json'), { ...w, phase: 'running', session_id: response.session_id, heartbeat_at: now,
+          ...(response.effective_route ? { effective_route: response.effective_route, route_status: 'route_verified',
+            route_evidence: require('./contract.cjs').routeEvidence(response.effective_route, 'platform_session_header') } : {}) });
         event(d, 'started', { owner: opts.owner, dispatch_id: opts.dispatch, session_id: response.session_id }, w.request.work_unit ? ctx.root : null);
       }
-      return { code: 0, result: { action: 'running', request: w.request, session_id: response.session_id } };
+      return { code: 0, result: { action: 'running', request: w.request, session_id: response.session_id,
+        effective_route: w.effective_route ?? w.request.effective_route ?? null, route_status: w.route_status ?? w.request.route_status ?? 'route_declared' } };
     }
     if (response.state === 'absent' && w.phase === 'reserved') {
       if (JSON.stringify(d.stage) !== JSON.stringify(w.initial_stage)) fail('阶段已变化，不能按未启动释放');
@@ -54,7 +59,9 @@ function reconcile(project, opts, response) {
     }
     // A session stopping does not prove success. Preserve ownership until actual outcome evidence is supplied.
     return { code: 2, result: { action: 'hold', reason: response.state === 'stopped' ? 'worker_stopped_without_result' : 'launch_unknown',
-      adapter_reason: response.reason, dispatch_id: opts.dispatch } };
+      adapter_reason: response.reason, dispatch_id: opts.dispatch,
+      ...(response.stderr ? { stderr: response.stderr, recovery: response.recovery } : {}),
+      ...(response.command ? { command: response.command } : {}) } };
   }, false);
 }
 function tick(project, opts) {

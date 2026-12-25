@@ -166,3 +166,9 @@ recovery_required 不是用户介入请求。控制会话先检查失败证据�
 任务记录目录可选用 `execution-plan.json` 作为清单事实源，短工单文件仍保存具体输入、写入范围、完成条件和预算。清单项状态由 `plan` 只读视图根据当前窗口、真实回执、证据和依赖派生；`progress_percent` 只按已完成清单项数计算。窗口运行态记录 `unit_id` 与 `window_index`，回执记录相同字段，便于 Orca/DSH 将根会话、子代理、清单项和轮次关联起来。 清单存在时，`init`、`prepare`、`claim`、`yield` 还会拒绝未完成依赖，防止报表状态与真实执行顺序分离。
 
 清单不会改变单任务单写入者规则。新窗口必须沿用 task-id/worktree，使用新的 owner/dispatch/session 完成 takeover；计划或短工单摘要变化时先重新核实，不得用旧快照静默推进。清单项完成不等于阶段完成，只有阶段门禁通过才允许 `complete`。
+## 路由证据、受控重基线与 runner 契约
+
+- `runner.cjs --contract` 输出 runner 版本、绝对路径、文件摘要与支持命令列表；`runner.cjs route --project <项目> --id <task-id>` 输出配置来源与摘要、阶段档位、短工单覆盖、声明路由、实际请求头证据（`effective_route` / `route_status` / `route_source` / `route_evidence`）和 runner 契约，不要求读取内部日志。
+- 派发请求与 callbacks 固定携带 runner 摘要（`--runner-sha256` 或 `--runner-contract`）；`takeover`、heartbeat、yield、complete、fail、handoff 等回调执行前核对契约，版本或安装副本不一致时返回 `runner_incompatible`，拒绝占用业务窗口。适配器命令失败时保留 stderr 摘要、命令身份与恢复建议。
+- `claim` 仅声明配置路由（`route_status: route_declared`）；适配器 `start` 或 `takeover --effective-route` 对照平台真实请求头后标记为 `route_verified` 并写入 `route_evidence`（来源区分配置声明、启动选择、平台请求头）。无法确认时返回 `route_unverified` 与 `required_evidence`，不得把 `route=null` 当作已验证。brief、yield 与 complete/fail 回执均保留 `effective_route`、执行端/模型/推理强度与会话标识。
+- `runner.cjs rebaseline --project <项目> --id <task-id> --owner <原owner> --dispatch <dispatch_id> --evidence <非空证据> --reason <原因> --rebase-by <操作者> [--allow-paths <逗号分隔路径>]` 仅在当前阶段 `ready`、无活动窗口、旧回执为 `yield`、HEAD 未变化时可用。它保留旧回执与旧快照，新增 `rebase_from_snapshot`、`rebase_to_snapshot`、`rebase_evidence`、`rebase_by`、`rebase_reason`、`rebase_at` 字段与 `handoff_rebaseline` 事件，不删除、重置或覆盖业务文件。下一短工单请求保留 `previous_dispatch_id`、`previous_owner`、`previous_session_id` 与新快照。存在未归属并发写入、HEAD 变化、活动窗口、证据/原因为空或旧回执不是 yield 时拒绝，并输出路径摘要。
