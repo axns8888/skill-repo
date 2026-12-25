@@ -1,10 +1,11 @@
 'use strict';
+process.env.AXNS_ORCA_BRIDGE_OPT_IN = '1';
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { spawnSync, spawn } = require('node:child_process');
 const scripts = path.resolve(__dirname, '../skills/axns-devflow-ext-autopilot/scripts');
 const controller = require(path.join(scripts, 'controller.cjs'));
-const native = require(path.join(scripts, 'adapters/orca-bridge.cjs'));
+const native = require(path.resolve(__dirname, '../skills/axns-devflow-ext-orca-bridge/scripts/adapters/orca-bridge.cjs'));
 const bridge = require(path.join(scripts, 'lib/dsh-bridge.cjs'));
 const get = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const put = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof data === 'string' ? data : JSON.stringify(data)); };
@@ -50,7 +51,7 @@ if(args.includes('--dump-config')){
   const config = { version: 1, models: { dsh: { executor: 'dsh', provider: 'own-dsh', model: 'known', reasoning: 'high' } }, tiers: { P2: 'dsh' },
     launch: { default: { team } }, capabilities: { advance: { max_stage: 'P2' } },
     execution: { enabled: true, adapter: 'command', require_units: true, timeout_seconds: 30,
-      command: { file: process.execPath, args: [path.join(scripts, 'adapters/orca-bridge.cjs'), '--orca-file', process.execPath,
+      command: { file: process.execPath, args: [path.resolve(__dirname, '../skills/axns-devflow-ext-orca-bridge/scripts/adapters/orca-bridge.cjs'), '--orca-file', process.execPath,
         '--orca-arg', mock, '--orca-arg', state, '--dsh-bin', fake] } } };
   put(path.join(root, 'AGENTS.md'), 'extensions: [autopilot]\nautopilot_config: _plan/prompts/autopilot.json\n');
   put(path.join(root, '_plan/.active_plan'), id); put(path.join(root, '_plan/prompts/autopilot.json'), config);

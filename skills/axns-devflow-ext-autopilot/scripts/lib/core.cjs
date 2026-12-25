@@ -136,6 +136,9 @@ function config(raw, catalog = null) {
   keys(execution, ['enabled', 'adapter', 'command', 'timeout_seconds', 'require_units'], 'execution');
   const adapter = execution.adapter ?? 'session';
   if (!['session', 'command'].includes(adapter)) fail('execution.adapter 必须为 session 或 command');
+  // 核心门禁：默认且显式禁止 Orca 路线；仅当用户单独启用附加项并设置开关时才放行。
+  const orcaBridge = (execution.command?.args ?? []).some(arg => typeof arg === 'string' && /orca-bridge\.cjs|orca-controller\.cjs/i.test(arg));
+  if (orcaBridge && process.env.AXNS_ORCA_BRIDGE_OPT_IN !== '1') fail('核心技能禁止 Orca 路线；如需启用请单独启用 axns-devflow-ext-orca-bridge 附加项并设置 AXNS_ORCA_BRIDGE_OPT_IN=1');
   let command = null;
   if (execution.command !== undefined) {
     keys(execution.command, ['file', 'args'], 'execution.command');

@@ -72,7 +72,7 @@
       }
     },
     "axns-devflow": {
-      "sha256": "8bdae6e5822278da14aea5208a99d61999830d35e8da0dd5ad4f1e6c56fecaa4",
+      "sha256": "13c82a04cc8828ebc353a4973c67e9777ce1294b1704472f0e8862cb481b7c92",
       "files": {
         "README.md": "2ffdc31e69027d22ebc10d5b386ea1b99c8ce7c16cfdd55174d785ed5ef31fd6",
         "SKILL.md": "5148377a2109830a91951f7d8071010ee9ea5e62939a725ff90808f1625ccbce",
@@ -103,8 +103,8 @@
         "assets/workflow/_plan/prompts/README.md": "d1817b52b5e8d6067a07a14aa33c0e4b45e5ee072d62365cbacf4c48afd95585",
         "assets/workflow/_plan/prompts/acceptance.json": "afafdb92efaba76e28796f240b7d9acd660ab23dc39ee4c2f67c2c2ed68e25fe",
         "assets/workflow/_plan/prompts/task-types.json": "dbd6364afb724dfb6248c771c2ccf04577f812e4d2bac5b01e6fe113f47dd0d9",
-        "assets/workflow/_plan/templates/README.md": "9ffd8c562f87a0cfc1a4eacb8f26ff0c27ece4fc808dbed7f05bf2db864cca25",
-        "assets/workflow/_plan/templates/execution-orca.json": "899e378d61d24e61934b4af3a23cff60ead1ed285acb807ce2f89998278ea8d1",
+        "assets/workflow/_plan/templates/README.md": "431f0fa7531c4ae61eafa9f330b6eb36a0ed3c5ee948d4ea4f7b3e2a82ee6a87",
+        "assets/workflow/_plan/templates/execution-orca.json": "3b68e9069086fd873d39ba969d1e8068c9bd850f3969ffe6d889da279a3ca86d",
         "assets/workflow/_plan/templates/execution-session.json": "7050a5654838b2c0df083a79966eeb57ba0c4e5a5f72d7b7d4baf3ea25ac196e",
         "prompts/project-upgrade.md": "b83c4f11067da6de28037d6f2b07aeb7debc3edca7eaa1d8a452d6970c0a11ed",
         "prompts/window/P0-open.md": "c27815e52320042288e3525520238f94258d633607e2d6564ac7f3d243848480",
@@ -116,12 +116,12 @@
         "references/acceptance.md": "77a6a898615d078332f82cb42366c6eb50634224b06cf78c2e4142a3849cfd76",
         "references/context-handoff.md": "18bba6356bc4b57b92843be4eae4bbfe4a5282c86cfd090d37256cb3cec63849",
         "references/engineering-standards.md": "15f9c729c69a279c3ecb673ab61849ffa11b803e83ea008dfc8d8627ef1bf2df",
-        "references/execution-setup.md": "fc584a1f762095ffc672f8844f7334e3f4df2ace0aaa769f62cc7df5f1748699",
-        "references/model-routing.md": "5986462cc4843387c0f6202131fb5985482873d2eadac74ac994c03682930b05",
+        "references/execution-setup.md": "60cb829d14ec240373efbe1fec2547d640400081dc71d1fde9aecb4a19fe43de",
+        "references/model-routing.md": "a361124e5f8fa88d6154d62521bdd0ebc18f3537b10ccb07cd9754eaf304e73d",
         "references/project-layout.md": "3308df2d4268dedec78fc3b9120d9adfa7472d432042d1a7a3206e3ffb2fa0b3",
         "references/prompt-kit.md": "2086ab25f0f18a771a46e87e24ac625c994177a55297d01174793d4dbc65bd71",
         "references/quality-gates.md": "61954ef727b02ea1796e357a61d6d0522275dca2c815504ca4036a990d32259a",
-        "references/tool-integration.md": "c9052818564ff2471b84991a66157dde70f42a8c02878142ba745d72ff0dffb0",
+        "references/tool-integration.md": "8d86647cdccbaa15236ed81debd5bf2dbeb3f473c631c86c1a73723226d7662c",
         "references/workflow.md": "f8f3add8dda954bf7c1f4f88280ea777608a43f4a70cc7ff20bb97fdaab07363",
         "scripts/init-workflow.cjs": "42d347f382b4453d3befcc7d9dbdf3f9c595b7cb2b3e494429b4141c19e23e92",
         "scripts/lib/dsh-team-default.cjs": "fbd3679a68ac79c73939dfe006239495e9af9b1cba81a6137c57cd46d663a0e1",
@@ -132,30 +132,25 @@
       }
     },
     "axns-devflow-ext-autopilot": {
-      "sha256": "5d3a9648bf22ef18d90686dca2c68d1355932f76d3eca4220cb3e077f254b54f",
+      "sha256": "4175a29587aca983bf51d278c8ba65b4ae6da31a0c860388d659ba75b61da71c",
       "files": {
-        "README.md": "334abcfda032dc894e06ab6c4b74e49507098549522e60dcab831ba5d843c6e6",
-        "SKILL.md": "f53b2020e9dd81633ed2d2fb9e82a00a74edcfa0e7a7c0e80f3df74200896bfd",
+        "README.md": "66550cbe66870781978c7bd8628518af924a2fe7d36ec31245743668adc9b9b0",
+        "SKILL.md": "724ded3d6ff2f80949930a06936089a141734702db5c05003b739fd6e5811dad",
         "evals/execution-modes.json": "ca822d6881406f82c0ddb9a8e902589566a108bde715df39c69f353961d2bc9f",
         "evals/model-page.json": "0660e32ea16f41918662e342b85fe93260b120fb422ca2e324fb16ae9da90b21",
-        "references/config.md": "f39bc3eabcc0ba4d988d7cf4a2f140a249ff8372857c46cd187a6a9ed5c72e04",
-        "references/dsh-native.md": "ab2dfa218a02cabef4a641162d7450a53fb6a75f3743b742c131c2aa82a82aa0",
-        "references/execution-guide.html": "e31ca633a466a097fc059c603f29d589a2ebf3a6d5dd1520312b91ab12a5f77e",
-        "references/execution-modes.md": "f22584b2debde426bf697275dfdc61291b145d704f2b8bc68761ca4d2688596c",
+        "references/config.md": "03f5c6718a06f75d5b577554bae99c0e29135e7eaa01e26c737b2783a9cee899",
+        "references/dsh-native.md": "25a4a67b9bf930734069f963b611afcc0e090aafa4af4cdeef8c1dc521f99a27",
+        "references/execution-guide.html": "baddd27ec622d06b9b418bf046da0cd0dc36b58c2f420539021d2870d204f227",
         "references/execution-plan.example.json": "635015fce4621489fc36646a07722a043997273417ef40ad1043427376f6ee61",
-        "references/execution.md": "22317a81847e419f661da7770c5ea195ee8adfae763ad4eedbecc65d8b18722b",
-        "references/launch-controls.md": "adeabcd95871fa9472570ceee7caaf04d56f35a5bb8eded64988069d0cc22222",
+        "references/execution.md": "03807510d5040cf9b04dbaa5e31d1212f43291d63847a4f2a624a797a30558d9",
         "references/model-page.html": "90fd0fcbc2d2784f3737048c3960e3593d9c85917545a990d83c738f3dc767e8",
-        "references/platforms.md": "1b9d83129d696e9a185078237e9a328782eb20b8681aa387a0b4cd4abd0e2195",
-        "references/protocol.md": "52179a7d6a2f4daebba696607fdb38a25860bd9e72c2b6622ee2316c48439fae",
+        "references/protocol.md": "5ab72033cb54027f951d173259fbfe07cb10ed9fc48647b936ee5ee814742cdc",
         "scripts/adapters/command.cjs": "e89ce616f6af3b35e8daeb34146fcac0e28f450313bf145bad97d5efbf6fa452",
         "scripts/adapters/dsh-bridge.cjs": "78371bc66def7ca92e5a79a2521c695c308a0b483f41a532b247d26ab37c744f",
-        "scripts/adapters/orca-bridge.cjs": "98243717b25d874aa58fb3955744c88649b55f2d8624b1adb77c2fcca3363a0e",
-        "scripts/adapters/orca.cjs": "c52737eea7b46b6202b5cdfbb462f195af20dbff3594e6dbe973c6f3b7cadf25",
         "scripts/autopilot.cjs": "fce6d2e8e1dc9f9f318fe643739dc1bc8706265a51771fa11ddf3a197be8da86",
         "scripts/config-rest.cjs": "03ddcbbad9ab8d139174320b24eafa62a4e7efc43b05723ad4bdca409e43d407",
         "scripts/context-decision.cjs": "5915933963d587febb10c21c5f3c1ff88509427ccc65983bb4c3d9f28fa9d4ec",
-        "scripts/controller.cjs": "df9b685c183497956321c3ee48ded9eb555336c359ea2e6e9730d0ff98143f24",
+        "scripts/controller.cjs": "71a014f18cc1638269a6f745bdc74ee1dff6964d83e38c1298aa216bda6a1415",
         "scripts/dsh-context-plugin.mjs": "e64aefcd200b1c30a4b7c9394785dc99c881471cfe83b2a7cd77269f4fea2126",
         "scripts/dsh-controller.cjs": "efab182f6ce1f0ab08e23fab3db352d3490618c39f1174914da0a284003045b8",
         "scripts/dsh-session.cjs": "8671caef31f702be35109eeb1872c3fb37dc5ba59bea74363c23293d0b42ea7a",
@@ -164,7 +159,7 @@
         "scripts/lib/acceptance.cjs": "e5da22ac530ad8e69f6c2e0f82324bcd7c9dff63411dd6e8bdce376ce1907e11",
         "scripts/lib/continuation.cjs": "7e8e58ae93d0f977845a00360be0f6a94cc6e30ffb919669f2823b58ad138b1c",
         "scripts/lib/contract.cjs": "c2f53af03aa454c941a7516e8c11a1bc59b3810e581e4f3e76d0be60c03222ae",
-        "scripts/lib/core.cjs": "504c648c8c1abf8f5196db752df03ef7d203a079a89db93267d3377cd10569a3",
+        "scripts/lib/core.cjs": "681d28b42c59627f199e155c0cb47ff415eb0fc30d56a704fe5dd45751187589",
         "scripts/lib/dispatch.cjs": "a3cdb10ecaf2c9052fcad2f8aaf6655a0990abcdc54b9c075b7c8303bc0fa56d",
         "scripts/lib/dsh-bridge.cjs": "93f6c9ab6626a1a1bc61a4b2da77192c31fa2da38f076c34676eb29ee270e512",
         "scripts/lib/dsh-context.cjs": "06441d87a8c030276b6db88ab212142d601cb2e162de42cbc8b8181771215f78",
@@ -177,8 +172,7 @@
         "scripts/lib/units.cjs": "4669e52ef1664469b335cb1ab6708d7e859792757e6234cd0848fd2bb19c361c",
         "scripts/model-config.cjs": "d005e6c7e40b802742674e3f5d308a2bfb2c5a6e3e0b41bbdb712c75e93f3a41",
         "scripts/model-page.cjs": "d2dbff8a7f7932e7b1311e0f254b83513b9cabce8480e2b596f0e86af9763a12",
-        "scripts/orca-controller.cjs": "fbe65f69332923a66ef1ebac52ec442ea6114262330ba8a5b9e67ddaa4ffe445",
-        "scripts/runner.cjs": "4a49a245a17d89fe5d255c71c9f6826ac8193635bdd642582546d1f2722607a1",
+        "scripts/runner.cjs": "5914de6417b5160ab7a5e2ecd95c233f965afef3c32b8022fb83687cba0358e9",
         "scripts/sync-project-baseline.cjs": "dc2522d294edce20d64ef71a1226131283d2deadd0a2b6da9a45f45cc66d379b"
       }
     },
@@ -187,6 +181,19 @@
       "files": {
         "README.md": "af63463f6c91dc9700f92f361c9144729845abf4b1721f690e88e4e4446eeb24",
         "SKILL.md": "8652bb7992ab758a8965979634bda34d2cca70424868733d29c364888740de4a"
+      }
+    },
+    "axns-devflow-ext-orca-bridge": {
+      "sha256": "5a4c0c34c49cb9c10553c97fdde444204fc8e1a28b5be9c97a2b8032e46c952d",
+      "files": {
+        "README.md": "8404597b1dffa2d3bb4ad5be7de113d7093578a1038300ee4ae69709c6e1e872",
+        "SKILL.md": "bba5e2a17dcf4056d07bb471d299b812552d85d12e86f84f1c9ffa66238e0159",
+        "references/execution-modes.md": "f22584b2debde426bf697275dfdc61291b145d704f2b8bc68761ca4d2688596c",
+        "references/launch-controls.md": "adeabcd95871fa9472570ceee7caaf04d56f35a5bb8eded64988069d0cc22222",
+        "references/platforms.md": "1b9d83129d696e9a185078237e9a328782eb20b8681aa387a0b4cd4abd0e2195",
+        "scripts/adapters/orca-bridge.cjs": "abea223c97a2b1f48e9e8d6ee8ffbeb9750914c062b199d46cf29765ff4cbafc",
+        "scripts/adapters/orca.cjs": "d006dd235ba00b21913139983e10c5114b2f087c6093ccc296de6679caad8501",
+        "scripts/orca-controller.cjs": "7e084cc412081d560308cc4b5dc7b8b04b65c62cebadc9b767dadfb5ce6accf6"
       }
     },
     "axns-devflow-ext-worktree": {

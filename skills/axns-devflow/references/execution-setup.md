@@ -10,7 +10,7 @@ CLI 指 Bash、PowerShell 等终端执行方式；DSH、Multica、Orca 属于可
 | --- | --- |
 | 当前会话内完成有限目标或手动交接 | 沿用宿主规范及原记录，不为此启用扩展或安装工具 |
 | 平台已提供独立新会话、持续唤醒及结果回收 | 参考 [session 示例](../assets/workflow/_plan/templates/execution-session.json)；平台按 runner claim/回调协议接入，不能仅依赖当前会话常驻 |
-| 通过 Orca 主动创建并轮换执行会话 | 参考 [Orca 示例](../assets/workflow/_plan/templates/execution-orca.json)，使用 autopilot 随附 bridge/controller；可直接接入已选择的 Codex/Claude 等执行者，无需 DSH |
+| 通过 Orca 主动创建并轮换执行会话 | 参考 [Orca 示例](../assets/workflow/_plan/templates/execution-orca.json)，单独启用 `axns-devflow-ext-orca-bridge` 附加项 bridge/controller；可直接接入已选择的 Codex/Claude 等执行者，无需 DSH |
 | 明确选择 DSH 或其他执行方案 | 按该工具实际能力及扩展接入说明核实；原生子任务能力不代替新根会话、持续调度或结果收取 |
 
 示例均默认 `execution.enabled=false`、`require_units=true`。它们只含现有 Schema 的字段，不携带账号、固定模型或机器路径。初始化仅分发示例，不改变 AGENTS.md、生效配置、已有路由或扩展开关。
@@ -33,7 +33,7 @@ node "<autopilot 技能目录>/scripts/runner.cjs" brief --project "<主检出>"
 node "<autopilot 技能目录>/scripts/controller.cjs" --project "<主检出>" --id "<原task-id>" --watch --interval-ms 2000 --max-cycles 120 --max-launches 4
 ```
 
-`controller.cjs` 按生效的 `execution.command` 驱动随附 Orca 或直接 DSH 桥，不自动挑选或切换工具。`orca-controller.cjs` 保留为通用入口的兼容别名；`dsh-controller.cjs` 保留旧的直接 DSH 校验约束，新调用统一使用 `controller.cjs`。
+`controller.cjs` 按生效的 `execution.command` 驱动随附直接 DSH 桥，不自动挑选或切换工具；核心门禁默认拒绝 Orca 路线，`orca-controller.cjs` 已移至可选附加项 `axns-devflow-ext-orca-bridge`；`dsh-controller.cjs` 保留旧的直接 DSH 校验约束，新调用统一使用 `controller.cjs`。
 
 `brief` 用于已有任务的有界诊断，不代替初始化或持权校验。控制器是有限进程，不自动生成下一工单；持权工作者保存证据和下一工单后 yield，由控制器驱动新会话 takeover。完整阶段达标才 complete。正常轮换不创建新业务任务或 worktree。
 

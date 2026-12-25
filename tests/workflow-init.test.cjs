@@ -180,7 +180,8 @@ for (const name of skills) {
       const example = path.join(root, `_plan/templates/execution-${mode}.json`);
       fs.copyFileSync(example, configFile);
       fs.writeFileSync(path.join(root, 'AGENTS.md'), 'extensions: [autopilot]\nautopilot_config: _plan/autopilot.json\n');
-      const result = spawnSync(process.execPath, [inspector, 'status', '--project', root], { encoding: 'utf8' });
+      const result = spawnSync(process.execPath, [inspector, 'status', '--project', root], {
+        encoding: 'utf8', env: { ...process.env, ...(mode === 'orca' ? { AXNS_ORCA_BRIDGE_OPT_IN: '1' } : { AXNS_ORCA_BRIDGE_OPT_IN: '' }) } });
       assert.equal(result.status, 0, result.stderr);
       const status = JSON.parse(result.stdout);
       assert.equal(status.execution.enabled, false);

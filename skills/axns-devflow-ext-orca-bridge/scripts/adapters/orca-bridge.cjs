@@ -5,10 +5,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const core = require('../lib/core.cjs');
-const runtime = require('../lib/runtime.cjs');
-const units = require('../lib/units.cjs');
-const { acquire } = require('../lib/process-lock.cjs');
+const core = require('../../../axns-devflow-ext-autopilot/scripts/lib/core.cjs');
+const runtime = require('../../../axns-devflow-ext-autopilot/scripts/lib/runtime.cjs');
+const units = require('../../../axns-devflow-ext-autopilot/scripts/lib/units.cjs');
+const { acquire } = require('../../../axns-devflow-ext-autopilot/scripts/lib/process-lock.cjs');
 function options(argv) {
   const result = { cli: process.env.ORCA_CLI_COMMAND || (process.platform === 'linux' ? 'orca-ide' : 'orca'), prefix: [], bindings: {} };
   while (argv.length) {
@@ -58,7 +58,7 @@ function sessionFromAgent(agent) {
   return { handle, session_id: handle.slice('structured-agent-session-'.length) };
 }
 function query(opts, request, record) {
-  if (record.launch_executor === 'dsh') return require('../lib/dsh-bridge.cjs').status(request, record);
+  if (record.launch_executor === 'dsh') return require('../../../axns-devflow-ext-autopilot/scripts/lib/dsh-bridge.cjs').status(request, record);
   const result = cli(opts, ['worktree', 'ps', '--limit', '200'], request.cwd);
   const matches = (result.worktrees ?? []).filter(w => w.hostId === 'local' && samePath(w.path, request.cwd))
     .flatMap(w => w.agents ?? []).filter(agent => record.handle
@@ -123,7 +123,7 @@ function handle(payload, opts) {
     if (!shown || shown.hostId !== 'local' || !samePath(shown.path, request.cwd))
       return response({ state: 'absent', reason: '需要已登记且目录完全匹配的本机 Orca 工作区' });
     let prepared = null;
-    if (request.route?.executor === 'dsh') prepared = require('../lib/dsh-bridge.cjs').prepare(ctx, request, opts, requestFile, journal);
+    if (request.route?.executor === 'dsh') prepared = require('../../../axns-devflow-ext-autopilot/scripts/lib/dsh-bridge.cjs').prepare(ctx, request, opts, requestFile, journal);
     core.verify(ctx);
     runtime.atomic(requestFile, request, true);
     record = { version: 1, dispatch_id: request.dispatch_id, request_sha256: digest,
@@ -133,7 +133,7 @@ function handle(payload, opts) {
       ...(prepared ? { launch_team: request.team, dsh_process: prepared.process, dsh_manifest: prepared.manifest, dsh_manifest_sha256: prepared.sha256 } : {}) };
     runtime.atomic(journal, record, true);
     if (prepared) {
-      const dshBridge = require('../lib/dsh-bridge.cjs');
+      const dshBridge = require('../../../axns-devflow-ext-autopilot/scripts/lib/dsh-bridge.cjs');
       const terminal = cli(opts, ['terminal', 'create', '--worktree', 'path:' + request.cwd,
         '--title', 'DSH ' + request.work_unit.spec.id, ...(process.platform === 'win32' ? ['--shell', 'powershell.exe'] : []),
         '--command', dshBridge.command(prepared.manifest)], request.cwd);
@@ -170,7 +170,7 @@ function handle(payload, opts) {
   } catch (error) {
     // A terminal transport error cannot cancel an already journaled DSH launch. Poll that intent.
     try { const pending = runtime.read(journal);
-      if (pending?.launch_executor === 'dsh') return response(require('../lib/dsh-bridge.cjs').status(request, pending));
+      if (pending?.launch_executor === 'dsh') return response(require('../../../axns-devflow-ext-autopilot/scripts/lib/dsh-bridge.cjs').status(request, pending));
     } catch { /* Corrupt/unverifiable evidence remains unknown below. */ }
     return response({ state: 'unknown', reason: error.message.slice(0, 1800) });
   }

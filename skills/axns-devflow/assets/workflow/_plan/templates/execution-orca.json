@@ -8,7 +8,7 @@
     "command": {
       "file": "<本机 node 可执行文件绝对路径>",
       "args": [
-        "<实际加载的 autopilot 技能目录>/scripts/adapters/orca-bridge.cjs"
+        "<实际加载的 axns-devflow-ext-orca-bridge 附加项目录>/scripts/adapters/orca-bridge.cjs"
       ]
     }
   }

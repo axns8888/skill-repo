@@ -102,7 +102,7 @@ window.json 由 runner 在派发前预留；下例为只读判定所需的最小
 
 ## 执行平台契约
 
-内置 runner 提供 session 领取与 command 外部启动桥，并由共享 core 执行锁内重判。用法见 [执行与恢复](execution.md)，平台选择见 [平台接入](platforms.md)。runner 实现以下公共契约；接入方仍负责真实平台会话、模型确认及按 dispatch_id 查询：
+内置 runner 提供 session 领取与 command 外部启动桥，并由共享 core 执行锁内重判。用法见 [执行与恢复](execution.md)；核心仅支持 DSH / session 与非 Orca 命令桥。runner 实现以下公共契约；接入方仍负责真实平台会话、模型确认及按 dispatch_id 查询：
 
 1. 验证实际会话/模型/调度能力及已有授权。已授权 worktree 任务包含本地自动收尾；扩展开关不授权派生代理、发消息或远程发布；平台不支持的动作报告不可用，不伪装已执行。
 2. 单控制者串行消费建议。在共同 Git 目录的 axns-devflow.lock 下重新读取任务、阶段、窗口、依赖、HEAD 与配置并判定，确认 dispatch_id 仍相同，再以排他创建 window.json 预留。单任务非 Git 项目由 runner 的 _plan/autopilot/.lock 提供同等互斥。需要多控制者时必须共用互斥和预算，不能各自按 slots 开窗。

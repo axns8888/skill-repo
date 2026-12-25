@@ -5,7 +5,7 @@
 | 示例 | 使用条件 |
 | --- | --- |
 | [execution-session.json](execution-session.json) | 已核实的平台可独立创建新执行会话，并有后续唤醒和结果收取机制；不指定 DSH |
-| [execution-orca.json](execution-orca.json) | 使用 Orca 和随附 bridge/controller 管理会话；DSH 不必安装或登录 |
+| [execution-orca.json](execution-orca.json) | 使用单独启用的 `axns-devflow-ext-orca-bridge` 附加项 bridge/controller 管理会话；DSH 不必安装或登录 |
 
 CLI 表示 Bash/PowerShell 等终端执行方式；DSH、Multica、Orca 是可选工具。命令桥控制器入口统一为 `controller.cjs`；此处没有 Multica 自动桥示例，不凭工具名称推断接入已完成。
 

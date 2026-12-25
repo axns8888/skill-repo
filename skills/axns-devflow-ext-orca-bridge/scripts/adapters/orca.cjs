@@ -1,6 +1,6 @@
 'use strict';
 const path = require('node:path');
-const { text } = require('../lib/runtime.cjs');
+const { text } = require('../../../axns-devflow-ext-autopilot/scripts/lib/runtime.cjs');
 // Native scheduled automation: the platform launches the agent, which claims one existing task.
 // This adapter only renders an installation plan; it never creates/enables a real schedule.
 function plan(project, opts) {

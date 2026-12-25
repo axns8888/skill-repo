@@ -1,4 +1,5 @@
 'use strict';
+process.env.AXNS_ORCA_BRIDGE_OPT_IN = '1';
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { spawnSync, spawn } = require('node:child_process');
@@ -128,7 +129,7 @@ test('direct DSH cannot release ownership after a process exits without a quiesc
   const f = fixture(t, 'no-final'); controller.step(f.root, id);
   const w = get(f.windowFile); await stopped(f, w.dispatch_id);
   assert.equal(controller.step(f.root, id).result.reason, 'worker_stopped_without_result');
-  const orca = require(path.join(scripts, 'adapters/orca-bridge.cjs'));
+  const orca = require(path.resolve(__dirname, '../skills/axns-devflow-ext-orca-bridge/scripts/adapters/orca-bridge.cjs'));
   const opts = native.options(f.config.execution.command.args.slice(1));
   let refusal;
   try { refusal = orca.handle({ version: 1, operation: 'start', request: w.request }, { dshBin: opts.dshBin }); }
@@ -145,7 +146,7 @@ test('direct DSH refuses a non-DSH root route and validates explicit entry argum
 });
 
 test('the pure DSH controller refuses a project still configured to invoke Orca', t => {
-  const f = fixture(t); f.config.execution.command.args[0] = path.join(scripts, 'adapters/orca-bridge.cjs');
+  const f = fixture(t); f.config.execution.command.args[0] = path.resolve(__dirname, '../skills/axns-devflow-ext-orca-bridge/scripts/adapters/orca-bridge.cjs');
   put(path.join(f.root, '_plan/prompts/autopilot.json'), f.config);
   assert.throws(() => legacyDirect.assertDirect(f.root), /避免误用 Orca/);
   assert.equal(get(f.state).launches, 0);

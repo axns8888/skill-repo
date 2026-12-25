@@ -10,10 +10,14 @@ const { acquire } = require('./lib/process-lock.cjs');
 function configuration(ctx) {
   runtime.writable(ctx);
   const execution = ctx.cfg.execution;
-  const bridges = ['orca-bridge.cjs', 'dsh-bridge.cjs'].map(name => path.resolve(__dirname, 'adapters', name));
+  const bridges = ['dsh-bridge.cjs'].map(name => path.resolve(__dirname, 'adapters', name));
+  if (process.env.AXNS_ORCA_BRIDGE_OPT_IN === '1') {
+    const orca = path.resolve(__dirname, '../../axns-devflow-ext-orca-bridge/scripts/adapters/orca-bridge.cjs');
+    if (require('node:fs').existsSync(orca)) bridges.push(orca);
+  }
   if (execution.adapter !== 'command' || !execution.require_units ||
       !execution.command?.args.length || !bridges.some(bridge => fs.realpathSync(execution.command.args[0]) === fs.realpathSync(bridge)))
-    throw Error('控制器需要 execution.adapter=command、require_units=true 及随附 orca-bridge.cjs 或 dsh-bridge.cjs');
+    throw Error('控制器需要 execution.adapter=command、require_units=true 及随附 dsh-bridge.cjs；Orca 需单独启用附加项');
 }
 function compact(value) {
   return { action: value.action, ...(value.reason ? { reason: value.reason } : {}),
@@ -97,7 +101,7 @@ async function run(opts, emit = value => console.log(JSON.stringify(value))) {
   fs.mkdirSync(directory, { recursive: true });
   const release = acquire(core.safe(directory, 'controller.lock'));
   const intents = () => {
-    return ['orca', 'dsh'].flatMap(platform => {
+    return ['dsh'].flatMap(platform => {
       try { return fs.readdirSync(path.join(directory, platform)).filter(name => /^[a-f0-9]{64}\.json$/.test(name)).map(name => platform + '/' + name); }
       catch (error) { if (error.code === 'ENOENT') return []; throw error; }
     });
@@ -133,7 +137,7 @@ async function run(opts, emit = value => console.log(JSON.stringify(value))) {
 }
 function main(argv = process.argv.slice(2)) {
   if (argv.includes('--help')) {
-    console.log('node controller.cjs --project <项目> --id <task-id> [--watch --interval-ms 2000 --max-cycles 120 --max-launches 4]；按 execution.command 选择随附 Orca 或直接 DSH 桥');
+    console.log('node controller.cjs --project <项目> --id <task-id> [--watch --interval-ms 2000 --max-cycles 120 --max-launches 4]；按 execution.command 选择随附直接 DSH 桥');
     return Promise.resolve(0);
   }
   return Promise.resolve().then(() => run(options(argv)))

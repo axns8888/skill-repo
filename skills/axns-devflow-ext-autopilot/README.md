@@ -2,11 +2,11 @@
 
 当前版本：`1.0.0-rc.20`（预发布）。版本来源为 [SKILL.md](SKILL.md) 的 `metadata.version`。
 
-自动短工单统一使用 [controller.cjs](scripts/controller.cjs)，按项目 execution.command 选择随附 Orca 或直接 DSH 桥。旧平台冠名入口保留兼容，新用法与调用边界见 [平台接入](references/platforms.md)。CLI 指 Bash/PowerShell 等终端执行方式；Multica 与 DSH 同为可选工具，尚无随附 Multica 自动派发桥。
+自动短工单统一使用 [controller.cjs](scripts/controller.cjs)，核心只支持随附直接 DSH 桥（`dsh-bridge.cjs`）；核心门禁拒绝 Orca 路线。CLI 指 Bash/PowerShell 等终端执行方式；Multica 与 DSH 同为可选工具，尚无随附 Multica 自动派发桥。
 
 与 `axns-devflow` 同时安装；需要多任务隔离时再安装 `axns-devflow-ext-worktree`。需要 Node.js 和可用的 Git（worktree 模式）。安装后项目仍默认手动模式。
 
-本版本包含只读判定脚本和默认关闭的通用执行层：session 模式供 DSH/Orca 已启动的自动化会话领取一个阶段；command 模式通过接入方的命令桥启动和查询会话。Orca 可生成禁用状态的自动化安装计划；本仓库没有实际安装平台定时任务。
+本版本包含只读判定脚本和默认关闭的通用执行层：session 模式供 DSH 已启动的自动化会话领取一个阶段；command 模式通过接入方的非 Orca 命令桥启动和查询会话。Orca 相关能力已拆至可选附加项 `axns-devflow-ext-orca-bridge`，默认不启用。
 
 ## 工作流程
 
@@ -49,9 +49,9 @@ flowchart TD
     U --> E
 ```
 
-session 模式由 DSH / Orca 已启动的 Agent 领取工单；command 模式可选随附的直接 DSH 桥或 Orca 桥，也可接入其他可执行的启动与查询 JSON 命令桥。派发结果不明时通过 recover 核对，不能盲目重复启动。worktree 模式还需满足范围和修改权检查；显式人工验收阻塞只等待当前任务。
+session 模式由 DSH 已启动的 Agent 领取工单；command 模式使用随附的直接 DSH 桥或其他非 Orca 启动与查询 JSON 命令桥。派发结果不明时通过 recover 核对，不能盲目重复启动。worktree 模式还需满足范围和修改权检查；显式人工验收阻塞只等待当前任务。
 
-只读入口 autopilot.cjs 始终输出建议；执行与回调使用 runner.cjs。Orca 适配器目前生成禁用状态的安装计划，实际定时任务尚未安装；DSH 已提供直接 headless 进程桥和有限控制器，也可由 Orca 承载。原生上下文观测、成员场景路由与选型报告见 [执行方式选择](references/execution-modes.md)。接入方式见 [平台说明](references/platforms.md)，占位、回调与恢复细节见 [执行说明](references/execution.md)。
+只读入口 autopilot.cjs 始终输出建议；执行与回调使用 runner.cjs。DSH 提供直接 headless 进程桥和有限控制器；占位、回调与恢复细节见 [执行说明](references/execution.md)，原生上下文与成员场景见 [DSH 原生调度](references/dsh-native.md)。
 
 ## 1. 显式启用
 
@@ -155,7 +155,7 @@ node "<扩展目录>/scripts/runner.cjs" plan --project "<项目>" --id "<task-i
 node "<扩展目录>/scripts/runner.cjs" progress --project "<项目>" --id "<task-id>"
 ```
 
-`plan` 输出清单项、证据、窗口次数和当前窗口；`progress` 只输出汇总。每轮窗口沿用原 task-id/worktree，绑定清单项 ID、窗口序号、dispatch 和 session；清单依赖会在领取和交接时强制校验；没有清单文件的既有任务不受影响。DSH、Orca 的原生清单分工、唤醒提示词和 PyCharm 协作见 [平台接入](references/platforms.md)。模型路由配置存在时必须确认会话实际模型；不能靠配置文本在当前会话切换模型。
+`plan` 输出清单项、证据、窗口次数和当前窗口；`progress` 只输出汇总。每轮窗口沿用原 task-id/worktree，绑定清单项 ID、窗口序号、dispatch 和 session；清单依赖会在领取和交接时强制校验；没有清单文件的既有任务不受影响。DSH 原生清单分工、唤醒提示词和 PyCharm 协作见 [执行说明](references/execution.md)。模型路由配置存在时必须确认会话实际模型；不能靠配置文本在当前会话切换模型。
 
 失败阶段通过带原 dispatch 和处理依据的 `runner.cjs retry` 恢复，保留失败次数及历史；达到 max_attempts 时停止，不自动重置。路由证据与 runner 契约用 `runner.cjs --contract` / `runner.cjs route` 查看；yield 后工作区新增授权成果导致 `handoff_worktree_changed` 时，用 `runner.cjs rebaseline` 受控重基线，旧回执保留并新增可追溯事件（详见 [决策协议](references/protocol.md)）。非 Git 项目完成回执覆盖整个项目目录（仅排除 `_plan/autopilot/`），项目内容变化使旧证据失效。
 
@@ -190,9 +190,9 @@ node "<扩展目录>/scripts/runner.cjs" progress --project "<项目>" --id "<ta
 | `1.0.0-rc.1` | 2026-11-17 | 建立调度扩展的版本基线，包含任务巡检、可选执行、互斥领取与证据回调。统一版本字段及 README 版本记录。 | 本地源码基线；版本一致性及源码快照检查通过，尚未发布或同步安装。 |
 
 
-## 纯 DSH 与 Orca 如何选择
+## 路线说明
 
-[执行方式与模型场景](references/execution-modes.md) 提供直接 DSH 自动接续、Orca 可选承载、单文件成员场景配置、原生推理强度限制与运行期上下文计量。使用 `scripts/execution-guide.cjs` 生成离线交互报告，可按实际需求对照两条路径。直接 DSH 创建后台 headless 新会话，当前不自动替换 Desktop 可见标签；程序验证与真实模型业务推理分别记录。
+核心仅提供 DSH / session 路线，单文件成员场景配置、原生推理强度限制与运行期上下文计量见 [DSH 原生调度](references/dsh-native.md)。直接 DSH 创建后台 headless 新会话，当前不自动替换 Desktop 可见标签；程序验证与真实模型业务推理分别记录。Orca 承载已拆至独立可选附加项 `axns-devflow-ext-orca-bridge`，默认门禁拒绝，需用户显式启用后才可使用。
 
 
 项目配置页：先进入目标项目目录，再运行 `node <扩展目录>/scripts/model-page.cjs`。GPUI 客户端源码位于仓库根目录 `devflow-config-client/`；当前仍为开发中，服务暂时依赖本扩展，尚无已验证的随技能安装产物。页面和客户端都以明确项目目录识别配置，不使用 `--project-root` 注入页面路径。打开页面只读；可显式保存项目声明、单工作区/worktree 选项、autopilot execution 配置和可选的工作区模式-模型预设关联。项目设置与模型表统一保存；关联预设在各分区同步，保存后用于新会话。启用 execution 需单独勾选并二次确认；保存不会创建任务或派发。适配器状态不代表账号或真实平台已验证。项目模型表初始化由宿主Devflow提供。

@@ -47,7 +47,7 @@ function show(){
  const stages=mode==='dsh'?['有限进程监督器','DSH 新主会话','独立短任务成员','证据 / 下一主会话']:['有限进程监督器','Orca 承载','Codex / Claude Code / DSH','证据 / 下一会话'];stages.forEach((s,i)=>{if(i)element('b','→',lane);element('span',s,lane)});
  element('p',mode==='dsh'?'适合希望减少平台依赖、主要使用 DSH 原生模型路由的任务。创建的是新的 headless 后台会话；当前实现不自动打开或替换 DSH Desktop 可见标签。也可以接入官方 Codex / Claude Code 产品后端，但需要核实安装、原生渠道及强度设置。':'适合需要 Orca 平台能力，或当前要沿用既有跨执行端模型参数控制的任务。DSH 自身的多智能体成员无需逐个创建 Orca 窗口。',view);
  const notice=element('p',mode==='dsh'?(data.root_route.executor==='dsh'?'当前模型文件的主路由属于 DSH；仍需正确配置项目执行适配器。':'当前主预设为 '+data.active_preset+'，不是 DSH 主路由。采用纯 DSH 前，在模型文件选择 dsh_native 等 DSH 主预设，并核实子级场景。'):'渠道名是 Codex / Claude Code。绑定声明不等于已经切换账号或验证模型调用。',view);notice.className='warn small';
- element('p','控制器：'+(mode==='dsh'?'dsh-controller.cjs':'orca-controller.cjs')+' --project <项目> --id <原任务ID> --watch',view).className='small';
+ element('p','控制器：controller.cjs --project <项目> --id <原任务ID> --watch（核心仅 DSH 桥）',view).className='small';
  text('config',JSON.stringify(data.project_examples[mode],null,2));
 }
 function simulate(){

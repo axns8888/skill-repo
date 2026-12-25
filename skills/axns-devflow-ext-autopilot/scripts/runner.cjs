@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const core = require('./lib/core.cjs');
 const runtime = require('./lib/runtime.cjs');
@@ -16,11 +18,11 @@ const commands = {
   fail: ['id', 'owner', 'dispatch', 'evidence', 'handoff'], handoff: ['id', 'owner', 'dispatch'],
   retry: ['id', 'owner', 'dispatch', 'evidence'],
   recover: ['id', 'owner', 'dispatch'], interrupt: ['id', 'owner', 'dispatch', 'evidence', 'confirmed-stopped'],
-  finish: ['id'], precheck: [], automation: ['adapter', 'workspace', 'provider', 'trigger', 'name'],
+  finish: ['id'], precheck: [], automation: ['adapter', 'workspace', 'provider', 'trigger', 'name', 'allow-orca'],
   rebaseline: ['id', 'owner', 'dispatch', 'evidence', 'reason', 'rebase-by', 'allow-paths'],
   route: ['id'],
 };
-const flags = new Set(['handoff', 'user-confirmed', 'confirmed-stopped']);
+const flags = new Set(['handoff', 'user-confirmed', 'confirmed-stopped', 'allow-orca']);
 function main(argv) {
   const command = argv.shift();
   if (!Object.hasOwn(commands, command)) core.fail('未知命令：' + command);
@@ -42,8 +44,10 @@ function main(argv) {
   opts.contract = contract.parseContract(opts);
   let value;
   if (command === 'automation') {
-    if (opts.adapter !== 'orca') core.fail('目前 automation 安装计划只支持 orca；DSH 使用通用 session 接入');
-    value = { code: 0, result: require('./adapters/orca.cjs').plan(core.locate(project).root, opts) };
+    if (opts.adapter !== 'orca' || !opts['allow-orca'] || process.env.AXNS_ORCA_BRIDGE_OPT_IN !== '1') core.fail('核心技能禁止 Orca 路线；如需生成安装计划请单独启用 axns-devflow-ext-orca-bridge 附加项并传 --allow-orca 与 AXNS_ORCA_BRIDGE_OPT_IN=1');
+    const addon = path.resolve(__dirname, '../../axns-devflow-ext-orca-bridge/scripts/adapters/orca.cjs');
+    if (!fs.existsSync(addon)) core.fail('未找到 axns-devflow-ext-orca-bridge 附加项');
+    value = { code: 0, result: require(addon).plan(core.locate(project).root, opts) };
   } else if (command === 'precheck') {
     const ctx = core.context(project), assessment = core.evaluate(ctx); core.verify(ctx);
     const actionable = ctx.enabled && ctx.cfg.execution.enabled && assessment.result.decisions.some(v => ['advance', 'finish'].includes(v.action) || v.recovery_required);

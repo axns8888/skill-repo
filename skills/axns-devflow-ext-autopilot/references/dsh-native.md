@@ -56,7 +56,7 @@
 
 source 允许 platform_current_context、request_estimate、local_estimate、unknown；不接受累计 usage 作为当前上下文。delegation_tokens 是给成员派发和回收摘要的协调成本估计。active_writers 只计主执行者之外的写入者，未知填 null。unpersisted_work 指尚未记录以便恢复的工作，不等同于 Git 未提交。所有状态须覆盖实际可执行的后代、后台工作和工具，工具调用成功或列表单行 inactive 不足以确认整棵树。
 
-输出包括 continue_here、delegate_fresh、inspect_context、inspect_execution、drain_execution、save_checkpoint、handoff_new_session、handoff_ready。handoff_new_session 只是“已满足所填快照的交接条件且声称具备入口”，不是新会话已创建；必须取得真实启动/接管回执。没有新主会话入口时返回 handoff_ready，不因能创建子智能体就声称能替换根会话。本脚本仍只读；随附 dsh-context-plugin.mjs 已接入各运行中 DSH 会话的 tokenMeter，自动采集不等于自动证明执行树静止。详见 [运行期采集与直接根会话接续](execution-modes.md)。
+输出包括 continue_here、delegate_fresh、inspect_context、inspect_execution、drain_execution、save_checkpoint、handoff_new_session、handoff_ready。handoff_new_session 只是“已满足所填快照的交接条件且声称具备入口”，不是新会话已创建；必须取得真实启动/接管回执。没有新主会话入口时返回 handoff_ready，不因能创建子智能体就声称能替换根会话。本脚本仍只读；随附 dsh-context-plugin.mjs 已接入各运行中 DSH 会话的 tokenMeter，自动采集不等于自动证明执行树静止。详见 `scripts/dsh-context-plugin.mjs` 与 `scripts/controller.cjs` 直接 DSH 桥。
 
 ## 原生执行权及停止边界
 
@@ -75,6 +75,6 @@ DSH 主执行者沿用 runner 的 session 接入（execution.adapter=session）�
 
 结束一个成员任务不等于整个阶段完成。准备转移主执行权时，保存有效证据与未完成清单，列出后代及目录诊断，停止/等待仍运行的成员和后台工具并再次核实。该版本 interrupt_agent 不等待停稳，也不停止目标后代；send_message 返回接受消息不等于已执行。列表省略一次性外部子级，不能仅凭空列表认定全部停止。无法确认时保留持权和阻断证据，不抢占、不重复派发。
 
-原生子智能体可完成多线调配，但在父进程内运行不等于独立系统窗口，也不保证根协调者崩溃后存活。根会话自动替换需要 DSH 实际提供的新会话入口或进程外控制器，不能把“启动子级”当作已完成根会话交接。纯 DSH 自动根进程接续已提供 controller.cjs 与直接 command 桥；只用子智能体工具仍不构成根进程轮换。需要 Orca 承载时选原有 Orca 桥；Codex/Claude Code 也可经 DSH 官方产品后端直接派发，具体模型与强度限制见 execution-modes.md。
+原生子智能体可完成多线调配，但在父进程内运行不等于独立系统窗口，也不保证根协调者崩溃后存活。根会话自动替换需要 DSH 实际提供的新会话入口或进程外控制器，不能把“启动子级”当作已完成根会话交接。纯 DSH 自动根进程接续已提供 controller.cjs 与直接 command 桥；只用子智能体工具仍不构成根进程轮换。Codex/Claude Code 可经 DSH 官方产品后端直接派发，具体模型与强度限制见 `references/config.md`。
 
 程序链路实现/回归、模型鉴权与实际业务推理分别记录，按任务已确认范围验收。真实推理未验证时保留该事实，不以累计用量推算节约效果。

@@ -224,12 +224,24 @@ test('disabling new execution still allows an existing worker to report and hand
 
 test('Orca adapter renders an explicit disabled schedule and never invokes a platform', t => {
   const f = fixture(t);
-  const result = json(run(f, 'automation', '--adapter', 'orca', '--workspace', 'workspace id', '--provider', 'codex',
-    '--trigger', '0 * * * *', '--name', 'Autopilot'));
+  const base = ['automation', '--project', f.root, '--adapter', 'orca', '--allow-orca', '--workspace', 'workspace id', '--provider', 'codex',
+    '--trigger', '0 * * * *', '--name', 'Autopilot'];
+  const denied = spawnSync(process.execPath, [runner, ...base], { env, encoding: 'utf8', windowsHide: true });
+  assert.equal(denied.status, 1); assert.match(denied.stderr, /核心技能禁止 Orca 路线/);
+  const r = spawnSync(process.execPath, [runner, ...base], { env: { ...env, AXNS_ORCA_BRIDGE_OPT_IN: '1' }, encoding: 'utf8', windowsHide: true });
+  const result = json(r);
   assert.equal(result.installs, false); assert.ok(result.argv.includes('--disabled'));
   assert.equal(result.argv[result.argv.indexOf('--workspace') + 1], 'workspace id');
   assert.match(result.prompt, /request.cwd/); assert.match(result.prompt, /claim/);
   assert.equal(fs.existsSync(path.join(f.root, '_plan/autopilot')), false);
+});
+
+test('core gates out Orca command bridges unless the optional add-on is explicitly enabled', t => {
+  const f = fixture(t);
+  config(f, { version: 1, execution: { enabled: true, adapter: 'command', timeout_seconds: 2,
+    command: { file: process.execPath, args: [path.join(repo, 'skills/axns-devflow-ext-orca-bridge/scripts/adapters/orca-bridge.cjs')] } } });
+  const blocked = spawnSync(process.execPath, [runner, 'tick', '--project', f.root], { env, encoding: 'utf8', windowsHide: true });
+  assert.equal(blocked.status, 1); assert.match(blocked.stderr, /核心技能禁止 Orca 路线/);
 });
 
 test('Git completion includes task evidence and invalidates when code changes', t => {

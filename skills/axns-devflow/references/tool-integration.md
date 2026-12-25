@@ -34,7 +34,7 @@ tasks.md 只维护索引和当前状态，目标、范围和证据以原任务�
 - CLI 在本流程中表示通过 Bash、PowerShell 等终端执行命令；它是执行方式，不是平台名称，也不等同于 `orca-cli` 技能。
 - DSH、Multica、Orca 是可选开发工具，按本次所需能力选用；同属工具层不表示它们具有相同的会话管理或自动派发能力。
 - Codex、Claude Code 等是具体执行者；模型、渠道和执行器按已配置路由核实。Bash/PowerShell、Orca、Multica 不因出现在工具清单中就成为模型配置的 executor 值。
-- `orca-cli` 是 Orca 的命令操作技能，可从终端调用 Orca。当前 autopilot 随附 Orca 与直接 DSH 自动派发桥；尚未随附 Multica 桥。手动使用 Multica 可沿用宿主交接规则，自动派发接入需实现并验收命令桥协议。
+- `orca-cli` 是 Orca 的命令操作技能，可从终端调用 Orca。核心 autopilot 仅随附直接 DSH 自动派发桥，Orca 桥已拆至可选附加项 `axns-devflow-ext-orca-bridge`；尚未随附 Multica 桥。手动使用 Multica 可沿用宿主交接规则，自动派发接入需实现并验收命令桥协议。
 
 ## 执行路径判定顺序
 

@@ -1,4 +1,5 @@
 'use strict';
+process.env.AXNS_ORCA_BRIDGE_OPT_IN = '1';
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const project = require('../skills/axns-devflow/scripts/lib/model-project.cjs');
@@ -183,11 +184,11 @@ test('new execution settings use bounded units while an existing project retains
   const root=fixture(t);
   function settings(){const state=page.autopilotStatus(root);return {agentsRevision:state.agentsRevision,configRevision:state.configRevision,
     worktreeEnabled:false,autopilotEnabled:true,executionEnabled:false,adapter:'command',integrationBranch:'',
-    commandFile:process.execPath,commandArgs:['<autopilot>/scripts/adapters/orca-bridge.cjs'],projectSettingsRevision:'missing'};}
+    commandFile:process.execPath,commandArgs:['<orca-addon>/scripts/adapters/orca-bridge.cjs'],projectSettingsRevision:'missing'};}
   page.saveProjectSettings(root,settings());
   const file=path.join(root,'_plan/autopilot.json'),config=JSON.parse(fs.readFileSync(file,'utf8'));
   assert.equal(config.execution.require_units,true);assert.equal(config.execution.enabled,false);
-  assert.deepEqual(config.execution.command.args,['<autopilot>/scripts/adapters/orca-bridge.cjs']);
+  assert.deepEqual(config.execution.command.args,['<orca-addon>/scripts/adapters/orca-bridge.cjs']);
   config.execution.require_units=false;config.capabilities={finish_task:{enabled:false}};
   fs.writeFileSync(file,JSON.stringify(config));
   page.saveProjectSettings(root,settings());

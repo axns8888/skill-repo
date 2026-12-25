@@ -40,7 +40,7 @@
 | `open_window.only_registered` | 固定为 true，false 会报错；不得绕过宿主登记 |
 | `tiers` | 阶段 P0–P5 或 `conductor` → 档位名 |
 | `models` | 档位名 → `{executor?, provider, model, reasoning?}`；executor 为 codex/claude/dsh，provider/model 为已配置路由字符串；省略执行端沿用所用入口 |
-| `model_config_file` | 可选个人模型/场景文件路径：显式绝对路径或主检出目录内安全相对路径，最大128 KiB；使用时禁止同时声明内联 models/tiers；文件格式与切换命令见 [模型与场景](launch-controls.md#单独维护模型与场景) |
+| `model_config_file` | 可选个人模型/场景文件路径：显式绝对路径或主检出目录内安全相对路径，最大128 KiB；使用时禁止同时声明内联 models/tiers；文件格式与切换命令见 `scripts/model-config.cjs` 与 [DSH 原生调度](dsh-native.md) |
 | `launch.default` | 可选 `{tier?, scenario?, team?}`，tier/scenario 互斥；scenario 引用个人文件中的场景 |
 | `launch.tasks` | 可选 task-id → `{tier?, scenario?, team?}`，仅覆盖相应任务的新派发 |
 | `stage_markers` | 阶段 → 任务记录目录内的相对路径数组；只用于观测输出，不证明完成或驱动推进 |
@@ -95,7 +95,7 @@
 
 模型优先级为短工单 `launch.tier` → `launch.tasks[task-id].tier` → `tiers[阶段]` → `launch.default.tier` → 平台继承。`switch_model.enabled=false` 禁用所有这些模型覆盖。团队策略独立按工单 → 任务 → 默认选择；整项覆盖，不合并开关与人数。`team` 的结构为 `{ "enabled": false }` 或 `{ "enabled": true, "max_members": 3 }`，人数为 1–32 的整数，含 leader，启用时省略则由 DSH 使用 8。未配置 team 表示继承，false 则明确禁用。请求与运行态保存解析后的快照；改配置只影响后续新派发。
 
-短工单可增加 `"launch": { "tier": "review", "team": { "enabled": false } }`。所有档位均须引用 models；未知字段和错误布尔值报错。命令适配器收到显式 team 时须返回匹配的 `effective_team`；原生会话 claim 须按实际设置提供 `--team-enabled true|false` 和必要的 `--team-max-members`，不接受只在提示词里声称已切换。平台支持范围、启动示例及证据层级见 [新会话模型与团队控制](launch-controls.md)。
+短工单可增加 `"launch": { "tier": "review", "team": { "enabled": false } }`。所有档位均须引用 models；未知字段和错误布尔值报错。命令适配器收到显式 team 时须返回匹配的 `effective_team`；原生会话 claim 须按实际设置提供 `--team-enabled true|false` 和必要的 `--team-max-members`，不接受只在提示词里声称已切换。平台支持范围、启动示例及证据层级见 [DSH 原生调度](dsh-native.md)。
 
 ## 放开阶段与结案
 
@@ -113,7 +113,7 @@ DSH 原生子智能体可选择 `team: {"enabled": true, "mode": "subagent"}`，
 
 ## 纯 DSH 直接执行与成员场景
 
-不依赖 Orca 的自动根会话接续、个人文件 dsh 场景字段、上下文运行期插件及交互选型报告，统一见 [执行方式选型](execution-modes.md)。主预设仍决定根执行端；dsh.child_preset 单独决定成员路由。配置或模型选择不改变已持权会话，迁移不得重复派发。
+自动根会话接续、个人文件 dsh 场景字段与上下文运行期插件见 [DSH 原生调度](dsh-native.md) 与 [路线说明](../README.md#路线说明)。主预设仍决定根执行端；dsh.child_preset 单独决定成员路由。配置或模型选择不改变已持权会话，迁移不得重复派发。
 
 
 项目模型表：明确 model_config_file 时按引用读取；未指定且没有内联 models/tiers 时自动读取唯一的 `_plan/model-routing.json` 或根目录 `model-routing.json`，两份同时存在则拒绝猜测。执行开关和既有路由迁移仍需显式配置。进入项目目录后运行 `node <扩展目录>/scripts/model-page.cjs`，配置页以当前目录识别项目并在独立页面保存模型与场景配置。

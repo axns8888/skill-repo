@@ -1,4 +1,5 @@
 'use strict';
+process.env.AXNS_ORCA_BRIDGE_OPT_IN = '1';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -6,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const controller = require('../skills/axns-devflow-ext-autopilot/scripts/controller.cjs');
-const native = require('../skills/axns-devflow-ext-autopilot/scripts/adapters/orca-bridge.cjs');
+const native = require('../skills/axns-devflow-ext-orca-bridge/scripts/adapters/orca-bridge.cjs');
 const dispatch = require('../skills/axns-devflow-ext-autopilot/scripts/lib/dispatch.cjs');
 const { acquire } = require('../skills/axns-devflow-ext-autopilot/scripts/lib/process-lock.cjs');
 const scripts = path.resolve(__dirname, '../skills/axns-devflow-ext-autopilot/scripts');
@@ -40,7 +41,7 @@ else if(args[0]==='agent'&&args[1]==='launch') {
   put(path.join(root, 'AGENTS.md'), 'extensions: [autopilot]\nautopilot_config: _plan/prompts/autopilot.json\n');
   put(path.join(root, '_plan/.active_plan'), id);
   const config = { version: 1, execution: { enabled: true, adapter: 'command', require_units: true, timeout_seconds: 30,
-    command: { file: process.execPath, args: [path.join(scripts, 'adapters/orca-bridge.cjs'),
+    command: { file: process.execPath, args: [path.resolve(__dirname, '../skills/axns-devflow-ext-orca-bridge/scripts/adapters/orca-bridge.cjs'),
       '--orca-file', process.execPath, '--orca-arg', mock, '--orca-arg', state] } }, capabilities: { advance: { max_stage: 'P2' } } };
   put(configFile, config);
   const processDir = path.join(root, '_plan/process', id);
@@ -281,12 +282,12 @@ test('DSH requires an explicit entry and invalid executors cannot reserve a work
 
 
 test('legacy Orca entry delegates to the generic controller and both CLI help paths describe configured bridges', () => {
-  const legacy = require('../skills/axns-devflow-ext-autopilot/scripts/orca-controller.cjs');
+  const legacy = require('../skills/axns-devflow-ext-orca-bridge/scripts/orca-controller.cjs');
   assert.equal(legacy.step, controller.step);
   assert.equal(legacy.run, controller.run);
   assert.equal(legacy.options, controller.options);
-  for (const entry of ['controller.cjs', 'orca-controller.cjs']) {
-    const result = spawnSync(process.execPath, [path.join(scripts, entry), '--help'], { encoding: 'utf8', windowsHide: true });
+  for (const entry of [path.join(scripts, 'controller.cjs'), path.resolve(__dirname, '../skills/axns-devflow-ext-orca-bridge/scripts/orca-controller.cjs')]) {
+    const result = spawnSync(process.execPath, [entry, '--help'], { encoding: 'utf8', windowsHide: true });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /node controller\.cjs/);
     assert.match(result.stdout, /execution\.command/);
