@@ -10,6 +10,7 @@ const rows = computed(() => [
   ['集成分支', a.value.worktreeEnabled ? (a.value.integrationBranch || '未配置') : '不适用（单工作区）'],
   ['autopilot 配置', a.value.configValid ? '校验通过' : a.value.configPath ? '无效或缺失' : '未登记'],
   ['允许 Devflow 自动派发', a.value.executionEnabled ? '开启（不代表正在执行）' : '关闭或不可用'],
+  ['Orca 桥接附加项', a.value.orcaAddonEnabled ? '已记录显式开启（需附加项与环境变量）' : '核心默认禁止'],
   ['浏览器执行方式', browser.value.mode === 'workflow' ? '固定浏览器工作流（' + (browser.value.workflow || '未填写') + '）' : browser.value.mode === 'subagent' ? '指定模型的子智能体' : '当前会话直接操作']
 ].map(([item, value]) => ({ item, value })));
 </script>

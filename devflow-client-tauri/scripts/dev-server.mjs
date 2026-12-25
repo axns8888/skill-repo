@@ -130,7 +130,7 @@ const server = http.createServer(async (req, res) => {
         const declared = !!s.autopilotEnabled, execution = declared && !!s.executionEnabled, worktree = !!s.worktreeEnabled;
         const association = s.modelRouting === 'project' ? { workspace_mode: worktree ? 'worktree' : 'single', preset: doc.active_preset } : null;
         const projectSettings = { version: 1, model_association: association };
-        const autopilot = { ...(project.autopilot ?? {}), declared, executionEnabled: execution, worktreeEnabled: worktree, taskWorkspace: worktree ? 'worktree' : 'single' };
+        const autopilot = { ...(project.autopilot ?? {}), declared, executionEnabled: execution, worktreeEnabled: worktree, orcaAddonEnabled: !!s.orcaAddonEnabled, taskWorkspace: worktree ? 'worktree' : 'single' };
         if (worktree && s.integrationBranch) autopilot.integrationBranch = s.integrationBranch;
         return send(200, commit(doc, { autopilot, projectSettings, projectSettingsRevision: hash(JSON.stringify(projectSettings)) }));
       }
@@ -145,7 +145,7 @@ const server = http.createServer(async (req, res) => {
       const declared = !!s.autopilotEnabled, execution = declared && !!s.executionEnabled, worktree = !!s.worktreeEnabled;
       const association = s.modelRouting === 'project' ? { workspace_mode: worktree ? 'worktree' : 'single', preset: doc.active_preset } : null;
       const projectSettings = { version: 1, model_association: association };
-      const autopilot = { ...(project.autopilot ?? {}), declared, executionEnabled: execution, worktreeEnabled: worktree, taskWorkspace: worktree ? 'worktree' : 'single' };
+      const autopilot = { ...(project.autopilot ?? {}), declared, executionEnabled: execution, worktreeEnabled: worktree, orcaAddonEnabled: !!s.orcaAddonEnabled, taskWorkspace: worktree ? 'worktree' : 'single' };
       if (worktree && s.integrationBranch) autopilot.integrationBranch = s.integrationBranch;
       return send(200, commit(doc, { autopilot, projectSettings, projectSettingsRevision: hash(JSON.stringify(projectSettings)) }));
     }

@@ -83,6 +83,7 @@ export interface AutopilotState {
   configValid?: boolean;
   configPath?: string;
   executionEnabled?: boolean;
+  orcaAddonEnabled?: boolean;
   branches?: { name: string; current?: boolean; selectable: boolean }[];
   error?: string;
 }

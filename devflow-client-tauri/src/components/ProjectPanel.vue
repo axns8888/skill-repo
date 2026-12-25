@@ -3,7 +3,7 @@ import { ref, watch, computed } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { setActivePreset } from '../lib/config-engine.js';
 const props = defineProps({ doc: Object, projectState: Object, mutate: Function, notify: Function, saveProject: Function, projectDirty: Boolean, busy: Boolean });
-const s = ref({ worktreeEnabled: false, autopilotEnabled: false, executionEnabled: false, integrationBranch: '', modelRouting: 'session', browserMode: 'direct', browserWorkflow: '' });
+const s = ref({ worktreeEnabled: false, autopilotEnabled: false, executionEnabled: false, orcaAddonEnabled: false, integrationBranch: '', modelRouting: 'session', browserMode: 'direct', browserWorkflow: '' });
 function sync() {
   const p = props.projectState ?? {}, a = p.autopilot ?? {};
   const association = p.projectSettings?.model_association;
@@ -12,6 +12,7 @@ function sync() {
     worktreeEnabled: !!a.worktreeEnabled,
     autopilotEnabled: !!a.declared,
     executionEnabled: !!a.executionEnabled,
+    orcaAddonEnabled: !!a.orcaAddonEnabled,
     integrationBranch: a.integrationBranch || 'main',
     modelRouting: association ? 'project' : 'session',
     browserMode: browser.mode || 'direct',
@@ -24,6 +25,13 @@ async function confirmEnable(key, value) {
   if (value && ((key === 'executionEnabled' && !props.projectState?.autopilot?.executionEnabled) || (key === 'autopilotEnabled' && !props.projectState?.autopilot?.declared))) {
     try { await ElMessageBox.confirm('确认启用项目自动执行配置？后续平台唤醒后可按配置运行。', '确认', { type: 'warning' }); }
     catch { s.value[key] = false; return; }
+  }
+  markDirty();
+}
+async function confirmOrca(value) {
+  if (value) {
+    try { await ElMessageBox.confirm('核心技能已硬门禁拒绝 Orca 路线。仅当你已单独启用 axns-devflow-ext-orca-bridge 附加项并设置 AXNS_ORCA_BRIDGE_OPT_IN=1 时才应开启。确认仅记录授权选择？', '显式启用 Orca 附加项', { type: 'warning' }); }
+    catch { s.value.orcaAddonEnabled = false; return; }
   }
   markDirty();
 }
@@ -52,6 +60,7 @@ function addBrowserScenario() {
       <label class="tk-toggle"><span><strong>为新任务创建独立工作区（Git worktree）</strong><small>关闭：在当前检出目录开发。开启：从所选集成分支为新任务创建独立工作区。只影响之后登记的任务，不移动已有任务，也不改变模型。</small></span><el-switch v-model="s.worktreeEnabled" @change="confirmEnable('autopilotEnabled', $event)" /></label>
       <label class="tk-toggle"><span><strong>启用 autopilot</strong><small>允许项目使用任务巡检和阶段推进建议</small></span><el-switch v-model="s.autopilotEnabled" @change="confirmEnable('executionEnabled', $event)" /></label>
       <label class="tk-toggle"><span><strong>允许自动派发</strong><small>平台唤醒后可派发已登记的任务，需启用 autopilot</small></span><el-switch v-model="s.executionEnabled" :disabled="!s.autopilotEnabled" @change="markDirty" /></label>
+      <label class="tk-toggle"><span><strong>Orca 桥接附加项（默认禁止）</strong><small>核心已硬门禁拒绝 Orca 路线；启用前需单独加载 axns-devflow-ext-orca-bridge 附加项并设置 AXNS_ORCA_BRIDGE_OPT_IN=1。此处仅记录授权选择，不会自动拉起 Orca。</small></span><el-switch v-model="s.orcaAddonEnabled" @change="confirmOrca" /></label>
     </div>
     <el-card shadow="never" style="margin-bottom:14px"><template #header><strong>工作区与模型选择</strong></template>
       <div class="tk-field" v-if="s.worktreeEnabled"><span>集成分支</span><div><el-select v-model="s.integrationBranch" style="width:320px" @change="markDirty"><el-option v-for="b in branches" :key="b.name" :label="b.name" :value="b.name" :disabled="!b.selectable" /></el-select><p class="tk-note">新任务从此分支创建；验收通过后合回此分支。</p></div></div>

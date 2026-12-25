@@ -41,6 +41,7 @@ pub fn project_save(app: AppHandle, payload: ProjectSavePayload) -> Result<Loade
   autopilot["declared"] = json!(declared);
   autopilot["executionEnabled"] = json!(execution);
   autopilot["worktreeEnabled"] = json!(worktree);
+  autopilot["orcaAddonEnabled"] = json!(s.get("orcaAddonEnabled").and_then(Value::as_bool).unwrap_or(false));
   autopilot["taskWorkspace"] = json!(if worktree { "worktree" } else { "single" });
   if worktree {
     if let Some(branch) = s.get("integrationBranch").and_then(Value::as_str) { if !branch.is_empty() { autopilot["integrationBranch"] = json!(branch); } }
