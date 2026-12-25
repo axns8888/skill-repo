@@ -142,3 +142,29 @@ body { font-family: Inter, "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino
 .tk-header .el-button { color: var(--el-header-text-color); }
 .tk-header .el-button:hover { background: var(--el-header-icon-hover-bg-color); }
 .tk-breadcrumb { color: var(--el-header-text-regular-color); }
+/* TK-Worker 基座补充规则 */
+.tk-data-table.tk-data-table--fill { --tk-data-table-min-height: 0; min-height: 0; }
+.tk-data-table.tk-data-table--fill .el-table__body-wrapper .el-scrollbar__view { height: 100%; }
+.tk-data-table.tk-data-table--fill .el-table__empty-block { min-height: 100%; }
+.tk-data-table.tk-data-table--embedded { --tk-data-table-min-height: 0; min-height: 0; }
+.tk-data-table.tk-data-table--embedded .el-table__empty-block { min-height: 96px; }
+.tk-data-table td.tk-wrap-cell .cell { line-height: 1.5; overflow-wrap: anywhere; white-space: normal; word-break: break-word; }
+.tk-stack-cell { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.tk-stack-cell > strong { overflow: hidden; max-width: 100%; color: var(--el-text-color-primary); text-overflow: ellipsis; white-space: nowrap; }
+.tk-stack-cell > span, .tk-stack-cell > small { overflow: hidden; max-width: 100%; color: var(--el-text-color-secondary); text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.tk-stack-cell--start { align-items: flex-start; }
+.tk-stack-cell--center { align-items: center; text-align: center; }
+.tk-stack-cell--mono > strong, .tk-stack-cell--mono > span, .tk-stack-cell--mono > small { font-family: Consolas, "Courier New", monospace; }
+.tk-kv-summary { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tk-kv-summary__item { display: flex; gap: 6px; min-width: 0; line-height: 1.4; }
+.tk-kv-summary__item > span { flex: none; color: var(--el-text-color-secondary); font-size: 12px; }
+.tk-kv-summary__item > strong { min-width: 0; overflow: hidden; color: var(--el-text-color-primary); font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.tk-kv-summary__more { color: var(--el-text-color-secondary); font-size: 12px; }
+.tk-page-tabs { display: flex; flex: 1; flex-direction: column; min-height: 0; margin: 5px 6px 0; }
+.tk-page-tabs > .el-tabs__header { margin-bottom: 14px; padding: 0 14px; background: var(--el-bg-color); border: 1px solid var(--el-border-color-lighter); border-radius: 8px; }
+.tk-page-tabs > .el-tabs__content { flex: 1; min-height: 0; overflow: visible; }
+.tk-data-table th.tk-action-column .cell, .tk-data-table td.tk-action-column .cell { display: flex; align-items: center; justify-content: flex-start; padding: 5px 0; }
+.tk-data-table th.tk-action-column .cell { justify-content: center; }
+html.dark .tk-header { background: var(--el-header-bg-color); border-bottom-color: var(--el-header-toolbar-border-color); }
+html.dark .tk-aside, html.dark .tk-menu { background: var(--el-menu-bg-color); border-right-color: var(--el-aside-border-right-color); }
+html.dark .el-table .el-table__header-wrapper th { color: var(--el-text-color-primary); }
