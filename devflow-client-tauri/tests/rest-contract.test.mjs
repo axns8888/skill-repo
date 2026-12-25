@@ -59,6 +59,10 @@ test('host profiles save, list, apply and delete independently of active config'
   const list = await api('GET', '/api/hosts');
   assert.equal(list.status, 200);
   assert.ok(list.data.hosts.some(h => h.id === id && h.name === '测试主机'));
+  const exported = await api('POST', '/api/hosts/get', { name: id });
+  assert.equal(exported.status, 200);
+  assert.equal(exported.data.host.id, id);
+  assert.equal(exported.data.host.config.active_preset, current.data.doc.active_preset);
   const applied = await api('POST', '/api/hosts/apply', { id, revision: current.data.revision });
   assert.equal(applied.status, 200);
   assert.equal(applied.data.doc.active_preset, current.data.doc.active_preset);

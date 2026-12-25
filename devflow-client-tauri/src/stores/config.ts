@@ -90,8 +90,30 @@ export const useConfigStore = defineStore('config', () => {
     try { await hostApi.remove(id); await loadHosts(); toast('已删除主机档案 ' + id, 'success'); }
     catch (e) { toast('删除主机档案失败：' + (e as Error).message, 'error'); }
   }
+  async function exportHost(id: string) {
+    try {
+      const { host } = await hostApi.get(id);
+      const blob = new Blob([JSON.stringify(host, null, 2) + '\n'], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = host.id + '.json'; a.click();
+      URL.revokeObjectURL(url);
+      toast('已导出主机档案 ' + id + '，可复制到目标主机导入', 'success');
+    } catch (e) { toast('导出主机档案失败：' + (e as Error).message, 'error'); }
+  }
+  async function importHostFile(file: File) {
+    try {
+      if (file.size > 128 * 1024) throw Error('主机档案超过128 KiB');
+      const profile = JSON.parse(await file.text());
+      const id = String(profile?.id ?? ''), name = String(profile?.name ?? ''), description = String(profile?.description ?? '');
+      if (!/^[a-z][a-z0-9_-]{0,63}$/.test(id) || !name.trim() || !profile?.config) throw Error('主机档案缺少有效的编号、名称或配置');
+      await hostApi.save(id, name.trim(), description, profile.config);
+      await loadHosts();
+      toast('已导入主机档案 ' + name + '（' + id + '），点「套用」即可在目标主机启用', 'success');
+    } catch (e) { toast('导入主机档案失败：' + (e as Error).message, 'error'); }
+  }
   function applyLive(next: ConfigState) { applyState(next); }
   return { state, doc, revision, dirty, conflict, busy, status, toast, activePreset, models, scenarios, presets, hosts, hostFilter, applyLive,
     load, mutate, replaceDraft, save, saveProject, templatePreview, templateApply, templateRecord, restoreBackup, resetBaseline, liveSnapshot,
-    loadHosts, saveHost, applyHost, deleteHost };
+    loadHosts, saveHost, applyHost, deleteHost, exportHost, importHostFile };
 });

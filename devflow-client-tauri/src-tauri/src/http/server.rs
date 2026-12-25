@@ -135,6 +135,10 @@ async fn get_hosts(State(state): State<HttpState>) -> Response {
   to_response(host_service::host_list(state.app))
 }
 
+async fn get_host(State(state): State<HttpState>, Json(payload): Json<NameRequest>) -> Response {
+  to_response(host_service::host_get(state.app, payload.name))
+}
+
 async fn put_host(State(state): State<HttpState>, Json(payload): Json<HostSaveRequest>) -> Response {
   to_response(host_service::host_save(state.app, payload.id, payload.name, payload.description, payload.config))
 }
@@ -167,6 +171,7 @@ pub fn router(state: HttpState) -> Router {
     .route("/api/backups/restore", post(restore_backup))
     .route("/api/live-snapshot", post(live_snapshot))
     .route("/api/hosts", get(get_hosts))
+    .route("/api/hosts/get", post(get_host))
     .route("/api/hosts/save", put(put_host))
     .route("/api/hosts/apply", post(apply_host))
     .route("/api/hosts/delete", post(delete_host))

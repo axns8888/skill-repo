@@ -138,6 +138,7 @@ const server = http.createServer(async (req, res) => {
       return send(200, data);
     }
     if (p === '/api/hosts' && req.method === 'GET') return send(200, { hosts: fs.readdirSync(hostsDir).filter(n => n.endsWith('.json')).map(n => hostSummary(loadHost(n.slice(0, -5)))).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)) || a.id.localeCompare(b.id)) });
+    if (p === '/api/hosts/get' && req.method === 'POST') return send(200, { host: loadHost(String(payload.name ?? '')) });
     if (p === '/api/hosts/save' && req.method === 'PUT') {
       const id = String(payload.id ?? ''), name = String(payload.name ?? '').trim(), description = String(payload.description ?? '');
       const file = hostFile(id);

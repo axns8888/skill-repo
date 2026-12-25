@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { ConfigState, HostProfileSummary, ModelConfig, ProjectSettings, TemplatePreview } from '@/types/config';
+import type { ConfigState, HostProfile, HostProfileSummary, ModelConfig, ProjectSettings, TemplatePreview } from '@/types/config';
 
 let baseUrl = '';
 let token = '';
@@ -52,6 +52,7 @@ export const configApi = {
 
 export const hostApi = {
   list: () => request<{ hosts: HostProfileSummary[] }>('GET', '/api/hosts'),
+  get: (id: string) => request<{ host: HostProfile }>('POST', '/api/hosts/get', { name: id }),
   save: (id: string, name: string, description: string, config?: ModelConfig) =>
     request<{ host: HostProfileSummary }>('PUT', '/api/hosts/save', { id, name, description, config }),
   apply: (id: string, revision: string) =>
