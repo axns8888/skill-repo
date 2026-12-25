@@ -199,6 +199,19 @@ const server = http.createServer(async (req, res) => {
       const profile = { id, name, description, hosts, projects, states, updated_at: new Date().toISOString(), config };
       writeJson(file, profile); return send(200, { profile: profileSummary(profile) });
     }
+    if (p === '/api/profiles/meta' && req.method === 'PUT') {
+      const id = String(payload.id ?? ''), name = String(payload.name ?? '').trim(), description = String(payload.description ?? '');
+      const profile = loadProfile(id);
+      if (!name || name.length > 128) throw Error('方案名称无效');
+      if (description.length > 500) throw Error('方案说明不能超过500字');
+      const updated = { ...profile, name, description,
+        hosts: validTags(payload.hosts ?? [], '主机'),
+        projects: validTags(payload.projects ?? [], '项目'),
+        states: validTags(payload.states ?? [], '状态'),
+        updated_at: new Date().toISOString() };
+      writeJson(profileFile(id), updated);
+      return send(200, { profile: profileSummary(updated) });
+    }
     if (p === '/api/profiles/apply' && req.method === 'POST') {
       const profile = loadProfile(payload.id), cur = state();
       if (payload.revision && cur.revision !== payload.revision) return send(409, { error: 'CONFLICT: 当前配置已被其他窗口修改，请重新加载后再套用方案' });

@@ -82,6 +82,10 @@ export const useConfigStore = defineStore('config', () => {
     try { await profileApi.save(id, name, description, hosts, projects, states, doc.value); await loadProfiles(); toast('已保存配置方案 ' + name + '（' + id + '）', 'success'); }
     catch (e) { toast('保存配置方案失败：' + (e as Error).message, 'error'); }
   }
+  async function updateProfileMeta(id: string, name: string, description: string, hosts: string[], projects: string[], states: string[]) {
+    try { await profileApi.updateMeta(id, name, description, hosts, projects, states); await loadProfiles(); toast('已更新方案名称与标签，配置内容未改动', 'success'); return true; }
+    catch (e) { toast('更新方案信息失败：' + (e as Error).message, 'error'); return false; }
+  }
   async function applyProfile(id: string) {
     busy.value = true;
     try { applyState(await profileApi.apply(id, revision.value)); toast('已套用配置方案 ' + id + '，旧配置已自动备份', 'success'); }
@@ -127,5 +131,5 @@ export const useConfigStore = defineStore('config', () => {
   function applyLive(next: ConfigState) { applyState(next); }
   return { state, doc, revision, dirty, conflict, busy, status, toast, activePreset, models, scenarios, presets, profiles, knownHosts, knownProjects, knownStates, loadProfiles, applyLive,
     load, mutate, replaceDraft, save, saveProject, templatePreview, templateApply, templateRecord, restoreBackup, resetBaseline, liveSnapshot,
-    saveProfile, applyProfile, deleteProfile, exportProfile, exportToProject, importProfileFile };
+    saveProfile, updateProfileMeta, applyProfile, deleteProfile, exportProfile, exportToProject, importProfileFile };
 });

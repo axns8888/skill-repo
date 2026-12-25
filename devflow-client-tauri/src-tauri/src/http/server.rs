@@ -139,6 +139,20 @@ struct ProfileApplyRequest {
 }
 
 #[derive(Debug, Deserialize)]
+struct ProfileMetaRequest {
+  id: String,
+  name: String,
+  #[serde(default)]
+  description: String,
+  #[serde(default)]
+  hosts: Vec<String>,
+  #[serde(default)]
+  projects: Vec<String>,
+  #[serde(default)]
+  states: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
 struct ProfileExportRequest {
   id: String,
   project: String,
@@ -158,6 +172,10 @@ async fn get_profile(State(state): State<HttpState>, Json(payload): Json<NameReq
 
 async fn put_profile(State(state): State<HttpState>, Json(payload): Json<ProfileSaveRequest>) -> Response {
   to_response(profile_service::profile_save(state.app, payload.id, payload.name, payload.description, payload.hosts, payload.projects, payload.states, payload.config))
+}
+
+async fn put_profile_meta(State(state): State<HttpState>, Json(payload): Json<ProfileMetaRequest>) -> Response {
+  to_response(profile_service::profile_update_meta(state.app, payload.id, payload.name, payload.description, payload.hosts, payload.projects, payload.states))
 }
 
 async fn apply_profile(State(state): State<HttpState>, Json(payload): Json<ProfileApplyRequest>) -> Response {
@@ -198,6 +216,7 @@ pub fn router(state: HttpState) -> Router {
     .route("/api/profiles", get(get_profiles))
     .route("/api/profiles/get", post(get_profile))
     .route("/api/profiles/save", put(put_profile))
+    .route("/api/profiles/meta", put(put_profile_meta))
     .route("/api/profiles/apply", post(apply_profile))
     .route("/api/profiles/delete", post(delete_profile))
     .route("/api/profiles/export-preview", post(profile_export_preview))

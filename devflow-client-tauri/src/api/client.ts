@@ -62,6 +62,8 @@ export const profileApi = {
   get: (id: string) => request<{ profile: ProfileEntry }>('POST', '/api/profiles/get', { name: id }),
   save: (id: string, name: string, description: string, hosts: string[], projects: string[], states: string[], config?: ModelConfig) =>
     request<{ profile: ProfileSummary }>('PUT', '/api/profiles/save', { id, name, description, hosts, projects, states, config }),
+  updateMeta: (id: string, name: string, description: string, hosts: string[], projects: string[], states: string[]) =>
+    request<{ profile: ProfileSummary }>('PUT', '/api/profiles/meta', { id, name, description, hosts, projects, states }),
   apply: (id: string, revision: string) =>
     request<ConfigState>('POST', '/api/profiles/apply', { id, revision }),
   remove: (id: string) => request<{ ok: boolean }>('POST', '/api/profiles/delete', { name: id }),

@@ -78,6 +78,12 @@ test('profiles support multiple hosts, generic schemes, export, apply and delete
   const onlyGenericProject = await api('GET', '/api/profiles?project=__generic__');
   assert.ok(onlyGenericProject.data.profiles.some(p => p.id === generic));
   assert.equal(onlyGenericProject.data.profiles.some(p => p.id === id), false);
+  const meta = await api('PUT', '/api/profiles/meta', { id, name: '测试方案改名', description: '新说明', hosts: ['pc-c'], projects: ['other-project'], states: ['phase4'] });
+  assert.equal(meta.status, 200);
+  assert.equal(meta.data.profile.name, '测试方案改名');
+  assert.deepEqual(meta.data.profile.hosts, ['pc-c']);
+  const afterMeta = await api('POST', '/api/profiles/get', { name: id });
+  assert.deepEqual(afterMeta.data.profile.config, current.data.doc, '编辑元数据不得改变配置内容');
   const exported = await api('POST', '/api/profiles/get', { name: id });
   assert.equal(exported.status, 200);
   assert.equal(exported.data.profile.config.active_preset, current.data.doc.active_preset);

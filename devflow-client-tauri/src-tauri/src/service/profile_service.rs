@@ -154,6 +154,27 @@ pub fn profile_save(app: AppHandle, id: String, name: String, description: Strin
   Ok(json!({ "profile": summary(&profile) }))
 }
 
+pub fn profile_update_meta(app: AppHandle, id: String, name: String, description: String, hosts: Vec<String>, projects: Vec<String>, states: Vec<String>) -> Result<Value, String> {
+  let dir = data_dir(&app)?;
+  migrate_hosts(&dir)?;
+  let file = profile_path(&dir, &id)?;
+  let mut profile = load_profile_file(&file, &id)?;
+  assert_text(&Value::String(name.clone()), &format!("profiles.{}.name", id), 128)?;
+  if description.len() > 500 { return Err("方案说明不能超过500字".into()); }
+  let hosts: Vec<String> = hosts.into_iter().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect();
+  let projects: Vec<String> = projects.into_iter().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect();
+  let states: Vec<String> = states.into_iter().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect();
+  valid_hosts(&hosts)?; valid_tags(&projects, "项目")?; valid_tags(&states, "状态")?;
+  profile["name"] = json!(name);
+  profile["description"] = json!(description);
+  profile["hosts"] = json!(hosts);
+  profile["projects"] = json!(projects);
+  profile["states"] = json!(states);
+  profile["updated_at"] = json!(Local::now().to_rfc3339());
+  write_json(&file, &profile)?;
+  Ok(json!({ "profile": summary(&profile) }))
+}
+
 pub fn profile_delete(app: AppHandle, id: String) -> Result<Value, String> {
   let dir = data_dir(&app)?;
   migrate_hosts(&dir)?;
