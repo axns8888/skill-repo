@@ -27,7 +27,7 @@ function add() {
       <strong>能力、图像识别及擅长范围：</strong>用于场景匹配提示，是人工声明，不验证实际权限或效果。</p>
     </el-collapse-item></el-collapse>
     <div class="tk-toolbar"><el-input v-model="query" placeholder="按名称、配置 ID 或模型ID 搜索" clearable style="width:320px" /><span class="tk-note">共 {{ rows.length }} / {{ Object.keys(doc.models).length }} 项</span></div>
-    <el-table :data="rows" border size="small" row-key="id" style="width:100%">
+    <el-table class="tk-data-table" :data="rows" border size="small" row-key="id" style="width:100%">
       <el-table-column type="expand" width="44">
         <template #default="{ row }">
           <div class="tk-detail-grid" style="padding:14px 18px">
@@ -47,7 +47,7 @@ function add() {
       <el-table-column label="配置 ID" width="170"><template #default="{ row }"><code>{{ row.id }}</code></template></el-table-column>
       <el-table-column label="模型执行器" width="140"><template #default="{ row }"><el-select size="small" :model-value="row.executor" @change="update(row.id, { executor: $event })" style="width:100%"><el-option v-for="e in EXECUTORS" :key="e" :label="e" :value="e" /></el-select></template></el-table-column>
       <el-table-column label="模型ID" min-width="200"><template #default="{ row }"><el-input size="small" :model-value="row.model ?? ''" @change="update(row.id, { model: $event })" /></template></el-table-column>
-      <el-table-column label="设置" width="120"><template #default="{ row }"><div style="display:flex;gap:6px;justify-content:flex-start"><el-button size="small" text type="primary" @click="mutate(d => duplicateModel(d, row.id, row.id + '_copy', row.label + ' 副本'))">复制</el-button><el-button size="small" text type="danger" @click="mutate(d => removeModel(d, row.id))">删除</el-button></div></template></el-table-column>
+      <el-table-column label="设置" width="120"><template #default="{ row }"><div class="tk-table-actions"><el-button size="small" text type="primary" @click="mutate(d => duplicateModel(d, row.id, row.id + '_copy', row.label + ' 副本'))">复制</el-button><el-button size="small" text type="danger" @click="mutate(d => removeModel(d, row.id))">删除</el-button></div></template></el-table-column>
     </el-table>
     <div class="tk-add">
       <el-input v-model="newId" placeholder="配置 ID，例如 project_claude" style="width:220px" />

@@ -34,7 +34,7 @@ async function fetchLive() { if (!token.value.trim()) { props.notify('请输入�
   <el-card class="tk-card" shadow="never">
     <template #header><div class="tk-card-title"><span>备份与恢复</span><span class="tk-note">目录：{{ state?.dataDir }}</span></div></template>
     <div class="tk-toolbar"><el-button @click="reset">恢复初始基线</el-button><span class="tk-note">当前版本 {{ (state?.revision ?? '').slice(0,12) }} · 基线 {{ (state?.baselineRevision ?? '').slice(0,12) }}</span></div>
-    <el-table :data="(state?.backups ?? []).map(name => ({ name }))" border size="small" v-if="(state?.backups ?? []).length">
+    <el-table class="tk-data-table" :data="(state?.backups ?? []).map(name => ({ name }))" border size="small" v-if="(state?.backups ?? []).length">
       <el-table-column prop="name" label="备份文件" /><el-table-column label="操作" width="120"><template #default="{ row }"><el-button size="small" type="primary" link @click="restore(row.name)">恢复</el-button></template></el-table-column>
     </el-table>
     <p class="tk-note" v-else>暂无备份；每次保存都会自动备份。</p>

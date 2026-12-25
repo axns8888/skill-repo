@@ -41,7 +41,7 @@ function addTemplate() {
     <el-alert v-if="readOnly" type="warning" show-icon :closable="false" title="当前使用会话模型，场景分配仅供查看。要编辑并使用场景分配，请在“开发配置”中选择“按项目方案选择模型”。" style="margin-bottom:14px" />
     <div class="tk-field"><span>默认任务模型</span><div><el-select :model-value="preset?.default?.tier ?? ''" :disabled="readOnly" style="width:340px" @change="v => mutate(d => setDefaultSelection(d, d.active_preset, { ...d.presets[d.active_preset].default, tier: v }))"><el-option v-for="m in modelOptions" :key="m.id" :label="m.label" :value="m.id" /></el-select><el-select :model-value="preset?.default?.reasoning ?? ''" :disabled="readOnly" placeholder="继承模型默认推理深度" style="width:240px;margin-left:10px" @change="v => mutate(d => setDefaultReasoning(d, v))"><el-option label="继承模型默认" value="" /><el-option v-for="r in defaultReasoningOptions" :key="r.level" :label="r.label" :value="r.level" /></el-select><p class="tk-note route-id"><code>{{ preset?.default?.tier }} · {{ doc.models[preset?.default?.tier]?.executor }} / {{ doc.models[preset?.default?.tier]?.provider }} / {{ doc.models[preset?.default?.tier]?.model }} · 推理深度 {{ preset?.default?.reasoning ?? doc.models[preset?.default?.tier]?.reasoning ?? '原生' }}</code></p></div></div>
     <div class="tk-toolbar"><el-input v-model="query" placeholder="按场景名称或 ID 搜索" clearable style="width:300px" /><span class="tk-note">共 {{ rows.length }} / {{ Object.keys(doc.scenarios).length }} 项</span></div>
-    <el-table :data="rows" border size="small" row-key="id">
+    <el-table class="tk-data-table" :data="rows" border size="small" row-key="id">
       <el-table-column type="expand" width="44">
         <template #default="{ row }">
           <div class="tk-detail-grid" style="padding:14px 18px">

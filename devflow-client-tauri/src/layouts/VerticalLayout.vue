@@ -107,7 +107,7 @@ function downloadUpgrade() { const a = document.createElement('a'); a.href = URL
   <el-dialog v-model="showCompare" title="对比模型方案" width="760px">
     <p class="tk-note">模型方案是一组场景与模型的分配规则。选用后进入草稿，保存模型配置后用于新会话。</p>
     <el-select v-model="compareId" placeholder="选择对比方案" style="width:280px;margin-bottom:12px"><el-option v-for="(p, id) in store.doc?.presets ?? {}" :key="id" :label="p.label + '（' + id + '）'" :value="id" /></el-select>
-    <el-table :data="compareRows" border size="small" v-if="compareId"><el-table-column prop="scene" label="场景" /><el-table-column prop="active" label="当前活动方案" /><el-table-column prop="target" label="对比方案" /><el-table-column label="差异"><template #default="{ row }"><el-tag size="small" :type="row.active === row.target ? 'info' : 'warning'">{{ row.active === row.target ? '相同' : '不同' }}</el-tag></template></el-table-column></el-table>
+    <el-table class="tk-data-table" :data="compareRows" border size="small" v-if="compareId"><el-table-column prop="scene" label="场景" /><el-table-column prop="active" label="当前活动方案" /><el-table-column prop="target" label="对比方案" /><el-table-column label="差异"><template #default="{ row }"><el-tag size="small" :type="row.active === row.target ? 'info' : 'warning'">{{ row.active === row.target ? '相同' : '不同' }}</el-tag></template></el-table-column></el-table>
   </el-dialog>
   <el-dialog v-model="showTemplate" title="检查模板更新" width="980px">
     <div class="tk-toolbar"><span>对照模板</span><el-select v-model="templateSource" style="width:160px" @change="checkTemplate"><el-option label="常用模板" value="personal" /><el-option label="通用模板" value="generic" /></el-select>

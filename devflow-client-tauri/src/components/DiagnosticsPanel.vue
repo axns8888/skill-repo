@@ -17,7 +17,7 @@ const rows = computed(() => [
   <el-card class="tk-card" shadow="never">
     <template #header><div class="tk-card-title"><span>项目状态</span><span class="tk-note">只读检查 · 已保存配置</span></div></template>
     <p class="tk-note">这张表只说明项目当前配置，不代表任务正在执行，也不检查 DSH 团队或子智能体开关。</p>
-    <el-table :data="rows" border size="small" style="width:100%">
+    <el-table class="tk-data-table" :data="rows" border size="small" style="width:100%">
       <el-table-column prop="item" label="检查项" width="300" />
       <el-table-column prop="value" label="当前状态" min-width="380" />
     </el-table>
