@@ -1,7 +1,7 @@
 use crate::domain::{ProjectSavePayload, SavePayload};
 use crate::repo;
 use crate::repo::file_repo::{data_dir, list_backups};
-use crate::service::{config_service, project_service, template_service};
+use crate::service::{config_service, host_service, project_service, template_service};
 use axum::extract::{Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::middleware::Next;
@@ -114,6 +114,39 @@ async fn live_snapshot(State(_state): State<HttpState>, Json(payload): Json<crat
   to_response(config_service::config_live_snapshot(payload.url, payload.token))
 }
 
+#[derive(Debug, Deserialize)]
+struct HostSaveRequest {
+  id: String,
+  name: String,
+  #[serde(default)]
+  description: String,
+  #[serde(default)]
+  config: Option<Value>,
+}
+
+#[derive(Debug, Deserialize)]
+struct HostApplyRequest {
+  id: String,
+  #[serde(default)]
+  revision: String,
+}
+
+async fn get_hosts(State(state): State<HttpState>) -> Response {
+  to_response(host_service::host_list(state.app))
+}
+
+async fn put_host(State(state): State<HttpState>, Json(payload): Json<HostSaveRequest>) -> Response {
+  to_response(host_service::host_save(state.app, payload.id, payload.name, payload.description, payload.config))
+}
+
+async fn apply_host(State(state): State<HttpState>, Json(payload): Json<HostApplyRequest>) -> Response {
+  to_response(host_service::host_apply(state.app, payload.id, payload.revision))
+}
+
+async fn delete_host(State(state): State<HttpState>, Json(payload): Json<NameRequest>) -> Response {
+  to_response(host_service::host_delete(state.app, payload.name))
+}
+
 async fn shutdown(State(state): State<HttpState>) -> Response {
   if let Ok(mut guard) = state.shutdown.lock() {
     if let Some(tx) = guard.take() { let _ = tx.send(()); }
@@ -133,6 +166,10 @@ pub fn router(state: HttpState) -> Router {
     .route("/api/backups", get(get_backups))
     .route("/api/backups/restore", post(restore_backup))
     .route("/api/live-snapshot", post(live_snapshot))
+    .route("/api/hosts", get(get_hosts))
+    .route("/api/hosts/save", put(put_host))
+    .route("/api/hosts/apply", post(apply_host))
+    .route("/api/hosts/delete", post(delete_host))
     .layer(axum::middleware::from_fn_with_state(state.clone(), auth))
     )
     .layer(axum::middleware::from_fn(cors))

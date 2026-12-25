@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { ConfigState, ModelConfig, ProjectSettings, TemplatePreview } from '@/types/config';
+import type { ConfigState, HostProfileSummary, ModelConfig, ProjectSettings, TemplatePreview } from '@/types/config';
 
 let baseUrl = '';
 let token = '';
@@ -48,4 +48,13 @@ export const configApi = {
   resetBaseline: () => request<ConfigState>('POST', '/api/config/reset'),
   liveSnapshot: (url: string, liveToken: string) =>
     request<ConfigState>('POST', '/api/live-snapshot', { url, token: liveToken })
+};
+
+export const hostApi = {
+  list: () => request<{ hosts: HostProfileSummary[] }>('GET', '/api/hosts'),
+  save: (id: string, name: string, description: string, config?: ModelConfig) =>
+    request<{ host: HostProfileSummary }>('PUT', '/api/hosts/save', { id, name, description, config }),
+  apply: (id: string, revision: string) =>
+    request<ConfigState>('POST', '/api/hosts/apply', { id, revision }),
+  remove: (id: string) => request<{ ok: boolean }>('POST', '/api/hosts/delete', { name: id })
 };

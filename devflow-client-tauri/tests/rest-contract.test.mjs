@@ -50,6 +50,27 @@ test('template preview and 409 revision conflict enforcement', async () => {
   assert.match(stale.data.error, /CONFLICT/);
 });
 
+test('host profiles save, list, apply and delete independently of active config', async () => {
+  const id = 'test-host-contract';
+  const current = await api('GET', '/api/config');
+  const saved = await api('PUT', '/api/hosts/save', { id, name: '测试主机', description: '契约回归', config: current.data.doc });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.host.id, id);
+  const list = await api('GET', '/api/hosts');
+  assert.equal(list.status, 200);
+  assert.ok(list.data.hosts.some(h => h.id === id && h.name === '测试主机'));
+  const applied = await api('POST', '/api/hosts/apply', { id, revision: current.data.revision });
+  assert.equal(applied.status, 200);
+  assert.equal(applied.data.doc.active_preset, current.data.doc.active_preset);
+  const stale = await api('POST', '/api/hosts/apply', { id, revision: 'deadbeef' });
+  assert.equal(stale.status, 409);
+  assert.match(stale.data.error, /CONFLICT/);
+  const removed = await api('POST', '/api/hosts/delete', { name: id });
+  assert.equal(removed.status, 200);
+  const after = await api('GET', '/api/hosts');
+  assert.equal(after.data.hosts.some(h => h.id === id), false);
+});
+
 test('backups endpoint lists local backups', async () => {
   const b = await api('GET', '/api/backups');
   assert.equal(b.status, 200);

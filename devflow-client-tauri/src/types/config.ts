@@ -4,6 +4,21 @@ export interface TeamPolicy {
   max_members?: number;
   worktree?: boolean;
 }
+export interface HostProfileSummary {
+  id: string;
+  name: string;
+  description: string;
+  updated_at: string;
+  active_preset: string;
+  models_count: number;
+  scenarios_count: number;
+  presets_count: number;
+}
+
+export interface HostProfile extends HostProfileSummary {
+  config: ModelConfig;
+}
+
 export interface Selection {
   tier?: string;
   team?: TeamPolicy;
