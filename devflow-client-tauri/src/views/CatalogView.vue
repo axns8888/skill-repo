@@ -12,6 +12,7 @@ const tabs = [
   { key: 'states', label: '项目状态' }
 ];
 const rows = computed(() => store.catalog[kind.value] ?? []);
+function formatTime(v?: string) { if (!v) return ''; const d = new Date(v); if (Number.isNaN(d.getTime())) return String(v).slice(0, 16); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
 function changeKind(next: CatalogKind) { kind.value = next; editing.value = false; form.value = { id: '', name: '', description: '' }; }
 function edit(row: any) { editing.value = true; form.value = { id: row.id, name: row.name, description: row.description ?? '' }; }
 function reset() { editing.value = false; form.value = { id: '', name: '', description: '' }; }
@@ -29,10 +30,10 @@ onMounted(() => { void store.loadCatalog(); });
       <el-tab-pane v-for="t in tabs" :key="t.key" :label="t.label" :name="t.key" />
     </el-tabs>
     <el-table class="tk-data-table" :data="rows" border size="small" row-key="id">
-      <el-table-column label="编号" width="220"><template #default="{ row }"><code>{{ row.id }}</code></template></el-table-column>
+      <el-table-column label="编号" width="180"><template #default="{ row }"><code>{{ row.id }}</code></template></el-table-column>
       <el-table-column label="名称" width="260"><template #default="{ row }"><strong>{{ row.name }}</strong></template></el-table-column>
-      <el-table-column label="说明" min-width="280"><template #default="{ row }"><span class="tk-note">{{ row.description }}</span></template></el-table-column>
-      <el-table-column label="更新时间" width="190"><template #default="{ row }">{{ row.updated_at }}</template></el-table-column>
+      <el-table-column label="说明" min-width="280" show-overflow-tooltip><template #default="{ row }"><span class="tk-note">{{ row.description }}</span></template></el-table-column>
+      <el-table-column label="更新时间" width="165"><template #default="{ row }">{{ formatTime(row.updated_at) }}</template></el-table-column>
       <el-table-column label="操作" width="180"><template #default="{ row }"><div class="tk-table-actions"><el-button size="small" @click="edit(row)">编辑</el-button><el-popconfirm title="删除该基础档案？" @confirm="store.deleteCatalogItem(kind, row.id)"><template #reference><el-button size="small" type="danger" plain>删除</el-button></template></el-popconfirm></div></template></el-table-column>
     </el-table>
     <div class="tk-add">

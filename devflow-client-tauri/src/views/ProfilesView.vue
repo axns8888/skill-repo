@@ -12,6 +12,7 @@ const editForm = ref({ name: '', description: '', hosts: '', projects: '', state
 const hostSelect = ref(''), projectSelect = ref(''), stateSelect = ref(''), keyword = ref('');
 function splitTags(text: string): string[] { return text.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean); }
 const joinTags = (tags?: string[]) => (tags ?? []).join(', ');
+function formatTime(v?: string) { if (!v) return ''; const d = new Date(v); if (Number.isNaN(d.getTime())) return String(v).slice(0, 16); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
 const filtered = computed(() => {
   const q = keyword.value.trim().toLowerCase();
   return store.profiles.filter(p => (!q || [p.id, p.name, p.description, p.active_preset, ...(p.hosts ?? []), ...(p.projects ?? []), ...(p.states ?? [])].some(v => String(v ?? '').toLowerCase().includes(q)))
@@ -68,7 +69,7 @@ watch([hostSelect, projectSelect, stateSelect], () => { void store.loadProfiles(
       <el-table-column label="适用主机 / 项目 / 状态" width="270"><template #default="{ row }"><div class="tk-tag-row"><el-tag v-for="h in (row.hosts ?? [])" :key="'h' + h" size="small" type="primary" plain>{{ h }}</el-tag><el-tag v-for="p in (row.projects ?? [])" :key="'p' + p" size="small" type="success" plain>{{ p }}</el-tag><el-tag v-for="s in (row.states ?? [])" :key="'s' + s" size="small" type="warning" plain>{{ s }}</el-tag><span v-if="!(row.hosts ?? []).length && !(row.projects ?? []).length && !(row.states ?? []).length" class="tk-note">通用（不限）</span></div></template></el-table-column>
       <el-table-column label="活动方案" width="130"><template #default="{ row }"><code>{{ row.active_preset }}</code></template></el-table-column>
       <el-table-column label="规模" width="125"><template #default="{ row }">{{ row.models_count }} / {{ row.scenarios_count }}</template></el-table-column>
-      <el-table-column label="更新时间" width="170"><template #default="{ row }">{{ row.updated_at }}</template></el-table-column>
+      <el-table-column label="更新时间" width="165"><template #default="{ row }">{{ formatTime(row.updated_at) }}</template></el-table-column>
       <el-table-column label="操作" width="280" class-name="tk-action-column" label-class-name="tk-action-column"><template #default="{ row }"><div class="tk-table-actions"><el-button size="small" type="primary" plain :disabled="store.busy" @click="store.applyProfile(row.id)">套用</el-button><el-button size="small" @click="openEdit(row)">编辑</el-button><el-button size="small" plain @click="store.exportProfile(row.id)">导出</el-button><el-button size="small" plain @click="openExport(row.id)">导出到项目</el-button><el-popconfirm title="删除该配置方案？" @confirm="store.deleteProfile(row.id)"><template #reference><el-button size="small" type="danger" plain>删除</el-button></template></el-popconfirm></div></template></el-table-column>
     </el-table>
     <div class="tk-add" style="border-top:0">

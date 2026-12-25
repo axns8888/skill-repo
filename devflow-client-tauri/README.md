@@ -1,6 +1,6 @@
 # devflow-client-tauri
 
-> 当前版本：`0.1.14`（2026-12-25，还原 TK-Worker 工具栏毛玻璃胶囊与圆角折叠按钮样式；详见 [VERSION.md](VERSION.md)）
+> 当前版本：`0.1.15`（2026-12-25，修复基础档案表格时间戳换行与行高密度；详见 [VERSION.md](VERSION.md)）
 
 Devflow 配置桌面客户端：参照 `D:\Coding\Demo\TK-Worker` 的**完整后端 + 前端工程架构**，UI 沿用 TK-Worker 的 Element Plus 管理后台布局，页面功能与配置项以 `http://127.0.0.1:19321/` 为准。逐项核对见 [PARITY.md](PARITY.md)。
 

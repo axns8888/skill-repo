@@ -1,5 +1,26 @@
 {
-  "hosts": [],
-  "projects": [],
-  "states": []
+  "hosts": [
+    {
+      "description": "",
+      "id": "win-zhc",
+      "name": "张虎城电脑",
+      "updated_at": "2026-12-25T16:46:17.468375100+08:00"
+    }
+  ],
+  "projects": [
+    {
+      "description": "",
+      "id": "koi-admin-pro",
+      "name": "koi框架pro版",
+      "updated_at": "2026-12-25T16:46:49.013553400+08:00"
+    }
+  ],
+  "states": [
+    {
+      "description": "",
+      "id": "state-process",
+      "name": "进行中",
+      "updated_at": "2026-12-25T16:47:28.094610400+08:00"
+    }
+  ]
 }
