@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { Edit, Delete } from '@element-plus/icons-vue';
 import { useConfigStore } from '@/stores/config';
 import type { CatalogKind } from '@/types/config';
 const store = useConfigStore();
@@ -34,7 +35,7 @@ onMounted(() => { void store.loadCatalog(); });
       <el-table-column label="名称" width="260"><template #default="{ row }"><strong>{{ row.name }}</strong></template></el-table-column>
       <el-table-column label="说明" min-width="280" show-overflow-tooltip><template #default="{ row }"><span class="tk-note">{{ row.description }}</span></template></el-table-column>
       <el-table-column label="更新时间" width="165"><template #default="{ row }">{{ formatTime(row.updated_at) }}</template></el-table-column>
-      <el-table-column label="操作" width="180"><template #default="{ row }"><div class="tk-table-actions"><el-button size="small" @click="edit(row)">编辑</el-button><el-popconfirm title="删除该基础档案？" @confirm="store.deleteCatalogItem(kind, row.id)"><template #reference><el-button size="small" type="danger" plain>删除</el-button></template></el-popconfirm></div></template></el-table-column>
+      <el-table-column label="操作" width="160" class-name="tk-action-column" label-class-name="tk-action-column"><template #default="{ row }"><div class="tk-table-actions"><el-tooltip content="编辑" placement="top"><el-button class="tk-table-action--edit" :icon="Edit" @click="edit(row)" /></el-tooltip><el-popconfirm title="删除该基础档案？" @confirm="store.deleteCatalogItem(kind, row.id)"><template #reference><el-tooltip content="删除" placement="top"><el-button class="tk-table-action--del" :icon="Delete" /></el-tooltip></template></el-popconfirm></div></template></el-table-column>
     </el-table>
     <div class="tk-add">
       <span>{{ editing ? '编辑' : '新增' }}{{ tabs.find(t => t.key === kind)?.label }}</span>

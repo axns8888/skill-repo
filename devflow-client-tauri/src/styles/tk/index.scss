@@ -69,4 +69,6 @@
 .tk-data-table .el-table__header th.el-table__cell { padding: 9px 0; font-size: 12px; color: var(--el-text-color-secondary); }
 .tk-data-table .el-table__body td.el-table__cell { padding: 9px 0; font-size: 13px; }
 .tk-data-table .el-table__cell .cell { padding: 0 12px; }
-.tk-table-actions { display: inline-flex; align-items: center; gap: 6px; }
+:root { --tk-control-size: 26px; --tk-icon-size: 13px; }
+html.dark { --tk-control-size: 26px; --tk-icon-size: 13px; }
+.tk-table-actions { display: inline-grid; grid-auto-flow: column; grid-auto-columns: max-content; align-items: center; gap: 5px; }

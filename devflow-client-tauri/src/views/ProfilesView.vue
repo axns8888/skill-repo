@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { VideoPlay, Edit, Download, Promotion, Delete } from '@element-plus/icons-vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useConfigStore } from '@/stores/config';
 import { profileApi } from '@/api/client';
@@ -70,7 +71,7 @@ watch([hostSelect, projectSelect, stateSelect], () => { void store.loadProfiles(
       <el-table-column label="活动方案" width="130"><template #default="{ row }"><code>{{ row.active_preset }}</code></template></el-table-column>
       <el-table-column label="规模" width="125"><template #default="{ row }">{{ row.models_count }} / {{ row.scenarios_count }}</template></el-table-column>
       <el-table-column label="更新时间" width="165"><template #default="{ row }">{{ formatTime(row.updated_at) }}</template></el-table-column>
-      <el-table-column label="操作" width="280" class-name="tk-action-column" label-class-name="tk-action-column"><template #default="{ row }"><div class="tk-table-actions"><el-button size="small" type="primary" plain :disabled="store.busy" @click="store.applyProfile(row.id)">套用</el-button><el-button size="small" @click="openEdit(row)">编辑</el-button><el-button size="small" plain @click="store.exportProfile(row.id)">导出</el-button><el-button size="small" plain @click="openExport(row.id)">导出到项目</el-button><el-popconfirm title="删除该配置方案？" @confirm="store.deleteProfile(row.id)"><template #reference><el-button size="small" type="danger" plain>删除</el-button></template></el-popconfirm></div></template></el-table-column>
+      <el-table-column label="操作" width="220" class-name="tk-action-column" label-class-name="tk-action-column"><template #default="{ row }"><div class="tk-table-actions"><el-tooltip content="套用方案" placement="top"><el-button class="tk-table-action--run" :icon="VideoPlay" :disabled="store.busy" @click="store.applyProfile(row.id)" /></el-tooltip><el-tooltip content="编辑" placement="top"><el-button class="tk-table-action--edit" :icon="Edit" @click="openEdit(row)" /></el-tooltip><el-tooltip content="导出 JSON" placement="top"><el-button class="tk-table-action--view" :icon="Download" @click="store.exportProfile(row.id)" /></el-tooltip><el-tooltip content="导出到项目" placement="top"><el-button class="tk-table-action--ops" :icon="Promotion" @click="openExport(row.id)" /></el-tooltip><el-popconfirm title="删除该配置方案？" @confirm="store.deleteProfile(row.id)"><template #reference><el-tooltip content="删除" placement="top"><el-button class="tk-table-action--del" :icon="Delete" /></el-tooltip></template></el-popconfirm></div></template></el-table-column>
     </el-table>
     <div class="tk-add" style="border-top:0">
       <span>另存当前草稿为方案</span>
