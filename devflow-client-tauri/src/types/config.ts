@@ -7,6 +7,7 @@ export interface TeamPolicy {
 export interface Selection {
   tier?: string;
   team?: TeamPolicy;
+  reasoning?: string;
 }
 export interface ModelEntry {
   label: string;

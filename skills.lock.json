@@ -132,10 +132,10 @@
       }
     },
     "axns-devflow-ext-autopilot": {
-      "sha256": "dfce841553dc6cb91eed3beaa049bbfd4d7fa248db183031b2deac7a5fbe4a79",
+      "sha256": "332baeb93587a18b9b3381fd030b58c562b82d00188a6de480457c3cc0f0f12a",
       "files": {
-        "README.md": "7f20c6c5429fb9af3c1ead31c7a830a0f92e17cff24eec45a02aa84fb5e2cab5",
-        "SKILL.md": "e5d32cad16f9ccbf135d0065f591d07d0a55ebdb79ee94c5825b16beb15111c6",
+        "README.md": "bd42fb7d7c10f2242016b05864d7028e33b7a5d696245659a9fb67f1a646eef5",
+        "SKILL.md": "f53b2020e9dd81633ed2d2fb9e82a00a74edcfa0e7a7c0e80f3df74200896bfd",
         "evals/execution-modes.json": "ca822d6881406f82c0ddb9a8e902589566a108bde715df39c69f353961d2bc9f",
         "evals/model-page.json": "0660e32ea16f41918662e342b85fe93260b120fb422ca2e324fb16ae9da90b21",
         "references/config.md": "f39bc3eabcc0ba4d988d7cf4a2f140a249ff8372857c46cd187a6a9ed5c72e04",
@@ -145,7 +145,7 @@
         "references/execution-plan.example.json": "635015fce4621489fc36646a07722a043997273417ef40ad1043427376f6ee61",
         "references/execution.md": "22317a81847e419f661da7770c5ea195ee8adfae763ad4eedbecc65d8b18722b",
         "references/launch-controls.md": "adeabcd95871fa9472570ceee7caaf04d56f35a5bb8eded64988069d0cc22222",
-        "references/model-page.html": "17d2cee2a4070e560970e50c3c181d4e0130f05b5a844bc2df3ddeb7f815d72c",
+        "references/model-page.html": "90fd0fcbc2d2784f3737048c3960e3593d9c85917545a990d83c738f3dc767e8",
         "references/platforms.md": "1b9d83129d696e9a185078237e9a328782eb20b8681aa387a0b4cd4abd0e2195",
         "references/protocol.md": "e0bd98bcc25f9024f159df89e1f17cbdd5d566cd1fb63b1c44128ccf85e78b56",
         "scripts/adapters/command.cjs": "50c63a2a6cd67f2ae35276f8c0de60fb0d3710fe9b1315150eb840ab0e548bd7",
@@ -168,8 +168,8 @@
         "scripts/lib/dsh-bridge.cjs": "93f6c9ab6626a1a1bc61a4b2da77192c31fa2da38f076c34676eb29ee270e512",
         "scripts/lib/dsh-context.cjs": "06441d87a8c030276b6db88ab212142d601cb2e162de42cbc8b8181771215f78",
         "scripts/lib/dsh-scenes.cjs": "6f6efb0529e8f2aaf912efe53ce285422d6c85388b22dc4ff9b794fd1da3bdfc",
-        "scripts/lib/launch-policy.cjs": "8a35b4e1709a87b9a8fc97a58171b292196fc1c61f3d0d315a57d4c8153ce8f9",
-        "scripts/lib/model-config.cjs": "70ae176d2390aface24ea7db643b43a2d08a190d49acf7b8f0dace8fbbe3b3c5",
+        "scripts/lib/launch-policy.cjs": "52b977ef2ec00e9dcfb72b73053f07edeaaf806f37ca1aa4cfc00420e8745070",
+        "scripts/lib/model-config.cjs": "5cbcae4746952c432b4608ec6e7853721292efb3a418598bf234bbcca631fdb7",
         "scripts/lib/plan.cjs": "7fe53200b5f3927a3c9de551fded147805c804c2b5e929eb054ab9dbd7934816",
         "scripts/lib/process-lock.cjs": "0526517a194417667b9cf1a67bd95d2f47db162ba7e73959f3279d3df1604a90",
         "scripts/lib/runtime.cjs": "4728f3b3fb3fc3609b4780c04df926de3a0e091cb8e901c7adb8de71200e9232",
@@ -243,11 +243,11 @@
       }
     },
     "dsh-browser-execution": {
-      "sha256": "08354783b657e647ebdf403ee0cd84f5a0435fc03f4dc467e26abde10e2771da",
+      "sha256": "ea02826f3cee6c0640f0f9b0dafef92aed498a978deb2051bfb20ce362ba1e5e",
       "files": {
-        "README.md": "5cebd5525d1ce92436393b2eee9f825248cc9c7c92e4c24374273bf25d279024",
-        "SKILL.md": "d61d8cce86a358bd60f247e1c0b6b14809fc002acbf095db35df8099acfa72cd",
-        "resolve.cjs": "f3a0b4b0eda77e52c5173efbe9bb7babde479782806cda683ba7c8d6cb9cb0a6"
+        "README.md": "4eb49520fe8c88899e874358bb4a1ed5db821503c170c8ce8073376209555cad",
+        "SKILL.md": "f91725a2f6d83e67160bd6af973e334ec401d5db7e50f9f1f6e8cf9dadc4214b",
+        "resolve.cjs": "e11ad9fe6df569741e7f956ae6969774876fb3eaeafac9c38178ac32e9711506"
       }
     }
   }

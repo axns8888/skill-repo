@@ -2,7 +2,7 @@
 name: dsh-browser-execution
 description: "在 DSH 中按 Devflow 的 browser_operation 场景执行浏览器任务。场景直接决定当前会话、指定模型子智能体或本机固定工作流；子智能体模型只从该场景的活动方案分配读取。用于浏览器选模、省 Token、配置浏览器场景以及明确点名此技能。不操作浏览器前先核对场景授权。"
 metadata:
-  version: "1.0.0-rc.6"
+  version: "1.0.0-rc.7"
 ---
 
 # DSH 浏览器执行

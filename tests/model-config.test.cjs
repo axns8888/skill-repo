@@ -216,3 +216,18 @@ test('DSH member scene routes are immutable in a claimed root request', t => {
   const held = JSON.parse(fs.readFileSync(path.join(f.root, '_plan/autopilot', id, 'window.json'), 'utf8'));
   assert.equal(held.request.dsh_children.scenes[0].route.model, 'known-dsh');
 });
+
+test('scenario reasoning depth overrides model default and is validated against declared levels', () => {
+  const value = JSON.parse(template);
+  value.models.codex_main.supported_reasoning = ['low', 'medium', 'high'];
+  (value.presets.codex_only.scenarios ??= {}).planning = { tier: 'codex_main', reasoning: 'low' };
+  const compiled = catalog.compile(value);
+  assert.equal(compiled.scenarios.planning.reasoning, 'low');
+  assert.equal(catalog.preview(value, 'codex_only', 'planning').route.reasoning, 'low');
+  assert.equal(catalog.preview(value, 'codex_only', 'implementation').route.reasoning, 'high');
+  value.presets.codex_only.scenarios.planning.reasoning = 'xhigh';
+  assert.throws(() => catalog.validate(value), /可选推理深度/);
+  delete value.presets.codex_only.scenarios.planning.reasoning;
+  value.presets.codex_only.default.reasoning = 'medium';
+  assert.equal(catalog.preview(value, 'codex_only', 'implementation').route.reasoning, 'medium');
+});

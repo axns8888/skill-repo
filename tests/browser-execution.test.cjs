@@ -90,3 +90,14 @@ test('browser resolver respects the registered model file and rejects ambiguous 
   fs.writeFileSync(path.join(root, '_plan', 'autopilot.json'), JSON.stringify({ version: 1, model_config_file: 'model-routing.json' }));
   assert.equal(resolveBrowser(root).executor.provider, 'fixture');
 });
+
+test('browser resolver uses scenario reasoning depth instead of model default', t => {
+  const root = temp(t, 'browser-depth-');
+  const doc = projects.read(projects.TEMPLATE);
+  doc.scenarios.browser_operation.browser = { mode: 'subagent' };
+  doc.models.deepseek_main.supported_reasoning = ['low', 'high'];
+  doc.models.deepseek_main.reasoning = 'low';
+  doc.presets[doc.active_preset].scenarios = { browser_operation: { tier: 'deepseek_main', reasoning: 'high' } };
+  write(root, doc);
+  assert.equal(resolveBrowser(root).executor.reasoning_effort, 'high');
+});

@@ -24,8 +24,11 @@ function model(value, label = 'model') {
   return value;
 }
 function selection(value, models, label = 'launch', scenarios = {}) {
-  keys(value, ['tier', 'scenario', 'team'], label);
+  keys(value, ['tier', 'scenario', 'team', 'reasoning'], label);
   if (value.tier !== undefined && value.scenario !== undefined) throw Error(label + ' 的 tier/scenario 只能选择一个');
+  if (value.reasoning !== undefined &&
+      (typeof value.reasoning !== 'string' || !value.reasoning.trim() || value.reasoning.length > 256 || /[\r\n\0]/.test(value.reasoning)))
+    throw Error(label + '.reasoning 无效');
   if (value.scenario !== undefined && (typeof value.scenario !== 'string' || !Object.hasOwn(scenarios, value.scenario)))
     throw Error(label + '.scenario 必须引用独立模型文件中的场景');
   if (value.tier !== undefined && (typeof value.tier !== 'string' || !Object.hasOwn(models, value.tier)))
@@ -62,7 +65,8 @@ function resolve(cfg, id, stage, unit) {
   const fallback = cfg.catalog_default ?? {};
   const chosen = own.tier ? own : task.tier ? task : stageSelection.tier ? { ...stageSelection, scenario: stageScenario } : defaults.tier ? defaults : fallback;
   const tier = cfg.caps.switch_model.enabled ? chosen.tier ?? null : null;
-  const model = tier ? cfg.models[tier] ?? null : null;
+  const baseModel = tier ? cfg.models[tier] ?? null : null;
+  const model = baseModel && chosen.reasoning ? { ...baseModel, reasoning: chosen.reasoning } : baseModel;
   const origin = own.tier ? 'unit' : task.tier ? 'task' : stageSelection.tier ? 'stage' : 'default';
   const source = !model ? 'inherited' : origin;
   return { tier, model, model_available: !!model, route_source: source,

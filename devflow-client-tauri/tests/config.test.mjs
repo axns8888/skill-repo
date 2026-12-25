@@ -97,3 +97,12 @@ test('DSH and metadata mutations, diff and JSON round-trip', () => {
   const roundtrip = E.parse(JSON.stringify(doc, null, 2));
   assert.deepEqual(roundtrip, doc);
 });
+
+test('scenario reasoning depth overrides model default and rejects unsupported levels', () => {
+  let doc = E.parse(baseline);
+  const tier = doc.presets[doc.active_preset].default.tier;
+  doc.models[tier].supported_reasoning = ['low', 'medium', 'high'];
+  doc = E.setScenarioSelection(doc, doc.active_preset, 'planning', { tier, reasoning: 'low' });
+  assert.equal(E.preview(doc, doc.active_preset, 'planning').route.reasoning, 'low');
+  assert.throws(() => E.setScenarioSelection(doc, doc.active_preset, 'review', { tier, reasoning: 'xhigh' }), /可选推理深度/);
+});

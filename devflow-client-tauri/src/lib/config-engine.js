@@ -12,7 +12,7 @@ export const MODEL_KEYS = ['label', 'description', 'enabled', 'executor', 'provi
 export const SCENARIO_KEYS = ['label', 'description', 'required_capabilities'];
 export const PRESET_KEYS = ['label', 'description', 'use_case', 'default', 'scenarios'];
 export const TEAM_KEYS = ['enabled', 'max_members', 'mode', 'worktree'];
-export const SELECTION_KEYS = ['tier', 'team'];
+export const SELECTION_KEYS = ['tier', 'team', 'reasoning'];
 export const DSH_KEYS = ['child_preset', 'scenarios', 'native_reasoning_models'];
 export const ID_PATTERN = /^[a-z][a-z0-9_-]{0,63}$/;
 
@@ -61,6 +61,11 @@ function assertSelection(value, models, label) {
   assertKeys(value, SELECTION_KEYS, label);
   if (value.tier !== undefined && !has(models, value.tier)) throw Error(label + '.tier 必须引用已配置模型档位');
   if (value.team !== undefined) assertTeam(value.team, label + '.team');
+  if (value.reasoning !== undefined) {
+    assertText(value.reasoning, label + '.reasoning', 256);
+    const model = value.tier ? models[value.tier] : null;
+    if (model && Array.isArray(model.supported_reasoning) && !model.supported_reasoning.includes(value.reasoning)) throw Error(label + '.reasoning 不在模型「' + model.label + '」声明的可选推理深度中');
+  }
 }
 function assertBrowserScene(value, label) {
   assertKeys(value, ['mode', 'workflow'], label);
@@ -140,6 +145,11 @@ export function scenarioSelection(doc, preset, id) {
   const own = preset.scenarios?.[id] ?? {}, result = { ...preset.default, ...own };
   if (own.team && own.team.worktree === undefined && preset.default.team?.worktree !== undefined) result.team = { ...own.team, worktree: preset.default.team.worktree };
   if (own.tier && doc.models[own.tier]?.executor !== 'dsh' && !has(own, 'team')) delete result.team;
+  const model = doc.models[result.tier];
+  if (model && Array.isArray(model.supported_reasoning) && result.reasoning !== undefined && !model.supported_reasoning.includes(result.reasoning)) {
+    if (own.reasoning !== undefined || preset.default.reasoning === undefined) throw Error('场景 ' + id + ' 的推理深度不在所选模型「' + model.label + '」声明的可选推理深度中');
+    delete result.reasoning;
+  }
   return result;
 }
 
@@ -169,7 +179,7 @@ export function children(doc) {
   return { version: 1, preset: doc.dsh.child_preset, scenes: doc.dsh.scenarios.map(scenario => {
     const selection = scenarioSelection(doc, preset, scenario), model = doc.models[selection.tier];
     if (!model?.enabled) throw Error('DSH子级场景 ' + scenario + ' 使用的模型尚未启用');
-    return { scenario, tier: selection.tier, route: routeOf(model), native_reasoning: (doc.dsh.native_reasoning_models ?? []).includes(selection.tier) };
+    return { scenario, tier: selection.tier, route: { ...routeOf(model), ...(selection.reasoning ? { reasoning: selection.reasoning } : {}) }, native_reasoning: (doc.dsh.native_reasoning_models ?? []).includes(selection.tier) };
   }) };
 }
 
@@ -184,17 +194,26 @@ export function preview(doc, presetId = doc.active_preset, scenario) {
   if (!has(compiled.scenarios, scenario)) throw Error('未知场景：' + scenario);
   const selection = compiled.scenarios[scenario], model = compiled.models[selection.tier];
   return { preset: compiled.preset, scenario, label: doc.scenarios[scenario].label, tier: selection.tier,
-    route: model, team: selection.team ?? null, paths: paths(model, selection.team) };
+    route: { ...model, ...(selection.reasoning ? { reasoning: selection.reasoning } : {}) }, team: selection.team ?? null, paths: paths(model, selection.team) };
 }
 
 export function browserRoute(doc, presetId = doc.active_preset) {
   validate(doc);
-  if (!doc.scenarios.browser_operation) throw Error('模型表缺少 browser_operation 场景');
+  if (!doc.scenarios.browser_operation) throw Error('模型表缺少「浏览器操作」场景（browser_operation）');
   const preset = doc.presets[presetId];
-  if (!preset) throw Error('未知预设：' + presetId);
+  if (!preset) throw Error('未知模型方案：' + presetId);
   const explicit = preset.scenarios?.browser_operation?.tier, tier = explicit ?? preset.default.tier, model = doc.models[tier];
-  if (!model || !model.enabled || model.executor !== 'dsh' || !model.provider?.trim() || !model.model?.trim()) throw Error('browser_operation 需要显式分配或继承一个已启用的 DSH 模型');
-  return { tier, model, inherited: !explicit };
+  const suffix = '（browser_operation / dsh）';
+  if (!model) throw Error('浏览器操作场景尚未解析到模型：请给该场景显式分配模型，或为当前方案设置默认模型' + suffix);
+  if (!model.enabled) throw Error('浏览器操作场景选中的模型「' + model.label + '」尚未启用，请启用该模型或改选已启用的原生执行器模型' + suffix);
+  if (!model.provider?.trim() || !model.model?.trim()) throw Error('浏览器操作场景选中的模型「' + model.label + '」缺少供应商编号或模型编号，请补全或改选原生执行器模型' + suffix);
+  if (model.executor !== 'dsh') {
+    const labels = { codex: '代码执行器', claude: 'Claude 代码执行器' };
+    throw Error('浏览器操作场景已分配模型「' + model.label + '」，但其执行器是「' + (labels[model.executor] ?? model.executor) + '」；浏览器子智能体只能使用原生执行器模型，请改选原生执行器模型或继承原生执行器默认模型' + suffix);
+  }
+  const reasoning = preset.scenarios?.browser_operation?.reasoning ?? preset.default.reasoning ?? model.reasoning;
+  if (reasoning && Array.isArray(model.supported_reasoning) && !model.supported_reasoning.includes(reasoning)) throw Error('浏览器操作场景的推理深度不在所选模型「' + model.label + '」声明的可选推理深度中' + suffix);
+  return { tier, model, inherited: !explicit, reasoning };
 }
 
 export function inspect(doc) {

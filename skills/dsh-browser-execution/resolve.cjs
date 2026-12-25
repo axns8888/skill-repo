@@ -21,7 +21,7 @@ function resolveBrowser(project) {
   }
   const route = catalog.browserRoute(doc);
   return { ...base, tier: route.tier, inherited: route.inherited,
-    executor: { provider: route.model.provider, model: route.model.model, ...(route.model.reasoning ? { reasoning_effort: route.model.reasoning } : {}) },
+    executor: { provider: route.model.provider, model: route.model.model, ...((route.reasoning ?? route.model.reasoning) ? { reasoning_effort: route.reasoning ?? route.model.reasoning } : {}) },
     supports_vision: route.model.supports_vision === true };
 }
 if (require.main === module) {

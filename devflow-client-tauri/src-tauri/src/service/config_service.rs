@@ -37,10 +37,21 @@ pub fn assert_dict(value: &Value, label: &str) -> Result<(), String> {
 }
 
 pub fn assert_selector(value: &Value, models: &Value, label: &str) -> Result<(), String> {
-  assert_keys(value, &["tier", "team"], label)?;
+  assert_keys(value, &["tier", "team", "reasoning"], label)?;
   if let Some(tier) = value.get("tier") {
     let id = tier.as_str().ok_or_else(|| format!("{}.tier 无效", label))?;
     if !models.get(id).is_some() { return Err(format!("{}.tier 必须引用已配置模型档位", label)); }
+  }
+  if let Some(reasoning) = value.get("reasoning") {
+    assert_text(reasoning, &format!("{}.reasoning", label), 256)?;
+    let level = reasoning.as_str().unwrap_or_default();
+    if let Some(tier) = value.get("tier").and_then(Value::as_str) {
+      if let Some(supported) = models.get(tier).and_then(|m| m.get("supported_reasoning")).and_then(Value::as_array) {
+        if !supported.iter().any(|item| item.as_str() == Some(level)) {
+          return Err(format!("{}.reasoning 不在所选模型声明的可选推理深度中", label));
+        }
+      }
+    }
   }
   if let Some(team) = value.get("team") {
     let obj = team.as_object().ok_or_else(|| format!("{}.team 需要对象", label))?;
