@@ -132,7 +132,7 @@
       }
     },
     "axns-devflow-ext-autopilot": {
-      "sha256": "4175a29587aca983bf51d278c8ba65b4ae6da31a0c860388d659ba75b61da71c",
+      "sha256": "ffdd32b75e0c0b34acb2785d972533fc5989311888e53fac5a502d60d3d94755",
       "files": {
         "README.md": "66550cbe66870781978c7bd8628518af924a2fe7d36ec31245743668adc9b9b0",
         "SKILL.md": "724ded3d6ff2f80949930a06936089a141734702db5c05003b739fd6e5811dad",
@@ -168,7 +168,7 @@
         "scripts/lib/model-config.cjs": "5cbcae4746952c432b4608ec6e7853721292efb3a418598bf234bbcca631fdb7",
         "scripts/lib/plan.cjs": "7fe53200b5f3927a3c9de551fded147805c804c2b5e929eb054ab9dbd7934816",
         "scripts/lib/process-lock.cjs": "0526517a194417667b9cf1a67bd95d2f47db162ba7e73959f3279d3df1604a90",
-        "scripts/lib/runtime.cjs": "abc683b1389393a595987d97dbcd9c112273d9eb6b2130c3cded695ee807ff3e",
+        "scripts/lib/runtime.cjs": "f93015b4ffe87eeefda1fef115d034f64c2d4f304adcaaa5e80ac07916fd70eb",
         "scripts/lib/units.cjs": "4669e52ef1664469b335cb1ab6708d7e859792757e6234cd0848fd2bb19c361c",
         "scripts/model-config.cjs": "d005e6c7e40b802742674e3f5d308a2bfb2c5a6e3e0b41bbdb712c75e93f3a41",
         "scripts/model-page.cjs": "d2dbff8a7f7932e7b1311e0f254b83513b9cabce8480e2b596f0e86af9763a12",

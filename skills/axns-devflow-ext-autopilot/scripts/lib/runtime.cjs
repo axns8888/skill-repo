@@ -424,13 +424,16 @@ function routeReport(project, opts) {
   const d = opts.id ? task(ctx, opts.id) : null;
   const w = d?.window ?? null;
   const decision = evaluate(ctx).result.decisions.find(v => d && v.task_id === d.task.task_id);
-  const configured = decision?.model ?? null;
+  const stage = d?.stage?.stage ?? null;
+  const configured = decision?.model ?? (stage && ctx.cfg.tiers[stage] ? ctx.cfg.models[ctx.cfg.tiers[stage]] ?? null : null);
+  const configText = ctx.catalog ? null : (ctx.cfgPath && fs.existsSync(ctx.cfgPath) ? fs.readFileSync(ctx.cfgPath, 'utf8') : null);
+  const configSha256 = ctx.catalog?.sha256 ?? (configText ? require('node:crypto').createHash('sha256').update(configText).digest('hex') : null);
   const unitOverride = w?.request?.work_unit?.spec?.route ?? d?.stage?.next_unit?.spec?.route ?? null;
   const effective = w?.effective_route ?? w?.request?.effective_route ?? null;
   return { code: 0, result: {
     action: 'route_report', task_id: opts.id ?? null,
-    config_file: ctx.catalog?.file ?? ctx.cfgPath ?? null, config_sha256: ctx.catalog?.sha256 ?? null,
-    stage: d?.stage?.stage ?? null, tier: decision?.tier ?? null,
+    config_file: ctx.catalog?.file ?? ctx.cfgPath ?? null, config_sha256: configSha256,
+    stage, tier: decision?.tier ?? (stage ? ctx.cfg.tiers[stage] ?? null : null),
     configured_route: configured, short_unit_override: unitOverride,
     effective_route: effective, route_status: w?.route_status ?? w?.request?.route_status ?? (configured ? 'route_declared' : 'route_unverified'),
     route_source: w?.request?.route_source ?? 'config_declared',
