@@ -1,0 +1,95 @@
+{
+  "project": "D:\\Coding\\Axns8888\\skill-repo",
+  "file": "D:\\Coding\\Axns8888\\skill-repo\\model-routing.json",
+  "source": "project",
+  "shared": false,
+  "autopilot": {
+    "declared": true,
+    "configPath": "_plan/autopilot.json",
+    "configValid": true,
+    "executionEnabled": true,
+    "adapter": "session",
+    "commandFile": "",
+    "commandArgs": [],
+    "platformVerified": false,
+    "error": "",
+    "worktreeEnabled": false,
+    "worktreeDeclared": false,
+    "taskWorkspace": "single",
+    "worktreeAvailable": true,
+    "integrationBranch": "main",
+    "branchExists": true,
+    "branches": [
+      {
+        "name": "agent/mika/11d491b0dce2",
+        "current": false,
+        "selectable": true
+      },
+      {
+        "name": "agent/mika/8bdf966a0916",
+        "current": false,
+        "selectable": true
+      },
+      {
+        "name": "agent/mika/axns-5",
+        "current": false,
+        "selectable": true
+      },
+      {
+        "name": "agent/mika/t-8",
+        "current": false,
+        "selectable": true
+      },
+      {
+        "name": "axns8888/axns-1-multica-skill-migration",
+        "current": false,
+        "selectable": true
+      },
+      {
+        "name": "axns8888/axns-4-orca-runtime-prototype",
+        "current": false,
+        "selectable": true
+      },
+      {
+        "name": "dsh-e2a83534-01ba",
+        "current": false,
+        "selectable": true
+      },
+      {
+        "name": "fix/dsh-profile-finalize-0.2.1",
+        "current": false,
+        "selectable": true
+      },
+      {
+        "name": "main",
+        "current": true,
+        "selectable": true
+      }
+    ],
+    "branchListAvailable": true,
+    "agentsFile": "D:\\Coding\\Axns8888\\skill-repo\\AGENTS.md",
+    "agentsRevision": "1618c7cfaa419f472aba5b866115a1d28144d48771f43c5035a04f4b1db2b67c",
+    "configFile": "D:\\Coding\\Axns8888\\skill-repo\\_plan\\autopilot.json",
+    "configRevision": "ba50330803c577d86b2db302c1a79f08dcc3b654cdcda1e74ec2a06e00f598f1"
+  },
+  "projectSettings": {
+    "version": 1,
+    "model_association": {
+      "workspace_mode": "worktree",
+      "preset": "mixed"
+    }
+  },
+  "projectSettingsRevision": "70784ed4a4255cd2ca4b0a938c1f367cfd6fb5c503835e46053036f8c6a0899a",
+  "templateSync": {
+    "source": "personal",
+    "label": "常用模板",
+    "version": "1.0.0-rc.13",
+    "revision": "3a677428ccd3632280a1b357f5ba1084ee69ac6897b1a392546bb5687a283353",
+    "state_revision": "8e1b2c7f38e356514e50c48fe42004531db6fe9324bbd3ff1ab7b11607817834",
+    "adopted_revision": "33839f4f19e5c79f24e0ee2b514b7fd4f78981787e91547ec66375e91e6c57b3",
+    "updated_at": "2026-12-15T06:12:51.841Z",
+    "update_available": true
+  },
+  "upgradePrompt": "# 现有项目增量升级（由 Agent 执行）\n\n用户说「把当前项目同步到最新 Devflow 能力基线」时执行下列流程，不让用户手抄命令或逐项点模板。仅询问用法时只说明。\n\n1. 确认目标项目根和实际加载的技能路径。先查目标项目状态及其模型表归属。如果模型表有未提交改动，保留其内容；如果存在两张候选表、外部共享表、内联路由或旧协作配置需要整体迁移，停止写入并说明，必要时交给 `axns-devflow-migrate` 先只读盘点。\n2. 区分技能安装、项目配置和运行行为。若用户要求同步工具本身，且已有可验证的受信技能源码检出，确认当前分支绑定了受信上游且有干净的工作树后，由 Agent 运行 `git pull --ff-only`，再执行 `npm run skills:sync -- --profile all` 和 `npm run skills:check -- --profile all`。有任一步失败即停止，不覆盖脏源码、不擅自换远端。安装成功后如宿主仍加载旧技能，保留会话并交接到重载后的新会话，勿混用两个版本。只同步 `devflow` 档不含浏览器技能。按仓库 `.nvmrc` 准备 Node。定位不到源、存在本机修改或无权限时，说明具体障碍；不使用 `--replace-modified` 绕过。只要求项目同步时，使用已加载的已核实版本，不自动安装、联网更新或重启宿主。\n3. 从与宿主配套的 autopilot 扩展目录定位 `scripts/sync-project-baseline.cjs`，在目标项目执行只读预览：\n\n```sh\nnode \"<扩展目录>/scripts/sync-project-baseline.cjs\" --project-root \"<目标项目根>\"\n```\n\n4. 核对预览：只补缺失场景和能力字段；模型、活动方案、已有场景分配和浏览器模式均保留。缺失的浏览器模式只有最终能解析到符合要求的路线时才补入；`skipped` 要报告。没有模型表时采用当前常用模板并创建目标项目自己的副本。明确授权同步时，由 Agent 对同一项目运行同一命令，追加 `--apply`，再重新预览确认无待写项。失败时停下，不尝试覆盖。\n5. 只读核对项目结果和文件差异。控制面板仍由旧进程提供时，提醒先保全草稿再重启配置页；无法无损重启时不碰现有进程。浏览器模型在当前宿主的授权与实际动作另行验收；写入不启动任务、模型、浏览器或修改本机 Team、凭据、自动执行开关。\n\n自动同步不会把整份模板标为已采纳，也不更新模板三方比较基线。仍想合并模板中的已有字段、模型或方案时，用配置中心「检查模板更新」看差异并按项目实际授权采纳；不要用新模板覆盖整个既有模型表。",
+  "templateUpdate": null
+}

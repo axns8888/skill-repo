@@ -1,0 +1,32 @@
+{
+  "name": "devflow-client-tauri",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test tests/*.test.mjs",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "dev:api": "node scripts/dev-server.mjs",
+    "dev:web": "node scripts/dev-server.mjs & vite",
+    "type:check": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.2",
+    "@tauri-apps/api": "2.12.1",
+    "element-plus": "^2.14.10",
+    "vue": "^3.5.43",
+    "pinia": "^3.0.3",
+    "vue-router": "^4.5.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@vitejs/plugin-vue": "^6.0.9",
+    "vite": "^8.4.6",
+    "typescript": "~5.9.3",
+    "vue": "^3.5.43",
+    "vue-tsc": "^3.1.1"
+  }
+}

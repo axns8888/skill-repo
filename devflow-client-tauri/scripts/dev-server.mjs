@@ -1,0 +1,138 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { parse as parseDoc, validate as validateDoc, inspect as inspectDoc } from '../src/lib/config-engine.js';
+import { preview as previewTemplate, apply as applyTemplate } from '../src/lib/template-engine.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const dataDir = path.join(root, 'data');
+const backupsDir = path.join(dataDir, 'backups');
+const templateDir = path.join(dataDir, 'templates');
+const working = path.join(dataDir, 'model-routing.json');
+const baseline = path.join(dataDir, 'baseline.json');
+const projectFile = path.join(dataDir, 'project-state.json');
+const hash = text => createHash('sha256').update(text).digest('hex');
+const REQUIRED = ['planning', 'implementation', 'simple_execution'];
+fs.mkdirSync(backupsDir, { recursive: true });
+
+const readJson = (file, fallback = null) => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : fallback;
+const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
+const listBackups = () => fs.readdirSync(backupsDir).filter(n => n.endsWith('.json')).sort().reverse();
+const currentText = () => { if (!fs.existsSync(working)) fs.copyFileSync(baseline, working); return fs.readFileSync(working, 'utf8'); };
+const state = () => {
+  const text = currentText(), doc = parseDoc(text), project = readJson(projectFile, {});
+  return { doc, revision: hash(text), baselineRevision: hash(fs.readFileSync(baseline, 'utf8')),
+    file: working, dataDir, backups: listBackups(), bytes: Buffer.byteLength(text),
+    modelsCount: Object.keys(doc.models).length, scenariosCount: Object.keys(doc.scenarios).length,
+    presetsCount: Object.keys(doc.presets).length, activePreset: doc.active_preset, projectState: project };
+};
+const configPayload = () => {
+  const s = state(), p = s.projectState, report = inspectDoc(s.doc);
+  return { file: s.file, project: p.project ?? root, source: p.source ?? 'project', shared: !!p.shared,
+    doc: s.doc, revision: s.revision, added: [], required: REQUIRED, dataDir, backups: listBackups(), baselineRevision: hash(fs.readFileSync(baseline, 'utf8')), inspection: { active_preset: report.active_preset, ready: report.ready, ready_presets: report.presets.filter(p => p.ready).map(p => p.id), warnings: report.presets.filter(p => !p.ready).map(p => p.label + "：" + p.reason), models_count: report.models.length, scenarios_count: report.scenarios.length, presets_count: report.presets.length },
+    autopilot: p.autopilot ?? {}, projectSettings: p.projectSettings ?? { version: 1, model_association: null },
+    projectSettingsRevision: p.projectSettingsRevision ?? 'missing', templateSync: p.templateSync ?? {},
+    upgradePrompt: p.upgradePrompt ?? '' };
+};
+const commit = (doc, projectPatch = null) => {
+  validateDoc(doc);
+  const text = JSON.stringify(doc, null, 2) + '\n';
+  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+  fs.writeFileSync(path.join(backupsDir, stamp + '-' + hash(currentText()).slice(0, 8) + '.json'), currentText());
+  const tmp = working + '.tmp'; fs.writeFileSync(tmp, text); fs.renameSync(tmp, working);
+  if (projectPatch) writeJson(projectFile, { ...readJson(projectFile, {}), ...projectPatch });
+  return configPayload();
+};
+const templateDoc = source => JSON.parse(fs.readFileSync(path.join(templateDir, source === 'generic' ? 'generic.json' : 'personal.json'), 'utf8'));
+const templatePreview = (doc, source = 'personal') => {
+  const project = readJson(projectFile, {});
+  const meta = { version: '1.0.0-rc.13', revision: hash(JSON.stringify(templateDoc(source))), stateRevision: 'missing', lastSync: null };
+  const sync = project.templateSync ?? {};
+  if (sync.source === source) {
+    meta.lastSync = { source: sync.source, revision: sync.adopted_revision, updated_at: sync.updated_at };
+    const baseFile = path.join(templateDir, source + '-baseline.json');
+    if (fs.existsSync(baseFile)) { meta.stateRevision = hash(fs.readFileSync(baseFile, 'utf8')); meta.baseline = JSON.parse(fs.readFileSync(baseFile, 'utf8')); }
+  }
+  return previewTemplate(doc, templateDoc(source), source, meta.baseline ?? null, meta);
+};
+async function body(req) {
+  let size = 0; const chunks = [];
+  for await (const chunk of req) { size += chunk.length; if (size > 1024 * 1024) throw Error('请求过大'); chunks.push(chunk); }
+  return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
+}
+const server = http.createServer(async (req, res) => {
+  const send = (status, value) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(value)); };
+  try {
+    const url = new URL(req.url, 'http://127.0.0.1');
+    const p = url.pathname, payload = await body(req);
+    if (p === '/health') return send(200, { status: 'ok', service: 'devflow-client-tauri', revision: state().revision });
+    if (p === '/api/config' && req.method === 'GET') return send(200, configPayload());
+    if (p === '/api/config' && req.method === 'PUT') {
+      const cur = state();
+      if (payload.revision && cur.revision !== payload.revision) return send(409, { error: 'CONFLICT: 配置已被其他窗口修改，请重新加载或另存副本' });
+      if (payload.settings) {
+        const s = payload.settings, doc = JSON.parse(JSON.stringify(payload.doc ?? cur.doc));
+        if (s.browserMode) {
+          doc.scenarios.browser_operation ??= { label: '浏览器操作', description: '使用页面结构或经确认的截图完成网页导航、字段读取及表单操作；执行前仍须按任务授权。', required_capabilities: ['reasoning'] };
+          doc.scenarios.browser_operation.browser = s.browserMode === 'workflow' ? { mode: 'workflow', workflow: s.browserWorkflow } : { mode: s.browserMode };
+        }
+        const project = readJson(projectFile, {});
+        const declared = !!s.autopilotEnabled, execution = declared && !!s.executionEnabled, worktree = !!s.worktreeEnabled;
+        const association = s.modelRouting === 'project' ? { workspace_mode: worktree ? 'worktree' : 'single', preset: doc.active_preset } : null;
+        const projectSettings = { version: 1, model_association: association };
+        const autopilot = { ...(project.autopilot ?? {}), declared, executionEnabled: execution, worktreeEnabled: worktree, taskWorkspace: worktree ? 'worktree' : 'single' };
+        if (worktree && s.integrationBranch) autopilot.integrationBranch = s.integrationBranch;
+        return send(200, commit(doc, { autopilot, projectSettings, projectSettingsRevision: hash(JSON.stringify(projectSettings)) }));
+      }
+      return send(200, commit(payload.doc));
+    }
+    if (p === '/api/config/reset' && req.method === 'POST') { const text = fs.readFileSync(baseline, 'utf8'); parseDoc(text); const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0,14); fs.writeFileSync(path.join(backupsDir, stamp + '-' + hash(currentText()).slice(0,8) + '.json'), currentText()); const tmp = working + '.tmp'; fs.writeFileSync(tmp, text); fs.renameSync(tmp, working); return send(200, configPayload()); }
+    if (p === '/api/project-settings' && req.method === 'PUT') {
+      const cur = state();
+      if (payload.revision && cur.revision !== payload.revision) return send(409, { error: 'CONFLICT: 配置已被其他窗口修改' });
+      const s = payload.settings ?? {}, doc = JSON.parse(JSON.stringify(payload.doc ?? cur.doc));
+      const project = readJson(projectFile, {});
+      const declared = !!s.autopilotEnabled, execution = declared && !!s.executionEnabled, worktree = !!s.worktreeEnabled;
+      const association = s.modelRouting === 'project' ? { workspace_mode: worktree ? 'worktree' : 'single', preset: doc.active_preset } : null;
+      const projectSettings = { version: 1, model_association: association };
+      const autopilot = { ...(project.autopilot ?? {}), declared, executionEnabled: execution, worktreeEnabled: worktree, taskWorkspace: worktree ? 'worktree' : 'single' };
+      if (worktree && s.integrationBranch) autopilot.integrationBranch = s.integrationBranch;
+      return send(200, commit(doc, { autopilot, projectSettings, projectSettingsRevision: hash(JSON.stringify(projectSettings)) }));
+    }
+    if (p === '/api/template-update' && req.method === 'POST') {
+      const source = payload.source ?? 'personal';
+      if (payload.action === 'preview') return send(200, templatePreview(state().doc, source));
+      if (payload.action === 'apply') {
+        const prev = templatePreview(state().doc, source);
+        if (payload.revision && payload.revision !== prev.template.revision) return send(409, { error: '模板版本已变化，请重新检查' });
+        const merged = applyTemplate(state().doc, prev, payload.keys ?? []);
+        return send(200, { doc: merged, templateUpdate: { source, revision: prev.template.revision, state_revision: prev.state_revision } });
+      }
+    }
+    if (p === '/api/template-record' && req.method === 'POST') {
+      const src = payload.source ?? 'personal', tpl = templateDoc(src), rev = hash(JSON.stringify(tpl));
+      fs.writeFileSync(path.join(templateDir, src + '-baseline.json'), JSON.stringify(tpl, null, 2) + '\n');
+      return send(200, commit(state().doc, { templateSync: { source: src, label: src === 'personal' ? '常用模板' : '通用模板', version: '1.0.0-rc.13', revision: rev, adopted_revision: rev, updated_at: new Date().toISOString(), update_available: false }, templateUpdate: null }));
+    }
+    if (p === '/api/backups' && req.method === 'GET') return send(200, { backups: listBackups() });
+    if (p === '/api/backups/restore' && req.method === 'POST') {
+      const file = path.join(backupsDir, path.basename(payload.name));
+      if (!fs.existsSync(file)) return send(404, { error: '备份不存在' });
+      const text = fs.readFileSync(file, 'utf8'); parseDoc(text); const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0,14); fs.writeFileSync(path.join(backupsDir, stamp + '-' + hash(currentText()).slice(0,8) + '.json'), currentText()); const tmp = working + '.tmp'; fs.writeFileSync(tmp, text); fs.renameSync(tmp, working); return send(200, configPayload());
+    }
+    if (p === '/api/live-snapshot' && req.method === 'POST') {
+      const url = new URL(payload.url);
+      if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(url.hostname)) return send(400, { error: '仅允许本地 HTTP 回环地址' });
+      const r = await fetch('http://127.0.0.1:' + (url.port || 19321) + '/api/config', { headers: { 'x-devflow-token': payload.token } });
+      const data = await r.json();
+      if (!r.ok) return send(r.status, data);
+      validateDoc(data.doc);
+      return send(200, data);
+    }
+    return send(404, { error: '没有此操作：' + p });
+  } catch (error) { send(400, { error: error.message || String(error) }); }
+});
+const port = Number(process.env.PORT || 51922);
+server.listen(port, '127.0.0.1', () => console.log('devflow-client-tauri REST API on http://127.0.0.1:' + port));
