@@ -168,3 +168,23 @@ body { font-family: Inter, "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino
 html.dark .tk-header { background: var(--el-header-bg-color); border-bottom-color: var(--el-header-toolbar-border-color); }
 html.dark .tk-aside, html.dark .tk-menu { background: var(--el-menu-bg-color); border-right-color: var(--el-aside-border-right-color); }
 html.dark .el-table .el-table__header-wrapper th { color: var(--el-text-color-primary); }
+/* 按 TK-Worker 基座收紧外壳密度与组件细节 */
+body { font-size: 13px; line-height: 1.5; }
+.el-button, .el-input__inner, .el-select__selected-item, .el-table { font-size: 13px; }
+.el-card { box-shadow: 0 1px 3px rgb(0 0 0 / 4%); border-color: var(--el-border-color-lighter); }
+.tk-card .el-card__header { padding: 12px 16px; }
+.tk-card .el-card__body { padding: 14px 16px; }
+.tk-logo { height: 56px; font-size: 15px; padding: 0 14px; }
+.tk-logo .mark { width: 28px; height: 28px; border-radius: 6px; font-size: 13px; font-weight: 700; }
+.tk-menu .el-menu-item { height: 40px; line-height: 40px; margin-bottom: 4px; border-radius: 6px; padding: 0 12px; font-size: 13px; font-weight: 500; }
+.tk-menu .el-menu-item.is-active { background: var(--el-color-primary-light-9); color: var(--el-color-primary); font-weight: 600; }
+.tk-header { padding: 0 12px; gap: 8px; }
+.tk-header .el-button { background: transparent; border-color: transparent; padding: 6px 8px; height: 32px; }
+.tk-header .el-button:hover { background: var(--el-header-icon-hover-bg-color); border-color: transparent; }
+.tk-header .el-button--primary { background: var(--el-color-primary); border-color: var(--el-color-primary); color: #fff; padding: 7px 14px; }
+.tk-header .el-button--primary:hover { background: var(--el-color-primary-light-3); border-color: var(--el-color-primary-light-3); color: #fff; }
+.tk-toolbar { padding: 10px 12px; margin-bottom: 12px; }
+.tk-add { padding: 12px 16px; }
+.tk-note { font-size: 12px; }
+html.dark .tk-card { box-shadow: none; }
+html.dark .tk-menu .el-menu-item.is-active { background: var(--el-menu-active-bg-color); color: var(--el-menu-active-text-color); }
