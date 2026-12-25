@@ -1,5 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
-import VerticalLayout from '@/layouts/VerticalLayout.vue';
+import VerticalLayout from '@tk/layouts/LayoutVertical/index.vue';
 
 export interface MenuItem { path: string; title: string; icon: string; }
 

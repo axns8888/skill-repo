@@ -1,6 +1,6 @@
 {
   "name": "devflow-client-tauri",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,10 +16,14 @@
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
     "@tauri-apps/api": "2.12.1",
+    "@vueuse/core": "^15.1.0",
     "animate.css": "^4.1.1",
     "element-plus": "^2.14.10",
+    "js-cookie": "^3.0.8",
     "pinia": "^3.0.3",
+    "pinia-plugin-persistedstate": "^4.7.1",
     "sass": "^1.109.0",
+    "sortablejs": "^1.15.7",
     "unocss": "^66.15.0",
     "vue": "^3.5.43",
     "vue-router": "^4.5.1"
@@ -27,8 +31,10 @@
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1",
     "@vitejs/plugin-vue": "^6.0.9",
+    "fast-glob": "^3.3.3",
     "typescript": "~5.9.3",
     "vite": "^8.4.6",
+    "vite-plugin-svg-icons": "^2.0.1",
     "vue": "^3.5.43",
     "vue-tsc": "^3.1.1"
   }

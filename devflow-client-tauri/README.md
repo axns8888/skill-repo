@@ -1,6 +1,6 @@
 # devflow-client-tauri
 
-> 当前版本：`0.1.11`（2026-12-25，迁移 TK-Worker 完整样式源与 UnoCSS 基座；详见 [VERSION.md](VERSION.md)）
+> 当前版本：`0.1.12`（2026-12-25，直接迁移并运行 TK-Worker 垂直布局外壳组件；详见 [VERSION.md](VERSION.md)）
 
 Devflow 配置桌面客户端：参照 `D:\Coding\Demo\TK-Worker` 的**完整后端 + 前端工程架构**，UI 沿用 TK-Worker 的 Element Plus 管理后台布局，页面功能与配置项以 `http://127.0.0.1:19321/` 为准。逐项核对见 [PARITY.md](PARITY.md)。
 

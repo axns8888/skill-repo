@@ -2,6 +2,13 @@
 
 > 版本规则：`0.1.x` 阶段内的功能修复与增强递增修订号（如 `0.1.0 → 0.1.1`），不直接变更次版本号。
 
+## 0.1.12（2026-12-25）
+
+- 在 TK-Worker 真实外壳源码基础上重做：迁移 `LayoutVertical`、`Logo`、`Header`、`AsideSubMenu`、`Main`、`Tabs`、`ThemeConfig` 所需组件与静态菜单适配，替换原简化 `VerticalLayout`。
+- 接入 UnoCSS、SVG 图标注册、Koi 全局组件、Pinia 持久化与独立本地存储前缀；工具栏接入本客户端的保存、重新加载与导出草稿动作。
+- 实机截图复核：KOI-ADMIN 标识、带图标菜单、卡片式标签栏、幽灵工具栏与 TK-Worker 基座一致。
+- 验证：客户端类型检查、15/15 单元测试、前端构建通过。
+
 ## 0.1.11（2026-12-25）
 
 - 从「移植 CSS 变量」改为「迁移 TK-Worker 基座源码」：复制其 `styles/` 全部 8 个 SCSS 文件与 KoiFont 字体，引入 `unocss`、`sass`、`animate.css` 并在入口与 Vite 配置中启用。
