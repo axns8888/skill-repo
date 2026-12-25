@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -74,6 +76,22 @@ test('profiles support multiple hosts, generic schemes, export, apply and delete
   const stale = await api('POST', '/api/profiles/apply', { id, revision: 'deadbeef' });
   assert.equal(stale.status, 409);
   assert.match(stale.data.error, /CONFLICT/);
+  const targetProject = fs.mkdtempSync(path.join(os.tmpdir(), 'devflow-export-'));
+  try {
+    const preview = await api('POST', '/api/profiles/export-preview', { id, project: targetProject });
+    assert.equal(preview.status, 200);
+    assert.equal(preview.data.exists, false);
+    assert.equal(preview.data.revision, 'missing');
+    assert.ok(preview.data.target.endsWith(path.join('_plan', 'model-routing.json')));
+    const exported = await api('POST', '/api/profiles/export-to-project', { id, project: targetProject, revision: 'missing', confirm: true });
+    assert.equal(exported.status, 200);
+    const written = JSON.parse(fs.readFileSync(exported.data.target, 'utf8'));
+    assert.equal(written.active_preset, current.data.doc.active_preset);
+    const overwrite = await api('POST', '/api/profiles/export-to-project', { id, project: targetProject, revision: 'missing', confirm: true });
+    assert.equal(overwrite.status, 409);
+  } finally {
+    fs.rmSync(targetProject, { recursive: true, force: true });
+  }
   assert.equal((await api('POST', '/api/profiles/delete', { name: id })).status, 200);
   assert.equal((await api('POST', '/api/profiles/delete', { name: generic })).status, 200);
 });

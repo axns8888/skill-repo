@@ -134,6 +134,16 @@ struct ProfileApplyRequest {
   revision: String,
 }
 
+#[derive(Debug, Deserialize)]
+struct ProfileExportRequest {
+  id: String,
+  project: String,
+  #[serde(default)]
+  revision: String,
+  #[serde(default)]
+  confirm: bool,
+}
+
 async fn get_profiles(State(state): State<HttpState>, axum::extract::Query(query): axum::extract::Query<HashMap<String, String>>) -> Response {
   to_response(profile_service::profile_list(state.app, query.get("host").cloned()))
 }
@@ -152,6 +162,14 @@ async fn apply_profile(State(state): State<HttpState>, Json(payload): Json<Profi
 
 async fn delete_profile(State(state): State<HttpState>, Json(payload): Json<NameRequest>) -> Response {
   to_response(profile_service::profile_delete(state.app, payload.name))
+}
+
+async fn profile_export_preview(State(state): State<HttpState>, Json(payload): Json<ProfileExportRequest>) -> Response {
+  to_response(profile_service::profile_export_preview(state.app, payload.id, payload.project))
+}
+
+async fn profile_export_to_project(State(state): State<HttpState>, Json(payload): Json<ProfileExportRequest>) -> Response {
+  to_response(profile_service::profile_export_to_project(state.app, payload.id, payload.project, payload.revision, payload.confirm))
 }
 
 async fn shutdown(State(state): State<HttpState>) -> Response {
@@ -178,6 +196,8 @@ pub fn router(state: HttpState) -> Router {
     .route("/api/profiles/save", put(put_profile))
     .route("/api/profiles/apply", post(apply_profile))
     .route("/api/profiles/delete", post(delete_profile))
+    .route("/api/profiles/export-preview", post(profile_export_preview))
+    .route("/api/profiles/export-to-project", post(profile_export_to_project))
     .layer(axum::middleware::from_fn_with_state(state.clone(), auth))
     )
     .layer(axum::middleware::from_fn(cors))

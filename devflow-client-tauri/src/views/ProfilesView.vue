@@ -1,10 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { useConfigStore } from '@/stores/config';
+import { profileApi } from '@/api/client';
 const store = useConfigStore();
 const form = ref({ id: '', name: '', description: '', hosts: '' });
 const fileInput = ref<HTMLInputElement | null>(null);
+const exportDialog = ref(false);
+const exportId = ref('');
+const exportProject = ref('');
+const exportPreview = ref<{ target: string; exists: boolean; revision: string } | null>(null);
 function triggerImport() { fileInput.value?.click(); }
+function openExport(id: string) { exportId.value = id; exportProject.value = store.state?.project ?? ''; exportPreview.value = null; exportDialog.value = true; }
+async function previewExport() { try { exportPreview.value = await profileApi.exportPreview(exportId.value, exportProject.value.trim()); } catch (e) { exportPreview.value = null; store.toast('目标项目预览失败：' + (e as Error).message, 'error'); } }
+async function confirmExport() { if (!exportPreview.value) return; const ok = await store.exportToProject(exportId.value, exportProject.value.trim(), exportPreview.value.revision); if (ok) exportDialog.value = false; }
 const hostSelect = ref('');
 const keyword = ref('');
 const filtered = computed(() => {
@@ -54,7 +62,7 @@ watch(hostSelect, () => { void store.loadProfiles(hostSelect.value || undefined)
       <el-table-column label="活动方案" width="140"><template #default="{ row }"><code>{{ row.active_preset }}</code></template></el-table-column>
       <el-table-column label="规模" width="140"><template #default="{ row }">{{ row.models_count }} 模型 / {{ row.scenarios_count }} 场景</template></el-table-column>
       <el-table-column label="更新时间" width="180"><template #default="{ row }">{{ row.updated_at }}</template></el-table-column>
-      <el-table-column label="操作" width="240"><template #default="{ row }"><div class="tk-actions"><el-button size="small" type="primary" plain :disabled="store.busy" @click="store.applyProfile(row.id)">套用</el-button><el-button size="small" plain @click="store.exportProfile(row.id)">导出</el-button><el-popconfirm title="删除该配置方案？" @confirm="store.deleteProfile(row.id)"><template #reference><el-button size="small" type="danger" plain>删除</el-button></template></el-popconfirm></div></template></el-table-column>
+      <el-table-column label="操作" width="240"><template #default="{ row }"><div class="tk-actions"><el-button size="small" type="primary" plain :disabled="store.busy" @click="store.applyProfile(row.id)">套用</el-button><el-button size="small" plain @click="store.exportProfile(row.id)">导出</el-button><el-button size="small" plain @click="openExport(row.id)">导出到项目</el-button><el-popconfirm title="删除该配置方案？" @confirm="store.deleteProfile(row.id)"><template #reference><el-button size="small" type="danger" plain>删除</el-button></template></el-popconfirm></div></template></el-table-column>
     </el-table>
     <div class="tk-add" style="border-top:0">
       <span>另存当前草稿为方案</span>
@@ -65,4 +73,14 @@ watch(hostSelect, () => { void store.loadProfiles(hostSelect.value || undefined)
       <el-button type="primary" :disabled="store.busy || !store.doc" @click="saveCurrent">保存配置方案</el-button>
     </div>
   </el-card>
+  <el-dialog v-model="exportDialog" title="导出配置方案到指定项目" width="620px">
+    <p class="tk-note">输入目标项目的绝对路径；客户端按项目现有模型表规则定位目标文件，仅写入该路径，覆盖前自动备份旧表。</p>
+    <el-input v-model="exportProject" placeholder="目标项目根目录绝对路径" style="margin-bottom:12px" />
+    <el-button size="small" @click="previewExport">预览目标文件</el-button>
+    <div v-if="exportPreview" style="margin-top:12px">
+      <p><strong>目标文件：</strong><code>{{ exportPreview.target }}</code></p>
+      <p class="tk-note">{{ exportPreview.exists ? '目标模型表已存在，覆盖前将自动备份到客户端备份目录。' : '目标项目尚无模型表，将新建该文件。' }}</p>
+    </div>
+    <template #footer><el-button @click="exportDialog = false">取消</el-button><el-button type="primary" :disabled="!exportPreview" @click="confirmExport">确认写入</el-button></template>
+  </el-dialog>
 </template>

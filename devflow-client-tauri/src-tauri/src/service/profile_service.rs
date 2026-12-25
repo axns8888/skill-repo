@@ -1,6 +1,6 @@
 use crate::domain::MAX_BYTES;
-use crate::repo::file_repo::{data_dir, ensure_dir, write_json};
-use crate::service::config_service::{assert_text, config_state_payload, commit, loaded_state, validate_doc};
+use crate::repo::file_repo::{atomic_write, backups_dir, data_dir, ensure_dir, sha256_hex, write_json};
+use crate::service::config_service::{assert_text, canonical_text, config_state_payload, commit, loaded_state, validate_doc};
 use chrono::Local;
 use serde_json::{json, Value};
 use std::fs;
@@ -151,6 +151,74 @@ pub fn profile_apply(app: AppHandle, id: String, revision: String) -> Result<Val
   }
   commit(profile.get("config").ok_or("方案档案缺少 config")?, &dir)?;
   config_state_payload(&app)
+}
+
+fn export_target(project: &str) -> Result<PathBuf, String> {
+  let raw = Path::new(project);
+  if !raw.is_dir() { return Err("目标项目目录不存在".into()); }
+  if fs::symlink_metadata(raw).map_err(|e| e.to_string())?.file_type().is_symlink() { return Err("目标项目目录不能是符号链接".into()); }
+  let root = fs::canonicalize(raw).map_err(|e| format!("无法解析目标项目目录: {}", e))?;
+  let agents = root.join("AGENTS.md");
+  if agents.is_file() {
+    let text = fs::read_to_string(&agents).map_err(|e| e.to_string())?;
+    if let Some(line) = text.lines().find_map(|line| line.trim_start().strip_prefix("autopilot_config:")) {
+      let name = line.trim().trim_matches(|c| c == '\'' || c == '"');
+      let cfg = if Path::new(name).is_absolute() { PathBuf::from(name) } else { root.join(name) };
+      if cfg.is_file() {
+        let raw_cfg: Value = serde_json::from_str(&fs::read_to_string(&cfg).map_err(|e| e.to_string())?).map_err(|e| format!("autopilot 配置不是有效 JSON: {}", e))?;
+        if let Some(file) = raw_cfg.get("model_config_file").and_then(Value::as_str) {
+          let target = if Path::new(file).is_absolute() { PathBuf::from(file) } else { root.join(file) };
+          let parent = fs::canonicalize(target.parent().ok_or("目标模型表缺少父目录")?).map_err(|_| "目标模型表父目录不存在".to_string())?;
+          if !parent.starts_with(&root) { return Err("目标项目使用项目外共享模型表；客户端不写入共享或项目外文件".into()); }
+          return Ok(parent.join(target.file_name().ok_or("目标模型表文件名无效")?));
+        }
+      }
+    }
+  }
+  let candidates = [root.join("_plan/model-routing.json"), root.join("model-routing.json")];
+  let existing: Vec<&PathBuf> = candidates.iter().filter(|p| p.is_file()).collect();
+  if existing.len() > 1 { return Err("目标项目存在两份模型表，请先明确指定".into()); }
+  if let Some(target) = existing.first() { return Ok((*target).clone()); }
+  Ok(root.join("_plan/model-routing.json"))
+}
+
+fn target_revision(file: &Path) -> Result<String, String> {
+  if !file.is_file() { return Ok("missing".into()); }
+  Ok(sha256_hex(&fs::read(file).map_err(|e| format!("读取目标模型表失败: {}", e))?))
+}
+
+pub fn profile_export_preview(app: AppHandle, id: String, project: String) -> Result<Value, String> {
+  let dir = data_dir(&app)?;
+  migrate_hosts(&dir)?;
+  let profile = load_profile_file(&profile_path(&dir, &id)?, &id)?;
+  let target = export_target(&project)?;
+  let revision = target_revision(&target)?;
+  Ok(json!({ "target": target, "exists": target.is_file(), "revision": revision, "profile": summary(&profile) }))
+}
+
+pub fn profile_export_to_project(app: AppHandle, id: String, project: String, expected_revision: String, confirm: bool) -> Result<Value, String> {
+  if !confirm { return Err("导出到项目需要明确确认目标路径与覆盖操作".into()); }
+  let dir = data_dir(&app)?;
+  migrate_hosts(&dir)?;
+  let profile = load_profile_file(&profile_path(&dir, &id)?, &id)?;
+  let config = profile.get("config").ok_or("方案档案缺少 config")?;
+  validate_doc(config)?;
+  let target = export_target(&project)?;
+  let current = target_revision(&target)?;
+  if !expected_revision.is_empty() && current != expected_revision {
+    return Err("CONFLICT: 目标项目模型表已变化，请重新预览后再导出".into());
+  }
+  let mut backed_up = None;
+  if target.is_file() {
+    let base = ensure_dir(backups_dir(&dir))?;
+    let name = format!("project-{}-{}.json", Local::now().format("%Y%m%d-%H%M%S"), &current[..8.min(current.len())]);
+    fs::write(base.join(&name), fs::read(&target).map_err(|e| format!("读取目标模型表失败: {}", e))?).map_err(|e| format!("备份目标模型表失败: {}", e))?;
+    backed_up = Some(name);
+  }
+  if let Some(parent) = target.parent() { ensure_dir(parent.to_path_buf())?; }
+  let text = canonical_text(config)?;
+  atomic_write(&target, &text)?;
+  Ok(json!({ "target": target, "revision": sha256_hex(&fs::read(&target).map_err(|e| e.to_string())?), "backed_up": backed_up }))
 }
 
 #[cfg(test)]

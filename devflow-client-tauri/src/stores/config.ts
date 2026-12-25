@@ -101,6 +101,13 @@ export const useConfigStore = defineStore('config', () => {
       toast('已导出配置方案 ' + id + '，可复制到目标主机导入', 'success');
     } catch (e) { toast('导出配置方案失败：' + (e as Error).message, 'error'); }
   }
+  async function exportToProject(id: string, project: string, expectedRevision: string) {
+    try {
+      const result = await profileApi.exportToProject(id, project, expectedRevision, true);
+      toast('已导出到项目模型表：' + result.target + (result.backed_up ? '（旧表已备份）' : ''), 'success');
+      return true;
+    } catch (e) { toast('导出到项目失败：' + (e as Error).message, 'error'); return false; }
+  }
   async function importProfileFile(file: File) {
     try {
       if (file.size > 128 * 1024) throw Error('配置方案超过128 KiB');
@@ -116,5 +123,5 @@ export const useConfigStore = defineStore('config', () => {
   function applyLive(next: ConfigState) { applyState(next); }
   return { state, doc, revision, dirty, conflict, busy, status, toast, activePreset, models, scenarios, presets, profiles, knownHosts, loadProfiles, applyLive,
     load, mutate, replaceDraft, save, saveProject, templatePreview, templateApply, templateRecord, restoreBackup, resetBaseline, liveSnapshot,
-    saveProfile, applyProfile, deleteProfile, exportProfile, importProfileFile };
+    saveProfile, applyProfile, deleteProfile, exportProfile, exportToProject, importProfileFile };
 });

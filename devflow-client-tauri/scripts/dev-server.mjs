@@ -24,6 +24,34 @@ const profileFile = id => { if (!VALID_PROFILE.test(id)) throw Error('方案编�
 const profileSummary = p => ({ id: p.id, name: p.name, description: p.description, hosts: p.hosts ?? [], updated_at: p.updated_at, active_preset: p.config.active_preset, models_count: Object.keys(p.config.models).length, scenarios_count: Object.keys(p.config.scenarios).length, presets_count: Object.keys(p.config.presets).length });
 const loadProfile = id => { const profile = JSON.parse(fs.readFileSync(profileFile(id), 'utf8')); if (profile.id !== id) throw Error('方案档案编号与文件名不一致'); validateDoc(profile.config); return profile; };
 const validHosts = hosts => { if (!Array.isArray(hosts) || hosts.length > 32) throw Error('主机标签列表无效'); const unique = new Set(); for (const raw of hosts) { const h = String(raw ?? '').trim(); if (!h || h.length > 64 || /[,/\\]/.test(h)) throw Error('主机标签无效'); unique.add(h); } return [...unique]; };
+function exportTarget(project) {
+  const raw = String(project ?? '');
+  if (!raw || !fs.existsSync(raw) || !fs.statSync(raw).isDirectory()) throw Error('目标项目目录不存在');
+  if (fs.lstatSync(raw).isSymbolicLink()) throw Error('目标项目目录不能是符号链接');
+  const root = fs.realpathSync(raw);
+  const agents = path.join(root, 'AGENTS.md');
+  if (fs.existsSync(agents)) {
+    const line = fs.readFileSync(agents, 'utf8').split(/\r?\n/).map(s => s.trim()).find(s => s.startsWith('autopilot_config:'));
+    if (line) {
+      const name = line.slice('autopilot_config:'.length).trim().replace(/^(['"])(.*)\1$/, '$2');
+      const cfg = path.isAbsolute(name) ? name : path.join(root, name);
+      if (fs.existsSync(cfg)) {
+        const rawCfg = JSON.parse(fs.readFileSync(cfg, 'utf8'));
+        if (rawCfg.model_config_file !== undefined) {
+          const target = path.isAbsolute(rawCfg.model_config_file) ? path.normalize(rawCfg.model_config_file) : path.join(root, rawCfg.model_config_file);
+          const parent = fs.realpathSync(path.dirname(target));
+          const rel = path.relative(root, parent);
+          if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) throw Error('目标项目使用项目外共享模型表；客户端不写入共享或项目外文件');
+          return path.join(parent, path.basename(target));
+        }
+      }
+    }
+  }
+  const candidates = [path.join(root, '_plan/model-routing.json'), path.join(root, 'model-routing.json')].filter(f => fs.existsSync(f));
+  if (candidates.length > 1) throw Error('目标项目存在两份模型表，请先明确指定');
+  return candidates[0] ?? path.join(root, '_plan/model-routing.json');
+}
+function targetRevision(file) { return fs.existsSync(file) ? hash(fs.readFileSync(file)) : 'missing'; }
 function migrateHosts() {
   if (!fs.existsSync(oldHostsDir)) return;
   for (const name of fs.readdirSync(oldHostsDir).filter(n => n.endsWith('.json'))) {
@@ -172,6 +200,23 @@ const server = http.createServer(async (req, res) => {
       const profile = loadProfile(payload.id), cur = state();
       if (payload.revision && cur.revision !== payload.revision) return send(409, { error: 'CONFLICT: 当前配置已被其他窗口修改，请重新加载后再套用方案' });
       return send(200, commit(profile.config));
+    }
+    if (p === '/api/profiles/export-preview' && req.method === 'POST') {
+      const profile = loadProfile(String(payload.id ?? '')), target = exportTarget(payload.project);
+      return send(200, { target, exists: fs.existsSync(target), revision: targetRevision(target), profile: profileSummary(profile) });
+    }
+    if (p === '/api/profiles/export-to-project' && req.method === 'POST') {
+      if (!payload.confirm) throw Error('导出到项目需要明确确认目标路径与覆盖操作');
+      const profile = loadProfile(String(payload.id ?? '')), target = exportTarget(payload.project);
+      const current = targetRevision(target);
+      if (payload.revision && current !== payload.revision) return send(409, { error: 'CONFLICT: 目标项目模型表已变化，请重新预览后再导出' });
+      if (fs.existsSync(target)) {
+        const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+        fs.writeFileSync(path.join(backupsDir, 'project-' + stamp + '-' + current.slice(0, 8) + '.json'), fs.readFileSync(target));
+      }
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      const tmp = target + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(profile.config, null, 2) + '\n'); fs.renameSync(tmp, target);
+      return send(200, { target, revision: targetRevision(target), backed_up: fs.existsSync(target) });
     }
     if (p === '/api/profiles/delete' && req.method === 'POST') {
       const file = profileFile(String(payload.name ?? ''));

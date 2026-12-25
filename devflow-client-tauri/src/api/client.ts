@@ -57,5 +57,9 @@ export const profileApi = {
     request<{ profile: ProfileSummary }>('PUT', '/api/profiles/save', { id, name, description, hosts, config }),
   apply: (id: string, revision: string) =>
     request<ConfigState>('POST', '/api/profiles/apply', { id, revision }),
-  remove: (id: string) => request<{ ok: boolean }>('POST', '/api/profiles/delete', { name: id })
+  remove: (id: string) => request<{ ok: boolean }>('POST', '/api/profiles/delete', { name: id }),
+  exportPreview: (id: string, project: string) =>
+    request<{ target: string; exists: boolean; revision: string; profile: ProfileSummary }>('POST', '/api/profiles/export-preview', { id, project }),
+  exportToProject: (id: string, project: string, revision: string, confirm: boolean) =>
+    request<{ target: string; revision: string; backed_up: string | null }>('POST', '/api/profiles/export-to-project', { id, project, revision, confirm })
 };
