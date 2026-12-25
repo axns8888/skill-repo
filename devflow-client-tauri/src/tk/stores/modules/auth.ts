@@ -7,6 +7,7 @@ const menuItems = [
   { path: "/project", title: "开发配置" },
   { path: "/scenes", title: "场景&模型" },
   { path: "/stages", title: "阶段与模型方案" },
+  { path: "/catalog", title: "主机与项目" },
   { path: "/profiles", title: "配置方案" },
   { path: "/advanced", title: "导入 / JSON" }
 ];
@@ -17,6 +18,7 @@ const icons: Record<string, string> = {
   "/project": "Setting",
   "/scenes": "Share",
   "/stages": "Grid",
+  "/catalog": "OfficeBuilding",
   "/profiles": "Files",
   "/advanced": "Document"
 };

@@ -52,6 +52,23 @@ test('template preview and 409 revision conflict enforcement', async () => {
   assert.match(stale.data.error, /CONFLICT/);
 });
 
+test('catalog maintains hosts, projects and states independently', async () => {
+  const saved = await api('PUT', '/api/catalog/save', { kind: 'hosts', id: 'pc-test', name: '测试主机', description: '契约回归' });
+  assert.equal(saved.status, 200);
+  assert.ok(saved.data.catalog.hosts.some(h => h.id === 'pc-test'));
+  const project = await api('PUT', '/api/catalog/save', { kind: 'projects', id: 'proj-test', name: '测试项目', description: '' });
+  assert.equal(project.status, 200);
+  const state = await api('PUT', '/api/catalog/save', { kind: 'states', id: 'state-test', name: '测试状态', description: '' });
+  assert.equal(state.status, 200);
+  const loaded = await api('GET', '/api/catalog');
+  assert.equal(loaded.status, 200);
+  assert.ok(loaded.data.catalog.projects.some(p => p.id === 'proj-test'));
+  assert.ok(loaded.data.catalog.states.some(s => s.id === 'state-test'));
+  for (const [kind, id] of [['hosts', 'pc-test'], ['projects', 'proj-test'], ['states', 'state-test']]) {
+    assert.equal((await api('POST', '/api/catalog/delete', { kind, id })).status, 200);
+  }
+});
+
 test('profiles support multiple hosts, generic schemes, export, apply and delete', async () => {
   const id = 'test-profile-contract', generic = 'test-profile-generic';
   const current = await api('GET', '/api/config');

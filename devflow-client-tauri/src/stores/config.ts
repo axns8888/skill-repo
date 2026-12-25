@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { configApi, profileApi, ApiError } from '@/api/client';
+import { catalogApi, configApi, profileApi, ApiError } from '@/api/client';
 import { validate as validateDoc } from '@/lib/config-engine';
-import type { ConfigState, ProfileSummary, ModelConfig, TemplatePreview } from '@/types/config';
+import type { Catalog, CatalogKind, ConfigState, ProfileSummary, ModelConfig, TemplatePreview } from '@/types/config';
 
 export const useConfigStore = defineStore('config', () => {
   const state = ref<ConfigState | null>(null);
@@ -15,6 +15,7 @@ export const useConfigStore = defineStore('config', () => {
   const knownHosts = ref<string[]>([]);
   const knownProjects = ref<string[]>([]);
   const knownStates = ref<string[]>([]);
+  const catalog = ref<Catalog>({ hosts: [], projects: [], states: [] });
   const status = ref({ text: '', kind: 'info' as 'info' | 'success' | 'warning' | 'error' });
 
   const toast = (text: string, kind: 'info' | 'success' | 'warning' | 'error' = 'info') => { status.value = { text, kind }; };
@@ -74,7 +75,10 @@ export const useConfigStore = defineStore('config', () => {
   async function resetBaseline() { applyState(await configApi.resetBaseline()); toast('已恢复初始基线', 'success'); }
   async function liveSnapshot(url: string, liveToken: string) { applyState(await configApi.liveSnapshot(url, liveToken)); toast('已读取 19321 当前配置与项目状态（只读）', 'success'); }
   async function loadProfiles(filters?: { host?: string; project?: string; state?: string }) {
-    try { const result = await profileApi.list(filters); profiles.value = result.profiles; knownHosts.value = result.hosts; knownProjects.value = result.projects; knownStates.value = result.states; }
+    try { const result = await profileApi.list(filters); profiles.value = result.profiles;
+      knownHosts.value = [...new Set([...result.hosts, ...catalog.value.hosts.map(x => x.id)])].sort();
+      knownProjects.value = [...new Set([...result.projects, ...catalog.value.projects.map(x => x.id)])].sort();
+      knownStates.value = [...new Set([...result.states, ...catalog.value.states.map(x => x.id)])].sort(); }
     catch (e) { toast('配置方案加载失败：' + (e as Error).message, 'error'); }
   }
   async function saveProfile(id: string, name: string, description: string, hosts: string[], projects: string[], states: string[]) {
@@ -107,6 +111,15 @@ export const useConfigStore = defineStore('config', () => {
       toast('已导出配置方案 ' + id + '，可复制到目标主机导入', 'success');
     } catch (e) { toast('导出配置方案失败：' + (e as Error).message, 'error'); }
   }
+  async function loadCatalog() { try { catalog.value = (await catalogApi.load()).catalog; await loadProfiles(); } catch (e) { toast('基础档案加载失败：' + (e as Error).message, 'error'); } }
+  async function saveCatalogItem(kind: CatalogKind, id: string, name: string, description: string) {
+    try { catalog.value = (await catalogApi.save(kind, id, name.trim(), description.trim())).catalog; await loadProfiles(); toast('已保存基础档案 ' + name, 'success'); return true; }
+    catch (e) { toast('保存基础档案失败：' + (e as Error).message, 'error'); return false; }
+  }
+  async function deleteCatalogItem(kind: CatalogKind, id: string) {
+    try { catalog.value = (await catalogApi.remove(kind, id)).catalog; await loadProfiles(); toast('已删除基础档案 ' + id, 'success'); }
+    catch (e) { toast('删除基础档案失败：' + (e as Error).message, 'error'); }
+  }
   async function exportToProject(id: string, project: string, expectedRevision: string) {
     try {
       const result = await profileApi.exportToProject(id, project, expectedRevision, true);
@@ -129,7 +142,7 @@ export const useConfigStore = defineStore('config', () => {
     } catch (e) { toast('导入配置方案失败：' + (e as Error).message, 'error'); }
   }
   function applyLive(next: ConfigState) { applyState(next); }
-  return { state, doc, revision, dirty, conflict, busy, status, toast, activePreset, models, scenarios, presets, profiles, knownHosts, knownProjects, knownStates, loadProfiles, applyLive,
+  return { state, doc, revision, dirty, conflict, busy, status, toast, activePreset, models, scenarios, presets, profiles, knownHosts, knownProjects, knownStates, catalog, loadProfiles, loadCatalog, saveCatalogItem, deleteCatalogItem, applyLive,
     load, mutate, replaceDraft, save, saveProject, templatePreview, templateApply, templateRecord, restoreBackup, resetBaseline, liveSnapshot,
     saveProfile, updateProfileMeta, applyProfile, deleteProfile, exportProfile, exportToProject, importProfileFile };
 });

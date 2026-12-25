@@ -9,6 +9,7 @@ export const menuItems: MenuItem[] = [
   { path: '/project', title: '开发配置', icon: 'Setting' },
   { path: '/scenes', title: '场景&模型', icon: 'Share' },
   { path: '/stages', title: '阶段与模型方案', icon: 'Grid' },
+  { path: '/catalog', title: '主机与项目', icon: 'OfficeBuilding' },
   { path: '/profiles', title: '配置方案', icon: 'Monitor' },
   { path: '/advanced', title: '导入 / JSON', icon: 'Document' }
 ];
@@ -23,6 +24,7 @@ const router = createRouter({
       { path: 'project', component: () => import('@/views/ProjectView.vue'), meta: { title: '开发配置' } },
       { path: 'scenes', component: () => import('@/views/ScenesView.vue'), meta: { title: '场景&模型' } },
       { path: 'stages', component: () => import('@/views/StagesView.vue'), meta: { title: '阶段与模型方案' } },
+      { path: 'catalog', component: () => import('@/views/CatalogView.vue'), meta: { title: '主机与项目' } },
       { path: 'profiles', component: () => import('@/views/ProfilesView.vue'), meta: { title: '配置方案' } },
       { path: 'advanced', component: () => import('@/views/AdvancedView.vue'), meta: { title: '导入 / JSON' } }
     ]

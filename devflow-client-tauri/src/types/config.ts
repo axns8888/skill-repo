@@ -4,6 +4,10 @@ export interface TeamPolicy {
   max_members?: number;
   worktree?: boolean;
 }
+export interface CatalogItem { id: string; name: string; description: string; updated_at: string; }
+export interface Catalog { hosts: CatalogItem[]; projects: CatalogItem[]; states: CatalogItem[]; }
+export type CatalogKind = 'hosts' | 'projects' | 'states';
+
 export interface ProfileSummary {
   id: string;
   name: string;

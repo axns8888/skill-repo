@@ -1,7 +1,7 @@
 use crate::domain::{ProjectSavePayload, SavePayload};
 use crate::repo;
 use crate::repo::file_repo::{data_dir, list_backups};
-use crate::service::{config_service, profile_service, project_service, template_service};
+use crate::service::{catalog_service, config_service, profile_service, project_service, template_service};
 use axum::extract::{Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::middleware::Next;
@@ -162,8 +162,35 @@ struct ProfileExportRequest {
   confirm: bool,
 }
 
+#[derive(Debug, Deserialize)]
+struct CatalogSaveRequest {
+  kind: String,
+  id: String,
+  name: String,
+  #[serde(default)]
+  description: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct CatalogDeleteRequest {
+  kind: String,
+  id: String,
+}
+
 async fn get_profiles(State(state): State<HttpState>, axum::extract::Query(query): axum::extract::Query<HashMap<String, String>>) -> Response {
   to_response(profile_service::profile_list(state.app, query.get("host").cloned(), query.get("project").cloned(), query.get("state").cloned()))
+}
+
+async fn get_catalog(State(state): State<HttpState>) -> Response {
+  to_response(catalog_service::catalog_get(state.app))
+}
+
+async fn put_catalog(State(state): State<HttpState>, Json(payload): Json<CatalogSaveRequest>) -> Response {
+  to_response(catalog_service::catalog_save(state.app, payload.kind, payload.id, payload.name, payload.description))
+}
+
+async fn delete_catalog(State(state): State<HttpState>, Json(payload): Json<CatalogDeleteRequest>) -> Response {
+  to_response(catalog_service::catalog_delete(state.app, payload.kind, payload.id))
 }
 
 async fn get_profile(State(state): State<HttpState>, Json(payload): Json<NameRequest>) -> Response {
@@ -214,6 +241,9 @@ pub fn router(state: HttpState) -> Router {
     .route("/api/backups/restore", post(restore_backup))
     .route("/api/live-snapshot", post(live_snapshot))
     .route("/api/profiles", get(get_profiles))
+    .route("/api/catalog", get(get_catalog))
+    .route("/api/catalog/save", put(put_catalog))
+    .route("/api/catalog/delete", post(delete_catalog))
     .route("/api/profiles/get", post(get_profile))
     .route("/api/profiles/save", put(put_profile))
     .route("/api/profiles/meta", put(put_profile_meta))

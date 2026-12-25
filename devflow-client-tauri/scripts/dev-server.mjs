@@ -180,6 +180,29 @@ const server = http.createServer(async (req, res) => {
       return send(200, data);
     }
     migrateHosts();
+    const catalogFile = path.join(dataDir, 'catalog.json');
+    const loadCatalog = () => fs.existsSync(catalogFile) ? JSON.parse(fs.readFileSync(catalogFile, 'utf8')) : { hosts: [], projects: [], states: [] };
+    const validKind = kind => ['hosts','projects','states'].includes(kind);
+    const validCatalogId = id => /^[a-z][a-z0-9_-]{0,63}$/.test(String(id ?? ''));
+    if (p === '/api/catalog' && req.method === 'GET') return send(200, { catalog: loadCatalog() });
+    if (p === '/api/catalog/save' && req.method === 'PUT') {
+      const kind = String(payload.kind ?? ''), id = String(payload.id ?? ''), name = String(payload.name ?? '').trim(), description = String(payload.description ?? '');
+      if (!validKind(kind) || !validCatalogId(id)) throw Error('基础档案类型或编号无效');
+      if (!name || name.length > 128 || description.length > 500) throw Error('名称或说明无效');
+      const catalog = loadCatalog(); catalog[kind] ??= [];
+      const item = { id, name, description, updated_at: new Date().toISOString() };
+      const idx = catalog[kind].findIndex(x => x.id === id);
+      if (idx >= 0) catalog[kind][idx] = item; else catalog[kind].push(item);
+      writeJson(catalogFile, catalog); return send(200, { catalog, item });
+    }
+    if (p === '/api/catalog/delete' && req.method === 'POST') {
+      const kind = String(payload.kind ?? ''), id = String(payload.id ?? '');
+      if (!validKind(kind)) throw Error('基础档案类型无效');
+      const catalog = loadCatalog(); const before = (catalog[kind] ?? []).length;
+      catalog[kind] = (catalog[kind] ?? []).filter(x => x.id !== id);
+      if (catalog[kind].length === before) throw Error('记录不存在');
+      writeJson(catalogFile, catalog); return send(200, { catalog });
+    }
     if (p === '/api/profiles' && req.method === 'GET') {
       const all = fs.readdirSync(profilesDir).filter(n => n.endsWith('.json')).map(n => loadProfile(n.slice(0, -5)));
       const hosts = [...new Set(all.flatMap(x => x.hosts ?? []))].sort();

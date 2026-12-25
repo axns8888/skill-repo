@@ -46,7 +46,7 @@ async function onImport(event: Event) {
   if (input.files?.[0]) await store.importProfileFile(input.files[0]);
   input.value = '';
 }
-onMounted(() => { void store.loadProfiles(); });
+onMounted(() => { void store.loadCatalog(); });
 watch([hostSelect, projectSelect, stateSelect], () => { void store.loadProfiles({ host: hostSelect.value || undefined, project: projectSelect.value || undefined, state: stateSelect.value || undefined }); });
 </script>
 <template>
@@ -75,9 +75,9 @@ watch([hostSelect, projectSelect, stateSelect], () => { void store.loadProfiles(
       <span>另存当前草稿为方案</span>
       <el-input v-model="form.id" placeholder="方案编号" style="width:150px" />
       <el-input v-model="form.name" placeholder="方案名称" style="width:150px" />
-      <el-input v-model="form.hosts" placeholder="主机标签" style="width:165px" />
-      <el-input v-model="form.projects" placeholder="项目标签" style="width:165px" />
-      <el-input v-model="form.states" placeholder="状态标签" style="width:150px" />
+      <el-select multiple filterable allow-create default-first-option :model-value="splitTags(form.hosts)" @change="v => form.hosts = v.join(', ')" placeholder="主机标签" style="width:165px"><el-option v-for="h in store.knownHosts" :key="h" :label="h" :value="h" /></el-select>
+      <el-select multiple filterable allow-create default-first-option :model-value="splitTags(form.projects)" @change="v => form.projects = v.join(', ')" placeholder="项目标签" style="width:165px"><el-option v-for="p in store.knownProjects" :key="p" :label="p" :value="p" /></el-select>
+      <el-select multiple filterable allow-create default-first-option :model-value="splitTags(form.states)" @change="v => form.states = v.join(', ')" placeholder="状态标签" style="width:150px"><el-option v-for="s in store.knownStates" :key="s" :label="s" :value="s" /></el-select>
       <el-input v-model="form.description" placeholder="用途说明" style="width:180px" />
       <el-button type="primary" :disabled="store.busy || !store.doc" @click="saveCurrent">保存方案</el-button>
     </div>
@@ -87,9 +87,9 @@ watch([hostSelect, projectSelect, stateSelect], () => { void store.loadProfiles(
     <div class="tk-form-grid">
       <label class="tk-form-item"><span>方案名称</span><el-input v-model="editForm.name" maxlength="128" /></label>
       <label class="tk-form-item"><span>说明</span><el-input v-model="editForm.description" maxlength="500" /></label>
-      <label class="tk-form-item"><span>主机标签（逗号分隔）</span><el-input v-model="editForm.hosts" placeholder="留空为通用" /></label>
-      <label class="tk-form-item"><span>项目标签（逗号分隔）</span><el-input v-model="editForm.projects" placeholder="留空为通用" /></label>
-      <label class="tk-form-item wide"><span>状态标签（逗号分隔）</span><el-input v-model="editForm.states" placeholder="留空为通用" /></label>
+      <label class="tk-form-item"><span>主机标签（逗号分隔）</span><el-select multiple filterable allow-create default-first-option :model-value="splitTags(editForm.hosts)" @change="v => editForm.hosts = v.join(', ')" placeholder="主机标签，可多选或新建" style="width:100%"><el-option v-for="h in store.knownHosts" :key="h" :label="h" :value="h" /></el-select></label>
+      <label class="tk-form-item"><span>项目标签（逗号分隔）</span><el-select multiple filterable allow-create default-first-option :model-value="splitTags(editForm.projects)" @change="v => editForm.projects = v.join(', ')" placeholder="项目标签，可多选或新建" style="width:100%"><el-option v-for="p in store.knownProjects" :key="p" :label="p" :value="p" /></el-select></label>
+      <label class="tk-form-item wide"><span>状态标签（逗号分隔）</span><el-select multiple filterable allow-create default-first-option :model-value="splitTags(editForm.states)" @change="v => editForm.states = v.join(', ')" placeholder="状态标签，可多选或新建" style="width:100%"><el-option v-for="s in store.knownStates" :key="s" :label="s" :value="s" /></el-select></label>
     </div>
     <template #footer><el-button @click="editDialog = false">取消</el-button><el-button type="primary" @click="saveEdit">保存修改</el-button></template>
   </el-dialog>

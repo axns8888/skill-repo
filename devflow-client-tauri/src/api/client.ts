@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { ConfigState, ProfileEntry, ProfileSummary, ModelConfig, ProjectSettings, TemplatePreview } from '@/types/config';
+import type { Catalog, CatalogItem, CatalogKind, ConfigState, ProfileEntry, ProfileSummary, ModelConfig, ProjectSettings, TemplatePreview } from '@/types/config';
 
 let baseUrl = '';
 let token = '';
@@ -48,6 +48,14 @@ export const configApi = {
   resetBaseline: () => request<ConfigState>('POST', '/api/config/reset'),
   liveSnapshot: (url: string, liveToken: string) =>
     request<ConfigState>('POST', '/api/live-snapshot', { url, token: liveToken })
+};
+
+export const catalogApi = {
+  load: () => request<{ catalog: Catalog }>('GET', '/api/catalog'),
+  save: (kind: CatalogKind, id: string, name: string, description: string) =>
+    request<{ catalog: Catalog; item: CatalogItem }>('PUT', '/api/catalog/save', { kind, id, name, description }),
+  remove: (kind: CatalogKind, id: string) =>
+    request<{ catalog: Catalog }>('POST', '/api/catalog/delete', { kind, id })
 };
 
 export const profileApi = {
