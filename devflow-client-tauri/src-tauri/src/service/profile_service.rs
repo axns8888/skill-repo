@@ -32,6 +32,17 @@ fn valid_hosts(hosts: &[String]) -> Result<(), String> {
   Ok(())
 }
 
+fn valid_tags(tags: &[String], label: &str) -> Result<(), String> {
+  if tags.len() > 32 { return Err(format!("单份方案最多关联32个{}", label)); }
+  let mut seen = std::collections::HashSet::new();
+  for tag in tags {
+    let trimmed = tag.trim();
+    if trimmed.is_empty() || trimmed.len() > 64 || trimmed.contains([',', '/', '\\']) { return Err(format!("{}标签无效", label)); }
+    if !seen.insert(trimmed.to_string()) { return Err(format!("{}标签重复：{}", label, trimmed)); }
+  }
+  Ok(())
+}
+
 pub fn migrate_hosts(dir: &Path) -> Result<(), String> {
   let old = dir.join("hosts");
   if !old.is_dir() { return Ok(()); }
@@ -49,7 +60,7 @@ pub fn migrate_hosts(dir: &Path) -> Result<(), String> {
     let profile = json!({
       "id": id, "name": old_profile.get("name").unwrap_or(&json!(id)),
       "description": old_profile.get("description").unwrap_or(&json!("")),
-      "hosts": [id], "updated_at": old_profile.get("updated_at").unwrap_or(&json!("")), "config": config
+      "hosts": [id], "projects": [], "states": [], "updated_at": old_profile.get("updated_at").unwrap_or(&json!("")), "config": config
     });
     write_json(&base.join(format!("{}.json", id)), &profile)?;
   }
@@ -71,7 +82,7 @@ fn summary(profile: &Value) -> Value {
   let config = profile.get("config").unwrap_or(&Value::Null);
   json!({
     "id": profile.get("id"), "name": profile.get("name"), "description": profile.get("description"),
-    "hosts": profile.get("hosts"), "updated_at": profile.get("updated_at"),
+    "hosts": profile.get("hosts"), "projects": profile.get("projects"), "states": profile.get("states"), "updated_at": profile.get("updated_at"),
     "active_preset": config.get("active_preset"),
     "models_count": config.get("models").and_then(Value::as_object).map(|m| m.len()).unwrap_or(0),
     "scenarios_count": config.get("scenarios").and_then(Value::as_object).map(|m| m.len()).unwrap_or(0),
@@ -79,12 +90,14 @@ fn summary(profile: &Value) -> Value {
   })
 }
 
-pub fn profile_list(app: AppHandle, host: Option<String>) -> Result<Value, String> {
+pub fn profile_list(app: AppHandle, host: Option<String>, project: Option<String>, state: Option<String>) -> Result<Value, String> {
   let dir = data_dir(&app)?;
   migrate_hosts(&dir)?;
   let base = ensure_dir(profiles_dir(&dir))?;
   let mut profiles = Vec::new();
   let mut known_hosts = std::collections::BTreeSet::new();
+  let mut known_projects = std::collections::BTreeSet::new();
+  let mut known_states = std::collections::BTreeSet::new();
   for entry in fs::read_dir(base).map_err(|e| format!("读取方案目录失败: {}", e))? {
     let entry = entry.map_err(|e| e.to_string())?;
     let path = entry.path();
@@ -94,17 +107,22 @@ pub fn profile_list(app: AppHandle, host: Option<String>) -> Result<Value, Strin
     let profile = load_profile_file(&path, id)?;
     let hosts = profile.get("hosts").and_then(Value::as_array).cloned().unwrap_or_default();
     for value in hosts.iter().filter_map(Value::as_str) { known_hosts.insert(value.to_string()); }
-    if let Some(filter) = host.as_deref() {
-      if !filter.trim().is_empty() {
-        let filter = filter.trim();
-        if filter == "__generic__" { if !hosts.is_empty() { continue; } }
-        else if !hosts.iter().any(|v| v.as_str() == Some(filter)) && !hosts.is_empty() { continue; }
+    let projects = profile.get("projects").and_then(Value::as_array).cloned().unwrap_or_default();
+    for value in projects.iter().filter_map(Value::as_str) { known_projects.insert(value.to_string()); }
+    let states = profile.get("states").and_then(Value::as_array).cloned().unwrap_or_default();
+    for value in states.iter().filter_map(Value::as_str) { known_states.insert(value.to_string()); }
+    let matches = |filter: Option<&str>, tags: &[Value]| -> bool {
+      match filter.map(str::trim).filter(|v| !v.is_empty()) {
+        None => true,
+        Some("__generic__") => tags.is_empty(),
+        Some(value) => tags.is_empty() || tags.iter().any(|v| v.as_str() == Some(value)),
       }
-    }
+    };
+    if !matches(host.as_deref(), &hosts) || !matches(project.as_deref(), &projects) || !matches(state.as_deref(), &states) { continue; }
     profiles.push(summary(&profile));
   }
   profiles.sort_by(|a, b| b.get("updated_at").and_then(Value::as_str).cmp(&a.get("updated_at").and_then(Value::as_str)).then_with(|| a.get("id").and_then(Value::as_str).cmp(&b.get("id").and_then(Value::as_str))));
-  Ok(json!({ "profiles": profiles, "hosts": known_hosts.into_iter().collect::<Vec<_>>() }))
+  Ok(json!({ "profiles": profiles, "hosts": known_hosts.into_iter().collect::<Vec<_>>(), "projects": known_projects.into_iter().collect::<Vec<_>>(), "states": known_states.into_iter().collect::<Vec<_>>() }))
 }
 
 pub fn profile_get(app: AppHandle, id: String) -> Result<Value, String> {
@@ -114,7 +132,7 @@ pub fn profile_get(app: AppHandle, id: String) -> Result<Value, String> {
   Ok(json!({ "profile": profile }))
 }
 
-pub fn profile_save(app: AppHandle, id: String, name: String, description: String, hosts: Vec<String>, config: Option<Value>) -> Result<Value, String> {
+pub fn profile_save(app: AppHandle, id: String, name: String, description: String, hosts: Vec<String>, projects: Vec<String>, states: Vec<String>, config: Option<Value>) -> Result<Value, String> {
   let dir = data_dir(&app)?;
   migrate_hosts(&dir)?;
   let file = profile_path(&dir, &id)?;
@@ -122,10 +140,14 @@ pub fn profile_save(app: AppHandle, id: String, name: String, description: Strin
   if description.len() > 500 { return Err("方案说明不能超过500字".into()); }
   let hosts: Vec<String> = hosts.into_iter().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect();
   valid_hosts(&hosts)?;
+  let projects: Vec<String> = projects.into_iter().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect();
+  valid_tags(&projects, "项目")?;
+  let states: Vec<String> = states.into_iter().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect();
+  valid_tags(&states, "状态")?;
   let config = match config { Some(value) => value, None => loaded_state(&dir)?.doc };
   validate_doc(&config)?;
   let profile = json!({
-    "id": id, "name": name, "description": description, "hosts": hosts,
+    "id": id, "name": name, "description": description, "hosts": hosts, "projects": projects, "states": states,
     "updated_at": Local::now().to_rfc3339(), "config": config
   });
   write_json(&file, &profile)?;
@@ -232,5 +254,7 @@ mod tests {
     assert!(valid_hosts(&["pc-office".into(), "pc-home".into()]).is_ok());
     assert!(valid_hosts(&[]).is_ok());
     assert!(valid_hosts(&["pc-a".into(), "pc-a".into()]).is_err());
+    assert!(valid_tags(&["skill-repo".into()], "项目").is_ok());
+    assert!(valid_tags(&["phase3".into(), "phase3".into()], "状态").is_err());
   }
 }

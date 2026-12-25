@@ -51,10 +51,17 @@ export const configApi = {
 };
 
 export const profileApi = {
-  list: (host?: string) => request<{ profiles: ProfileSummary[]; hosts: string[] }>('GET', '/api/profiles' + (host ? '?host=' + encodeURIComponent(host) : '')),
+  list: (filters?: { host?: string; project?: string; state?: string }) => {
+    const q = new URLSearchParams();
+    if (filters?.host) q.set('host', filters.host);
+    if (filters?.project) q.set('project', filters.project);
+    if (filters?.state) q.set('state', filters.state);
+    const text = q.toString();
+    return request<{ profiles: ProfileSummary[]; hosts: string[]; projects: string[]; states: string[] }>('GET', '/api/profiles' + (text ? '?' + text : ''));
+  },
   get: (id: string) => request<{ profile: ProfileEntry }>('POST', '/api/profiles/get', { name: id }),
-  save: (id: string, name: string, description: string, hosts: string[], config?: ModelConfig) =>
-    request<{ profile: ProfileSummary }>('PUT', '/api/profiles/save', { id, name, description, hosts, config }),
+  save: (id: string, name: string, description: string, hosts: string[], projects: string[], states: string[], config?: ModelConfig) =>
+    request<{ profile: ProfileSummary }>('PUT', '/api/profiles/save', { id, name, description, hosts, projects, states, config }),
   apply: (id: string, revision: string) =>
     request<ConfigState>('POST', '/api/profiles/apply', { id, revision }),
   remove: (id: string) => request<{ ok: boolean }>('POST', '/api/profiles/delete', { name: id }),

@@ -21,9 +21,10 @@ fs.mkdirSync(backupsDir, { recursive: true });
 fs.mkdirSync(profilesDir, { recursive: true });
 const VALID_PROFILE = /^[a-z][a-z0-9_-]{0,63}$/;
 const profileFile = id => { if (!VALID_PROFILE.test(id)) throw Error('方案编号需要以小写字母开头，仅含小写字母、数字、下划线或连字符'); return path.join(profilesDir, id + '.json'); };
-const profileSummary = p => ({ id: p.id, name: p.name, description: p.description, hosts: p.hosts ?? [], updated_at: p.updated_at, active_preset: p.config.active_preset, models_count: Object.keys(p.config.models).length, scenarios_count: Object.keys(p.config.scenarios).length, presets_count: Object.keys(p.config.presets).length });
+const profileSummary = p => ({ id: p.id, name: p.name, description: p.description, hosts: p.hosts ?? [], projects: p.projects ?? [], states: p.states ?? [], updated_at: p.updated_at, active_preset: p.config.active_preset, models_count: Object.keys(p.config.models).length, scenarios_count: Object.keys(p.config.scenarios).length, presets_count: Object.keys(p.config.presets).length });
 const loadProfile = id => { const profile = JSON.parse(fs.readFileSync(profileFile(id), 'utf8')); if (profile.id !== id) throw Error('方案档案编号与文件名不一致'); validateDoc(profile.config); return profile; };
-const validHosts = hosts => { if (!Array.isArray(hosts) || hosts.length > 32) throw Error('主机标签列表无效'); const unique = new Set(); for (const raw of hosts) { const h = String(raw ?? '').trim(); if (!h || h.length > 64 || /[,/\\]/.test(h)) throw Error('主机标签无效'); unique.add(h); } return [...unique]; };
+const validTags = (tags, label) => { if (!Array.isArray(tags) || tags.length > 32) throw Error(label + '标签列表无效'); const unique = new Set(); for (const raw of tags) { const h = String(raw ?? '').trim(); if (!h || h.length > 64 || /[,/\\]/.test(h)) throw Error(label + '标签无效'); unique.add(h); } return [...unique]; };
+const matchTags = (filter, tags) => !filter || filter === '__generic__' ? (filter === '__generic__' ? !tags.length : true) : !tags.length || tags.includes(filter);
 function exportTarget(project) {
   const raw = String(project ?? '');
   if (!raw || !fs.existsSync(raw) || !fs.statSync(raw).isDirectory()) throw Error('目标项目目录不存在');
@@ -59,7 +60,7 @@ function migrateHosts() {
     if (!VALID_PROFILE.test(id) || fs.existsSync(profileFile(id))) continue;
     const old = JSON.parse(fs.readFileSync(path.join(oldHostsDir, name), 'utf8'));
     validateDoc(old.config);
-    writeJson(profileFile(id), { id, name: old.name ?? id, description: old.description ?? '', hosts: [id], updated_at: old.updated_at ?? new Date().toISOString(), config: old.config });
+    writeJson(profileFile(id), { id, name: old.name ?? id, description: old.description ?? '', hosts: [id], projects: [], states: [], updated_at: old.updated_at ?? new Date().toISOString(), config: old.config });
   }
   fs.renameSync(oldHostsDir, path.join(dataDir, 'hosts-migrated-' + new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)));
 }
@@ -182,18 +183,20 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/profiles' && req.method === 'GET') {
       const all = fs.readdirSync(profilesDir).filter(n => n.endsWith('.json')).map(n => loadProfile(n.slice(0, -5)));
       const hosts = [...new Set(all.flatMap(x => x.hosts ?? []))].sort();
-      const filter = url.searchParams.get('host')?.trim() ?? '';
-      const filtered = all.filter(x => !filter || filter === '__generic__' ? (filter === '__generic__' ? !(x.hosts ?? []).length : true) : !(x.hosts ?? []).length || (x.hosts ?? []).includes(filter));
-      return send(200, { profiles: filtered.map(profileSummary).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)) || a.id.localeCompare(b.id)), hosts });
+      const projects = [...new Set(all.flatMap(x => x.projects ?? []))].sort();
+      const states = [...new Set(all.flatMap(x => x.states ?? []))].sort();
+      const hf = url.searchParams.get('host')?.trim() ?? '', pf = url.searchParams.get('project')?.trim() ?? '', sf = url.searchParams.get('state')?.trim() ?? '';
+      const filtered = all.filter(x => matchTags(hf, x.hosts ?? []) && matchTags(pf, x.projects ?? []) && matchTags(sf, x.states ?? []));
+      return send(200, { profiles: filtered.map(profileSummary).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)) || a.id.localeCompare(b.id)), hosts, projects, states });
     }
     if (p === '/api/profiles/get' && req.method === 'POST') return send(200, { profile: loadProfile(String(payload.name ?? '')) });
     if (p === '/api/profiles/save' && req.method === 'PUT') {
       const id = String(payload.id ?? ''), name = String(payload.name ?? '').trim(), description = String(payload.description ?? '');
-      const file = profileFile(id), hosts = validHosts(payload.hosts ?? []);
+      const file = profileFile(id), hosts = validTags(payload.hosts ?? [], '主机'), projects = validTags(payload.projects ?? [], '项目'), states = validTags(payload.states ?? [], '状态');
       if (!name || name.length > 128) throw Error('方案名称无效');
       if (description.length > 500) throw Error('方案说明不能超过500字');
       const config = payload.config ?? state().doc; validateDoc(config);
-      const profile = { id, name, description, hosts, updated_at: new Date().toISOString(), config };
+      const profile = { id, name, description, hosts, projects, states, updated_at: new Date().toISOString(), config };
       writeJson(file, profile); return send(200, { profile: profileSummary(profile) });
     }
     if (p === '/api/profiles/apply' && req.method === 'POST') {

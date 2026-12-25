@@ -55,10 +55,12 @@ test('template preview and 409 revision conflict enforcement', async () => {
 test('profiles support multiple hosts, generic schemes, export, apply and delete', async () => {
   const id = 'test-profile-contract', generic = 'test-profile-generic';
   const current = await api('GET', '/api/config');
-  const saved = await api('PUT', '/api/profiles/save', { id, name: '测试方案', description: '契约回归', hosts: ['pc-a', 'pc-b'], config: current.data.doc });
+  const saved = await api('PUT', '/api/profiles/save', { id, name: '测试方案', description: '契约回归', hosts: ['pc-a', 'pc-b'], projects: ['skill-repo'], states: ['phase3'], config: current.data.doc });
   assert.equal(saved.status, 200);
   assert.deepEqual(saved.data.profile.hosts, ['pc-a', 'pc-b']);
-  const genericSaved = await api('PUT', '/api/profiles/save', { id: generic, name: '通用方案', description: '', hosts: [], config: current.data.doc });
+  assert.deepEqual(saved.data.profile.projects, ['skill-repo']);
+  assert.deepEqual(saved.data.profile.states, ['phase3']);
+  const genericSaved = await api('PUT', '/api/profiles/save', { id: generic, name: '通用方案', description: '', hosts: [], projects: [], states: [], config: current.data.doc });
   assert.equal(genericSaved.status, 200);
   const list = await api('GET', '/api/profiles?host=pc-a');
   assert.equal(list.status, 200);
@@ -68,6 +70,14 @@ test('profiles support multiple hosts, generic schemes, export, apply and delete
   const onlyGeneric = await api('GET', '/api/profiles?host=__generic__');
   assert.ok(onlyGeneric.data.profiles.some(p => p.id === generic));
   assert.equal(onlyGeneric.data.profiles.some(p => p.id === id), false);
+  const byProject = await api('GET', '/api/profiles?project=skill-repo&state=phase3');
+  assert.ok(byProject.data.projects.includes('skill-repo'));
+  assert.ok(byProject.data.states.includes('phase3'));
+  assert.ok(byProject.data.profiles.some(p => p.id === id));
+  assert.ok(byProject.data.profiles.some(p => p.id === generic), '通用方案在各筛选下仍可见');
+  const onlyGenericProject = await api('GET', '/api/profiles?project=__generic__');
+  assert.ok(onlyGenericProject.data.profiles.some(p => p.id === generic));
+  assert.equal(onlyGenericProject.data.profiles.some(p => p.id === id), false);
   const exported = await api('POST', '/api/profiles/get', { name: id });
   assert.equal(exported.status, 200);
   assert.equal(exported.data.profile.config.active_preset, current.data.doc.active_preset);

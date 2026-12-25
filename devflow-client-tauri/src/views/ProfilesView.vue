@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useConfigStore } from '@/stores/config';
 import { profileApi } from '@/api/client';
 const store = useConfigStore();
-const form = ref({ id: '', name: '', description: '', hosts: '' });
+const form = ref({ id: '', name: '', description: '', hosts: '', projects: '', states: '' });
 const fileInput = ref<HTMLInputElement | null>(null);
 const exportDialog = ref(false);
 const exportId = ref('');
@@ -14,6 +14,8 @@ function openExport(id: string) { exportId.value = id; exportProject.value = sto
 async function previewExport() { try { exportPreview.value = await profileApi.exportPreview(exportId.value, exportProject.value.trim()); } catch (e) { exportPreview.value = null; store.toast('目标项目预览失败：' + (e as Error).message, 'error'); } }
 async function confirmExport() { if (!exportPreview.value) return; const ok = await store.exportToProject(exportId.value, exportProject.value.trim(), exportPreview.value.revision); if (ok) exportDialog.value = false; }
 const hostSelect = ref('');
+const projectSelect = ref('');
+const stateSelect = ref('');
 const keyword = ref('');
 const filtered = computed(() => {
   const q = keyword.value.trim().toLowerCase();
@@ -27,8 +29,8 @@ async function saveCurrent() {
   const f = form.value;
   if (!/^[a-z][a-z0-9_-]{0,63}$/.test(f.id)) { store.toast('方案编号需要以小写字母开头，仅含小写字母、数字、下划线或连字符', 'error'); return; }
   if (!f.name.trim()) { store.toast('请填写方案名称', 'error'); return; }
-  await store.saveProfile(f.id, f.name.trim(), f.description.trim(), splitHosts(f.hosts));
-  form.value = { id: '', name: '', description: '', hosts: '' };
+  await store.saveProfile(f.id, f.name.trim(), f.description.trim(), splitHosts(f.hosts), splitHosts(f.projects), splitHosts(f.states));
+  form.value = { id: '', name: '', description: '', hosts: '', projects: '', states: '' };
 }
 async function onImport(event: Event) {
   const input = event.target as HTMLInputElement;
@@ -37,7 +39,7 @@ async function onImport(event: Event) {
   input.value = '';
 }
 onMounted(() => { void store.loadProfiles(); });
-watch(hostSelect, () => { void store.loadProfiles(hostSelect.value || undefined); });
+watch([hostSelect, projectSelect, stateSelect], () => { void store.loadProfiles({ host: hostSelect.value || undefined, project: projectSelect.value || undefined, state: stateSelect.value || undefined }); });
 </script>
 <template>
   <el-card class="tk-card" shadow="never">
@@ -49,7 +51,9 @@ watch(hostSelect, () => { void store.loadProfiles(hostSelect.value || undefined)
         <el-option label="通用方案（未绑定主机）" value="__generic__" />
         <el-option v-for="h in store.knownHosts" :key="h" :label="h" :value="h" />
       </el-select>
-      <el-input v-model="keyword" placeholder="按编号、名称、说明筛选" clearable style="width:300px" />
+      <el-select v-model="projectSelect" placeholder="按项目筛选" clearable style="width:210px"><el-option label="全部项目" value="" /><el-option label="通用（不限项目）" value="__generic__" /><el-option v-for="p in store.knownProjects" :key="p" :label="p" :value="p" /></el-select>
+      <el-select v-model="stateSelect" placeholder="按状态筛选" clearable style="width:210px"><el-option label="全部状态" value="" /><el-option label="通用（不限状态）" value="__generic__" /><el-option v-for="s in store.knownStates" :key="s" :label="s" :value="s" /></el-select>
+      <el-input v-model="keyword" placeholder="按编号、名称、说明筛选" clearable style="width:240px" />
       <el-button size="small" @click="triggerImport">导入方案 JSON</el-button>
       <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onImport" />
       <span class="tk-note">共 {{ filtered.length }} / {{ store.profiles.length }} 份方案</span>
@@ -57,7 +61,7 @@ watch(hostSelect, () => { void store.loadProfiles(hostSelect.value || undefined)
     <el-table :data="filtered" border size="small" row-key="id">
       <el-table-column label="方案编号" width="170"><template #default="{ row }"><code>{{ row.id }}</code></template></el-table-column>
       <el-table-column label="方案名称" width="180"><template #default="{ row }">{{ row.name }}</template></el-table-column>
-      <el-table-column label="适用主机" width="220"><template #default="{ row }"><el-tag v-for="h in (row.hosts ?? [])" :key="h" size="small" style="margin-right:4px">{{ h }}</el-tag><span v-if="!(row.hosts ?? []).length" class="tk-note">通用（不限主机）</span></template></el-table-column>
+      <el-table-column label="适用主机 / 项目 / 状态" width="280"><template #default="{ row }"><div><el-tag v-for="h in (row.hosts ?? [])" :key="'h' + h" size="small" type="primary" plain style="margin-right:4px">{{ h }}</el-tag><el-tag v-for="p in (row.projects ?? [])" :key="'p' + p" size="small" type="success" plain style="margin-right:4px">{{ p }}</el-tag><el-tag v-for="s in (row.states ?? [])" :key="'s' + s" size="small" type="warning" plain style="margin-right:4px">{{ s }}</el-tag><span v-if="!(row.hosts ?? []).length && !(row.projects ?? []).length && !(row.states ?? []).length" class="tk-note">通用（不限）</span></div></template></el-table-column>
       <el-table-column label="说明" min-width="220"><template #default="{ row }"><span class="tk-note">{{ row.description }}</span></template></el-table-column>
       <el-table-column label="活动方案" width="140"><template #default="{ row }"><code>{{ row.active_preset }}</code></template></el-table-column>
       <el-table-column label="规模" width="140"><template #default="{ row }">{{ row.models_count }} 模型 / {{ row.scenarios_count }} 场景</template></el-table-column>
@@ -68,7 +72,9 @@ watch(hostSelect, () => { void store.loadProfiles(hostSelect.value || undefined)
       <span>另存当前草稿为方案</span>
       <el-input v-model="form.id" placeholder="方案编号，例如 office-fast" style="width:180px" />
       <el-input v-model="form.name" placeholder="方案名称" style="width:160px" />
-      <el-input v-model="form.hosts" placeholder="适用主机，多个用逗号分隔，留空为通用" style="width:250px" />
+      <el-input v-model="form.hosts" placeholder="主机标签，逗号分隔" style="width:190px" />
+      <el-input v-model="form.projects" placeholder="项目标签，逗号分隔" style="width:190px" />
+      <el-input v-model="form.states" placeholder="状态标签，逗号分隔" style="width:190px" />
       <el-input v-model="form.description" placeholder="用途说明" style="width:200px" />
       <el-button type="primary" :disabled="store.busy || !store.doc" @click="saveCurrent">保存配置方案</el-button>
     </div>

@@ -13,6 +13,8 @@ export const useConfigStore = defineStore('config', () => {
   const busy = ref(false);
   const profiles = ref<ProfileSummary[]>([]);
   const knownHosts = ref<string[]>([]);
+  const knownProjects = ref<string[]>([]);
+  const knownStates = ref<string[]>([]);
   const status = ref({ text: '', kind: 'info' as 'info' | 'success' | 'warning' | 'error' });
 
   const toast = (text: string, kind: 'info' | 'success' | 'warning' | 'error' = 'info') => { status.value = { text, kind }; };
@@ -71,13 +73,13 @@ export const useConfigStore = defineStore('config', () => {
   async function restoreBackup(name: string) { applyState(await configApi.restoreBackup(name)); toast('已恢复备份 ' + name, 'success'); }
   async function resetBaseline() { applyState(await configApi.resetBaseline()); toast('已恢复初始基线', 'success'); }
   async function liveSnapshot(url: string, liveToken: string) { applyState(await configApi.liveSnapshot(url, liveToken)); toast('已读取 19321 当前配置与项目状态（只读）', 'success'); }
-  async function loadProfiles(host?: string) {
-    try { const result = await profileApi.list(host ?? undefined); profiles.value = result.profiles; knownHosts.value = result.hosts; }
+  async function loadProfiles(filters?: { host?: string; project?: string; state?: string }) {
+    try { const result = await profileApi.list(filters); profiles.value = result.profiles; knownHosts.value = result.hosts; knownProjects.value = result.projects; knownStates.value = result.states; }
     catch (e) { toast('配置方案加载失败：' + (e as Error).message, 'error'); }
   }
-  async function saveProfile(id: string, name: string, description: string, hosts: string[]) {
+  async function saveProfile(id: string, name: string, description: string, hosts: string[], projects: string[], states: string[]) {
     if (!doc.value) return;
-    try { await profileApi.save(id, name, description, hosts, doc.value); await loadProfiles(); toast('已保存配置方案 ' + name + '（' + id + '）', 'success'); }
+    try { await profileApi.save(id, name, description, hosts, projects, states, doc.value); await loadProfiles(); toast('已保存配置方案 ' + name + '（' + id + '）', 'success'); }
     catch (e) { toast('保存配置方案失败：' + (e as Error).message, 'error'); }
   }
   async function applyProfile(id: string) {
@@ -115,13 +117,15 @@ export const useConfigStore = defineStore('config', () => {
       const id = String(profile?.id ?? ''), name = String(profile?.name ?? ''), description = String(profile?.description ?? '');
       const hosts = Array.isArray(profile?.hosts) ? profile.hosts.map((v: unknown) => String(v ?? '').trim()).filter(Boolean) : [];
       if (!/^[a-z][a-z0-9_-]{0,63}$/.test(id) || !name.trim() || !profile?.config) throw Error('配置方案缺少有效的编号、名称或配置');
-      await profileApi.save(id, name.trim(), description, hosts, profile.config);
+      const projects = Array.isArray(profile?.projects) ? profile.projects.map((v: unknown) => String(v ?? '').trim()).filter(Boolean) : [];
+      const states = Array.isArray(profile?.states) ? profile.states.map((v: unknown) => String(v ?? '').trim()).filter(Boolean) : [];
+      await profileApi.save(id, name.trim(), description, hosts, projects, states, profile.config);
       await loadProfiles();
       toast('已导入配置方案 ' + name + '（' + id + '），点「套用」即可启用', 'success');
     } catch (e) { toast('导入配置方案失败：' + (e as Error).message, 'error'); }
   }
   function applyLive(next: ConfigState) { applyState(next); }
-  return { state, doc, revision, dirty, conflict, busy, status, toast, activePreset, models, scenarios, presets, profiles, knownHosts, loadProfiles, applyLive,
+  return { state, doc, revision, dirty, conflict, busy, status, toast, activePreset, models, scenarios, presets, profiles, knownHosts, knownProjects, knownStates, loadProfiles, applyLive,
     load, mutate, replaceDraft, save, saveProject, templatePreview, templateApply, templateRecord, restoreBackup, resetBaseline, liveSnapshot,
     saveProfile, applyProfile, deleteProfile, exportProfile, exportToProject, importProfileFile };
 });

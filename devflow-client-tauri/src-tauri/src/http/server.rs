@@ -124,6 +124,10 @@ struct ProfileSaveRequest {
   #[serde(default)]
   hosts: Vec<String>,
   #[serde(default)]
+  projects: Vec<String>,
+  #[serde(default)]
+  states: Vec<String>,
+  #[serde(default)]
   config: Option<Value>,
 }
 
@@ -145,7 +149,7 @@ struct ProfileExportRequest {
 }
 
 async fn get_profiles(State(state): State<HttpState>, axum::extract::Query(query): axum::extract::Query<HashMap<String, String>>) -> Response {
-  to_response(profile_service::profile_list(state.app, query.get("host").cloned()))
+  to_response(profile_service::profile_list(state.app, query.get("host").cloned(), query.get("project").cloned(), query.get("state").cloned()))
 }
 
 async fn get_profile(State(state): State<HttpState>, Json(payload): Json<NameRequest>) -> Response {
@@ -153,7 +157,7 @@ async fn get_profile(State(state): State<HttpState>, Json(payload): Json<NameReq
 }
 
 async fn put_profile(State(state): State<HttpState>, Json(payload): Json<ProfileSaveRequest>) -> Response {
-  to_response(profile_service::profile_save(state.app, payload.id, payload.name, payload.description, payload.hosts, payload.config))
+  to_response(profile_service::profile_save(state.app, payload.id, payload.name, payload.description, payload.hosts, payload.projects, payload.states, payload.config))
 }
 
 async fn apply_profile(State(state): State<HttpState>, Json(payload): Json<ProfileApplyRequest>) -> Response {

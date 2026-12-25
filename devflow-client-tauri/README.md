@@ -1,6 +1,6 @@
 # devflow-client-tauri
 
-> 当前版本：`0.1.5`（2026-12-25，方案支持一键导出到指定项目模型表；详见 [VERSION.md](VERSION.md)）
+> 当前版本：`0.1.6`（2026-12-25，配置方案增加项目与状态标签筛选；详见 [VERSION.md](VERSION.md)）
 
 Devflow 配置桌面客户端：参照 `D:\Coding\Demo\TK-Worker` 的**完整后端 + 前端工程架构**，UI 沿用 TK-Worker 的 Element Plus 管理后台布局，页面功能与配置项以 `http://127.0.0.1:19321/` 为准。逐项核对见 [PARITY.md](PARITY.md)。
 

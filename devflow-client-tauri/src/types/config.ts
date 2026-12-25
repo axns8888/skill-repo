@@ -9,6 +9,8 @@ export interface ProfileSummary {
   name: string;
   description: string;
   hosts: string[];
+  projects: string[];
+  states: string[];
   updated_at: string;
   active_preset: string;
   models_count: number;
