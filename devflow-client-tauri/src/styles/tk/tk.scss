@@ -1,0 +1,813 @@
+/* 项目业务视图共用样式。 */
+
+/* 页面根容器避免 flex 子项撑破布局。 */
+.tk-page {
+    min-width: 0;
+}
+
+/* 主列表受父容器可用高度约束，长表单仍沿用 koi-flex 的自然高度。 */
+.tk-table-page,
+.tk-table-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* 页签内统计、说明或长表单独立滚动，不把整组页签撑高。 */
+.tk-content-scroll {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+}
+
+/* 长内容卡片显式接管自身滚动，保留默认 Flex 卡片的高度分配。 */
+.tk-table-page .koi-card.flex-1.tk-content-scroll {
+    overflow: auto;
+}
+.tk-table-panel.el-tabs {
+    > .el-tabs__header {
+        flex-shrink: 0;
+    }
+    > .el-tabs__content {
+        flex: 1;
+        min-height: 0;
+        > .el-tab-pane {
+            height: 100%;
+            min-height: 0;
+            overflow: hidden;
+        }
+    }
+}
+
+/* 分栏换行后每栏保留一个可用高度，窄屏在分栏区内依次访问。 */
+.tk-table-columns {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    > .el-col {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-height: 0;
+    }
+}
+.tk-table-page,
+.tk-table-panel,
+.tk-fill-card {
+    > .tk-toolbar-row,
+    > .el-alert,
+    > .el-pagination {
+        flex-shrink: 0;
+    }
+
+    /* 展开的筛选条件单独滚动，给表体与分页保留空间。 */
+    > .koi-search-more,
+    > .el-form {
+        flex: 0 1 auto;
+        min-height: 0;
+        max-height: 40%;
+        overflow: auto;
+    }
+}
+.tk-table-page > .el-alert {
+    max-height: 25%;
+    overflow: auto;
+}
+
+/* 顶部表单中的日期控件占满当前字段。 */
+.el-form--label-top .el-date-editor.w-full {
+    width: 100%;
+}
+
+/* 数字输入统一限制为200px，兼容窄容器和组合控件的较小宽度。 */
+.el-input-number {
+    width: 200px;
+    max-width: min(200px, 100%);
+}
+
+/* 卡片工具栏：左侧业务操作，右侧表格工具。 */
+.tk-toolbar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+/* 双栏卡片标题。 */
+.tk-card-title {
+    color: var(--el-text-color-primary);
+    font-size: 16px;
+    font-weight: 600;
+}
+
+/* 卡片内页面标题；与工具栏右侧 KoiToolbar 配对。 */
+.tk-page-title {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+    color: var(--el-text-color-primary);
+}
+
+/* 统计区或同一卡片内的表标题，不替代页面标题。 */
+.tk-table-title {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+    color: var(--el-text-color-primary);
+}
+
+/* 工具栏左侧的领域动作区。 */
+.tk-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+}
+
+/* 统计指标栅格：每项只有标签和当前值。 */
+.tk-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+}
+.tk-stat-item {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    padding: 16px;
+    color: var(--el-text-color-secondary);
+    background: var(--el-fill-color-lighter);
+    border-radius: 8px;
+    strong {
+        font-size: 24px;
+        font-weight: 600;
+        line-height: 1.2;
+        color: var(--el-text-color-primary);
+    }
+}
+
+/* 两列图表区。网络日志和质检结果目前各写一份相同比例，修改这两页时改用本类。 */
+.tk-chart-grid {
+    display: grid;
+    flex-shrink: 0;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 12px;
+    margin: 0 6px 14px;
+}
+.tk-chart-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+}
+
+/* 抽屉或详情里的标题行：左侧主次信息，右侧操作。 */
+.tk-detail-heading {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    > div {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+    }
+    span {
+        font-size: 12px;
+        color: var(--el-text-color-secondary);
+    }
+}
+
+/* 数据表格统一表头样式。 */
+.tk-data-table {
+    /* 默认保留足够的数据展示区域；页面显式 height 仍可按业务需要覆盖。 */
+    --tk-data-table-min-height: 420px;
+
+    min-height: var(--tk-data-table-min-height);
+    overflow: hidden;
+    border-radius: 8px;
+
+    .el-table__header th.el-table__cell {
+        color: var(--el-text-color-primary);
+        background: var(--el-fill-color-light);
+        font-weight: 600;
+    }
+
+    .el-table__cell {
+        padding: 6px 0;
+    }
+
+    .el-table__row:hover > td.el-table__cell {
+        background: var(--el-color-primary-light-9);
+    }
+
+    /*
+     * 空状态：表体区域居中展示 empty-text。
+     * 覆盖 element.scss 的 absolute+translate，以及 EP 内联宽高。
+     * 勿用 height:100%（空表体高度常为 0，会导致文案不可见）；改用明确 min-height + flex。
+     * 未使用 .tk-data-table 的表格仍走 element.scss 原逻辑。
+     */
+    .el-table__empty-block {
+        position: sticky !important;
+        top: auto !important;
+        right: auto !important;
+        bottom: auto !important;
+        left: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: max(120px, calc(var(--tk-data-table-min-height) - 48px));
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        transform: none !important;
+    }
+
+    .el-table__empty-text {
+        width: auto;
+        max-width: 80%;
+        color: var(--el-text-color-secondary);
+        font-size: 14px;
+        line-height: 1.5;
+        letter-spacing: 0.02em;
+    }
+}
+
+/* 图表或查询占掉上方高度后，列表卡片收缩到剩余空间，分页留在卡片底部。 */
+.tk-fill-card {
+    min-height: 0;
+    > .el-tabs,
+    > .p-b-8px,
+    > .p-t-12px,
+    > .tk-stat-grid,
+    > .tk-card-title,
+    > .el-row,
+    > .el-pagination,
+    > .h-12px,
+    > .h-16px,
+    > .h-20px {
+        flex-shrink: 0;
+    }
+    > .el-table {
+        flex: 1 1 0;
+    }
+}
+
+/* 分页在卡片底部参与正常布局，窄屏换行而不撑宽页面。 */
+.tk-fill-card > .el-pagination,
+.tk-table-panel > .el-pagination {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.tk-data-table.tk-data-table--fill {
+    --tk-data-table-min-height: 0;
+
+    min-height: 0;
+
+    /* 已有明确表高，空表的滚动视图也占满表体，避免空态贴在顶部。 */
+    .el-table__body-wrapper .el-scrollbar__view {
+        height: 100%;
+    }
+}
+.tk-data-table.tk-data-table--embedded {
+    --tk-data-table-min-height: 0;
+    min-height: 0;
+
+    .el-table__empty-block {
+        min-height: 96px;
+    }
+}
+.tk-data-table.tk-data-table--fill .el-table__empty-block {
+    min-height: 100%;
+}
+
+/* 表格组合信息单元格：适用于“字段标签 + 字段值”的多行上下展示结构。 */
+.tk-info-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    padding: 7px 2px;
+}
+
+.tk-info-cell--label-wide {
+    --tk-info-label-width: 76px;
+}
+
+.tk-info-cell--compact {
+    --tk-info-column-gap: 7px;
+    --tk-info-label-width: 30px;
+    gap: 7px;
+    text-align: left;
+}
+
+.tk-info-row {
+    display: flex;
+    align-items: center;
+    gap: var(--tk-info-column-gap, 0);
+    min-width: 0;
+    line-height: 20px;
+}
+
+.tk-info-label {
+    flex: 0 0 var(--tk-info-label-width, 66px);
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+    letter-spacing: 0.2px;
+}
+
+.tk-info-value {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--el-text-color-regular);
+    font-family: var(--el-font-family);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tk-info-primary {
+    color: var(--el-color-primary);
+    font-weight: 600;
+}
+
+.tk-info-content {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 表格长文案单元格：在列宽内换行，不单行省略。 */
+.tk-data-table td.tk-wrap-cell .cell {
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    word-break: break-word;
+}
+
+/* 表格普通主次信息：主值、次值按上下结构展示。 */
+.tk-stack-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.tk-stack-cell > strong {
+    overflow: hidden;
+    max-width: 100%;
+    color: var(--el-text-color-primary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tk-stack-cell > span,
+.tk-stack-cell > small {
+    overflow: hidden;
+    max-width: 100%;
+    color: var(--el-text-color-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+}
+
+/* 表格内键值摘要：给业务用户看“参数名：参数值”，不直接甩 JSON 字符串。 */
+.tk-kv-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.tk-kv-summary__item {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+    line-height: 1.4;
+}
+
+.tk-kv-summary__item > span {
+    flex: none;
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+}
+
+.tk-kv-summary__item > strong {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--el-text-color-primary);
+    font-size: 12px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tk-kv-summary__more {
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+}
+
+.tk-stack-cell--start {
+    align-items: flex-start;
+}
+
+.tk-stack-cell--center {
+    align-items: center;
+    text-align: center;
+}
+
+.tk-stack-cell--metric > strong {
+    font-size: 17px;
+}
+
+.tk-stack-cell--mono > strong,
+.tk-stack-cell--mono > span,
+.tk-stack-cell--mono > small {
+    font-family: Consolas, "Courier New", monospace;
+}
+
+/* 凭证单元格含独立摘要头部，不能与普通标签值行合并。 */
+.tk-credential-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.tk-credential-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.tk-credential-name {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--el-text-color-primary);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tk-credential-row {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+}
+
+.tk-credential-label {
+    flex: 0 0 var(--tk-credential-label-width, 48px);
+}
+
+.tk-credential-copy {
+    min-width: 0;
+    overflow: hidden;
+    padding: 0;
+    color: var(--el-color-primary);
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+
+.tk-credential-text {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--el-text-color-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 表格备注单元格及其文本换行规则。 */
+.tk-remark-cell {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 100%;
+    min-height: 24px;
+    padding: 3px 5px;
+    color: var(--el-text-color-regular);
+
+    &:hover {
+        border-radius: 4px;
+        background: var(--el-fill-color-light);
+    }
+
+    > span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+}
+
+/* 表格标签编辑入口保持紧凑，避免图标按钮撑高行内容。 */
+.tag-add-button {
+    padding: 0 3px;
+}
+
+/* 边框复选框集合：统一行列间距，换行后不再依赖 Element Plus 的横向 margin。 */
+.tk-checkbox-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    > .el-checkbox.is-bordered,
+    > .el-checkbox.is-bordered + .el-checkbox.is-bordered {
+        margin: 0;
+    }
+}
+
+/* 抽屉表单的双列布局，小屏幕自动折叠为单列。 */
+.tk-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
+/* 页内业务标签与内容间距。 */
+.tk-page-tabs {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    margin: 5px 6px 0;
+
+    > .el-tabs__header {
+        margin-bottom: 14px;
+        padding: 0 14px;
+        background: var(--el-bg-color);
+        border: 1px solid var(--el-border-color-lighter);
+        border-radius: 8px;
+    }
+
+    > .el-tabs__content {
+        flex: 1;
+        min-height: 0;
+        overflow: visible;
+
+        > .el-tab-pane {
+            height: 100%;
+        }
+    }
+}
+
+/* 表格操作列（KoiTableActions：页面级 axis + cross，不逐行测高）
+ *   el-table-column.tk-action-column + :width 与组件布局参数同源
+ *   表头居中；cell 按钮左对齐；操作栏左右各 10px
+ * 禁止页面 :deep 覆盖本样式；禁止 link 文本钮。
+ */
+.tk-data-table th.tk-action-column .cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 0;
+}
+
+.tk-data-table td.tk-action-column .cell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 5px 0;
+}
+
+.tk-table-actions {
+    /* 正式 7 色；仅本容器，不改全局 EP 主题 */
+    --tk-action-view: #5f7e8b;
+    --tk-action-edit: #3d7eff;
+    --tk-action-del: #e20b1a;
+    --tk-action-run: #27b93a;
+    --tk-action-ops: #3646ff;
+    --tk-action-link: #1a1a1a;
+    --tk-action-more: #78909c;
+
+    /* 布局由组件按页面级 axis/cross 设 inline-grid；左右各 10px；无容器边框 */
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 3px 10px;
+    vertical-align: middle;
+    background: var(--el-fill-color-lighter);
+    border-radius: 6px;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+
+/* 行级操作上色：不依赖 el-button type */
+@mixin tk-action-button-color($color) {
+    --el-button-bg-color: #{$color};
+    --el-button-border-color: #{$color};
+    --el-button-hover-bg-color: #{$color};
+    --el-button-hover-border-color: #{$color};
+    --el-button-active-bg-color: #{$color};
+    --el-button-active-border-color: #{$color};
+    --el-button-disabled-bg-color: #{$color};
+    --el-button-disabled-border-color: #{$color};
+    --el-button-text-color: #fff;
+    --el-button-hover-text-color: #fff;
+    --el-button-active-text-color: #fff;
+    --el-button-disabled-text-color: #fff;
+}
+
+.tk-table-actions .tk-table-action--view {
+    @include tk-action-button-color(var(--tk-action-view));
+}
+
+.tk-table-actions .tk-table-action--edit {
+    @include tk-action-button-color(var(--tk-action-edit));
+}
+
+.tk-table-actions .tk-table-action--del {
+    @include tk-action-button-color(var(--tk-action-del));
+}
+
+.tk-table-actions .tk-table-action--run {
+    @include tk-action-button-color(var(--tk-action-run));
+}
+
+.tk-table-actions .tk-table-action--ops {
+    @include tk-action-button-color(var(--tk-action-ops));
+}
+
+.tk-table-actions .tk-table-action--link {
+    @include tk-action-button-color(var(--tk-action-link));
+}
+
+.tk-table-actions .tk-table-action--more {
+    @include tk-action-button-color(var(--tk-action-more));
+}
+
+.tk-table-actions .el-button {
+    width: var(--tk-control-size);
+    min-width: var(--tk-control-size);
+    height: var(--tk-control-size);
+    min-height: var(--tk-control-size);
+    margin: 0 !important;
+    padding: 0;
+    border-radius: 4px !important;
+    transition:
+        filter var(--el-transition-duration-fast),
+        transform var(--el-transition-duration-fast);
+}
+
+.tk-table-actions .el-button .el-icon {
+    font-size: var(--tk-icon-size);
+}
+
+.tk-table-actions .el-button:not(.is-disabled):hover {
+    z-index: 1;
+    filter: brightness(0.96);
+    transform: translateY(-1px);
+}
+
+.tk-table-actions .el-button.is-disabled {
+    transform: none;
+}
+
+.tk-table-actions .el-dropdown {
+    display: inline-flex;
+}
+
+/* 抽屉内原始 JSON 详情，长字段允许换行。 */
+.tk-json-block {
+    max-height: 360px;
+    overflow: auto;
+    padding: 14px;
+    color: #d7e5e3;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    background: #263238;
+    border-radius: 6px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.65;
+}
+
+/* 表单中占满双列的字段。 */
+.tk-form-span-2 {
+    grid-column: 1 / -1;
+}
+
+/* 素材路径输入与桌面端目录选择器共用布局。 */
+.tk-material-path-picker {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 8px;
+}
+
+.tk-material-path-picker .el-input {
+    flex: 1;
+}
+
+/* 统一请求等待遮罩：视口正中卡片提示，拦截误操作。 */
+.tk-request-loading.el-loading-mask {
+    z-index: 10000 !important;
+    background: rgba(15, 23, 42, 0.55) !important;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+.tk-request-loading .el-loading-spinner {
+    position: absolute !important;
+    top: 50% !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    margin: 0 !important;
+    width: min(340px, calc(100vw - 48px)) !important;
+    max-width: 340px;
+    padding: 28px 32px 24px;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow:
+        0 18px 48px rgba(15, 23, 42, 0.28),
+        0 0 0 1px rgba(15, 23, 42, 0.06);
+    text-align: center;
+    transform: translate(-50%, -50%) !important;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.tk-request-loading .el-loading-spinner .circular,
+.tk-request-loading .tk-request-loading__ring {
+    display: block;
+    margin: 0 auto;
+    width: 52px;
+    height: 52px;
+}
+
+.tk-request-loading .tk-request-loading__track {
+    stroke: #e8edf5;
+}
+
+.tk-request-loading .tk-request-loading__arc {
+    stroke: var(--el-color-primary, #3d7eff);
+    stroke-dasharray: 80 126;
+    transform-origin: 25px 25px;
+    animation: tk-request-loading-spin 0.9s linear infinite;
+}
+
+.tk-request-loading .el-loading-text {
+    margin: 18px 0 0 !important;
+    color: #0f172a !important;
+    font-family: "KoiFont", "PingFang SC", "Microsoft YaHei", sans-serif !important;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.06em;
+    line-height: 1.45;
+    white-space: nowrap;
+}
+
+.tk-request-loading--danger .tk-request-loading__arc {
+    stroke: var(--tk-action-del, #e20b1a);
+}
+
+.tk-request-loading--danger .el-loading-text {
+    color: #b91c1c !important;
+}
+
+.tk-request-loading--danger .el-loading-spinner {
+    box-shadow:
+        0 18px 48px rgba(226, 11, 26, 0.18),
+        0 0 0 1px rgba(226, 11, 26, 0.12);
+}
+
+@keyframes tk-request-loading-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (width <= 850px) {
+    .tk-chart-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 760px) {
+    .tk-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .tk-form-span-2 {
+        grid-column: auto;
+    }
+}
