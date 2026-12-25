@@ -158,14 +158,20 @@ function inspect(doc) {
 }
 function browserRoute(doc, presetId = doc.active_preset) {
   validate(doc);
-  if (!doc.scenarios.browser_operation) throw Error('模型表缺少 browser_operation 场景');
+  if (!doc.scenarios.browser_operation) throw Error('模型表缺少「浏览器操作」场景（browser_operation）');
   const preset = doc.presets[presetId];
-  if (!preset) throw Error('未知预设：' + presetId);
+  if (!preset) throw Error('未知模型方案：' + presetId);
   const explicit = preset.scenarios?.browser_operation?.tier;
   const tier = explicit ?? preset.default.tier;
   const model = doc.models[tier];
-  if (!model || !model.enabled || model.executor !== 'dsh' || !model.provider?.trim() || !model.model?.trim())
-    throw Error('browser_operation 需要显式分配或继承一个已启用的 DSH 模型');
+  const suffix = '（browser_operation / dsh）';
+  if (!model) throw Error('浏览器操作场景尚未解析到模型：请给该场景显式分配模型，或为当前方案设置默认模型' + suffix);
+  if (!model.enabled) throw Error('浏览器操作场景选中的模型「' + model.label + '」尚未启用，请启用该模型或改选已启用的原生执行器模型' + suffix);
+  if (!model.provider?.trim() || !model.model?.trim()) throw Error('浏览器操作场景选中的模型「' + model.label + '」缺少供应商编号或模型编号，请补全或改选原生执行器模型' + suffix);
+  if (model.executor !== 'dsh') {
+    const executorLabel = { codex: '代码执行器', claude: 'Claude 代码执行器' }[model.executor] ?? model.executor;
+    throw Error('浏览器操作场景已分配模型「' + model.label + '」，但其执行器是「' + executorLabel + '」；浏览器子智能体只能使用原生执行器模型，请改选原生执行器模型或继承原生执行器默认模型' + suffix);
+  }
   return { tier, model, inherited: !explicit };
 }
 module.exports = { parse, validate, compile, inspect, preview, children, browserRoute, MAX_BYTES };

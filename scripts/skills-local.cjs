@@ -8,6 +8,8 @@ const ROOT = path.resolve(__dirname, '..');
 const DEVFLOW = ['axns-devflow', 'axns-devflow-ext-worktree', 'axns-devflow-ext-autopilot', 'axns-devflow-migrate'];
 const HASH = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const samePath = (a, b) => process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+const nodeMajor = value => Number(String(value).replace(/^\s*>=?\s*/, '').match(/^v?(\d+)/)?.[1] ?? 0);
+const nodeSupported = (required, actual) => nodeMajor(actual) >= nodeMajor(required);
 const exists = p => { try { fs.lstatSync(p); return true; } catch (e) { if (e.code === 'ENOENT') return false; throw e; } };
 // Keep directory swaps transactional; tolerate brief filesystem sharing/permission refusals.
 function renameDirectory(from, to) {
@@ -58,7 +60,7 @@ function inventory(dir) {
 }
 function snapshot(root) {
   const names = fs.readdirSync(path.join(root, 'skills')).filter(name => fs.existsSync(path.join(root, 'skills', name, 'SKILL.md'))).sort();
-  return { version: 1, node: fs.readFileSync(path.join(root, '.nvmrc'), 'utf8').trim(),
+  return { version: 1, node: json(path.join(root, 'package.json')).engines.node,
     skills: Object.fromEntries(names.map(name => [name, inventory(path.join(root, 'skills', name))])) };
 }
 function verify(root) {
@@ -175,7 +177,7 @@ function install(root, opts, lock) {
       last_backups: backups, previous_backup_run: prior.last_backup_run || null, last_backup_run: backups.length ? runDir : prior.last_backup_run || null };
     write(path.join(runDir, 'result.json'), { changed, linked, backups, source_head: head });
     write(receiptPath, receipt);
-    return { ok: true, changed, linked, backups, receipt: receiptPath, node_matches: process.version === lock.node, source_head: head, source_dirty: receipt.source_dirty };
+    return { ok: true, changed, linked, backups, receipt: receiptPath, node_matches: nodeSupported(lock.node, process.version), source_head: head, source_dirty: receipt.source_dirty };
   } catch (e) {
     const errors = [];
     for (const restore of undo.reverse()) { try { restore(); } catch (error) { errors.push(error.message); } }
@@ -194,7 +196,7 @@ function check(root, opts, lock) {
     const actual = exists(target) ? inventory(target).sha256 : null;
     return { name, matches: actual === lock.skills[name].sha256, entries: l.entries.map(base => ({ path: path.join(base, name), matches: linkMatches(path.join(base, name), target) })) };
   });
-  const nodeMatches = process.version === lock.node;
+  const nodeMatches = nodeSupported(lock.node, process.version);
   return { ok: nodeMatches && skills.every(s => s.matches && s.entries.every(e => e.matches)), node: process.version, expected_node: lock.node, node_matches: nodeMatches, skills };
 }
 function main(argv) {
@@ -203,7 +205,7 @@ function main(argv) {
   if (opts.action === 'lock') { const lock = snapshot(ROOT); write(path.join(ROOT, 'skills.lock.json'), lock); return { ok: true, skills: Object.keys(lock.skills), validation: '快照已更新；尚需运行 npm run validate' }; }
   const lock = verify(ROOT);
   if (opts.action === 'verify') {
-    if (opts.release && process.version !== lock.node) throw new Error('发布验证需要 Node ' + lock.node);
+    if (opts.release && !nodeSupported(lock.node, process.version)) throw new Error('发布验证需要 Node ' + lock.node + ' 或更高版本');
     if (opts.release && command('git', ['status', '--porcelain', '--untracked-files=all'], ROOT) !== '') throw new Error('发布验证要求干净且已提交的 Git 检出');
     return { ok: true, skills: Object.keys(lock.skills), node: lock.node };
   }

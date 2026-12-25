@@ -16,6 +16,7 @@ function fixture(t) {
     fs.writeFileSync(path.join(root, 'skills', name, 'SKILL.md'), '---\nname: ' + name + '\n---\nContent\n');
   }
   fs.writeFileSync(path.join(root, '.nvmrc'), process.version + '\n');
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ engines: { node: '>=24' } }));
   fs.mkdirSync(home, { recursive: true });
   const lock = snapshot(root);
   fs.writeFileSync(path.join(root, 'skills.lock.json'), JSON.stringify(lock));
@@ -102,12 +103,14 @@ test('source checkout cannot be used as an installation destination', t => {
   const f = fixture(t);
   assert.throws(() => install(f.root, { ...f.opts, entry: path.join(f.root, 'skills') }, f.lock), /源码仓库/);
 });
-test('missing loader links and runtime version drift fail the consistency check', t => {
+test('missing loader links and unsupported Node major fail the consistency check', t => {
   const f = fixture(t); install(f.root, f.opts, f.lock);
   fs.unlinkSync(path.join(f.home, '.dsh/skills', names[0]));
   assert.equal(check(f.root, f.opts, f.lock).ok, false);
-  const result = check(f.root, { ...f.opts, targets: 'agents' }, { ...f.lock, node: 'v0.0.0' });
-  assert.equal(result.node_matches, false); assert.equal(result.ok, false);
+  const future = check(f.root, { ...f.opts, targets: 'agents' }, { ...f.lock, node: '>=99' });
+  assert.equal(future.node_matches, false); assert.equal(future.ok, false);
+  const newer = check(f.root, { ...f.opts, targets: 'agents' }, { ...f.lock, node: '>=0' });
+  assert.equal(newer.node_matches, true); assert.equal(newer.ok, true);
 });
 
 for (const code of ['EPERM', 'EBUSY', 'EACCES']) {

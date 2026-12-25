@@ -11,7 +11,7 @@ flowchart TD
     E -->|发现问题| A
     E -->|验证通过| F[提交 Gitee PR 并合入]
     F --> G[其他电脑检出相同 tag 或完整提交]
-    G --> H[同步技能并检查内容与 Node 版本]
+    G --> H[同步技能并检查内容与 Node 最低版本]
 ```
 
 ## 本机日常更新
@@ -44,7 +44,7 @@ npm run skills:check
 
 ## 发布与其他电脑复用
 
-`skills.lock.json` 锁定仓库所有技能的文件及 SHA-256，文本统一按 LF 计算；生成锁文件只记录快照，不代表已经测试通过。`.nvmrc` 固定验证使用的 Node 版本。修改技能后重新生成锁并运行测试。提交时包含源码、锁文件、安装脚本和测试。
+`skills.lock.json` 锁定仓库所有技能的文件及 SHA-256，文本统一按 LF 计算；生成锁文件只记录快照，不代表已经测试通过。`package.json` 的 `engines.node` 声明最低支持版本，允许使用更高版本运行与验证；`.nvmrc` 指向最新长期支持版，不把运行环境锁死在单一补丁版本。修改技能后重新生成锁并运行测试。提交时包含源码、锁文件、安装脚本和测试。
 
 发布前，在已提交且干净的检出目录运行：
 
@@ -52,7 +52,7 @@ npm run skills:check
 npm run release:check
 ```
 
-该命令检查技能快照、精确 Node 版本、Git 干净状态并执行完整回归。Gitee PR 是源码评审与合入入口。现有 GitHub 工作流在 GitHub PR、main/master 推送和 `skills-v*` tag 上重复验证 Windows/Linux；它仅承担已配置的 GitHub 发布流程，不改变 Gitee 源码的优先级。实际使用验证通过后，可在 Actions 中手动运行 `Validate and publish skills`，选择已提交的分支/版本，填写 `release_tag`（例如 `skills-v2026.11.13.1`）。两套系统检查全部成功后才会为本次精确提交创建 tag 和 GitHub Release；已有 tag 拒绝覆盖。留空则只验证。工作流不会代替平台实机验收，也不会替你提交或推送本机改动。
+该命令检查技能快照、Node 最低版本、Git 干净状态并执行完整回归。Gitee PR 是源码评审与合入入口。现有 GitHub 工作流在 GitHub PR、main/master 推送和 `skills-v*` tag 上重复验证 Windows/Linux；它仅承担已配置的 GitHub 发布流程，不改变 Gitee 源码的优先级。实际使用验证通过后，可在 Actions 中手动运行 `Validate and publish skills`，选择已提交的分支/版本，填写 `release_tag`（例如 `skills-v2026.11.13.1`）。两套系统检查全部成功后才会为本次精确提交创建 tag 和 GitHub Release；已有 tag 拒绝覆盖。留空则只验证。工作流不会代替平台实机验收，也不会替你提交或推送本机改动。
 
 其他电脑首次获取本仓库后，检出你选择的已验证 tag 或完整提交：
 
@@ -60,7 +60,7 @@ npm run release:check
 git clone https://gitee.com/sdtckj/skill-repo.git
 cd skill-repo
 git checkout --detach <已验证tag或完整提交SHA>
-# 按 .nvmrc 安装或切换 Node
+# 按 .nvmrc 准备最新长期支持版 Node
 npm run skills:sync -- --targets agents,codex,dsh
 npm run skills:check -- --targets agents,codex,dsh
 ```
@@ -73,6 +73,6 @@ npm run skills:check -- --targets agents,codex,dsh
 
 DSH 与 Codex 共用中央技能副本，避免各自更新形成版本分叉。Orca 通过 DSH 执行时复用 DSH 的加载入口；Orca 直接执行时，先核实实际执行器支持的技能目录，再用 `--entry "<该执行器的技能目录>"` 建立相同链接，检查也使用该参数。脚本不猜测 Orca 的版本相关目录。
 
-PyCharm 打开源码或业务工作区，项目解释器和运行配置仍由项目管理。此处一致性覆盖本仓库技能内容与 Node 验证基线；Git 版本写入本机收据供对照。DSH/Orca/PyCharm 的安装版本、账号、模型路由、业务项目依赖不会被悄悄复制；跨机使用时分别核对，项目依赖继续使用各项目的锁文件。
+PyCharm 打开源码或业务工作区，项目解释器和运行配置仍由项目管理。此处一致性覆盖本仓库技能内容与 Node 最低版本要求；Git 版本写入本机收据供对照。DSH/Orca/PyCharm 的安装版本、账号、模型路由、业务项目依赖不会被悄悄复制；跨机使用时分别核对，项目依赖继续使用各项目的锁文件。
 
 不要提交 API Key、登录状态、用户目录绝对路径或整份平台私有配置。仓库保留可复用约定，本机收据和备份留在用户目录。

@@ -44,6 +44,22 @@ test('browser resolver reads mode, workflow and subagent route from the browser 
   assert.equal(inherited.tier, 'browser_fixture');
   assert.deepEqual(inherited.executor, { provider: 'fixture', model: 'fixture/browser', reasoning_effort: 'low' });
 });
+
+test('browser resolver explains executor mismatch instead of a missing assignment', t => {
+  const root = temp(t, 'browser-executor-');
+  const doc = projects.read(projects.TEMPLATE);
+  doc.scenarios.browser_operation.browser = { mode: 'subagent' };
+  write(root, doc);
+  assert.throws(() => resolveBrowser(root), /执行器/);
+  doc.presets[doc.active_preset].scenarios = { browser_operation: { tier: 'codex_main' } };
+  write(root, doc);
+  assert.throws(() => resolveBrowser(root), /代码执行器/);
+  doc.presets[doc.active_preset].scenarios.browser_operation.tier = 'deepseek_main';
+  write(root, doc);
+  const resolved = resolveBrowser(root);
+  assert.equal(resolved.tier, 'deepseek_main');
+  assert.equal(resolved.inherited, false);
+});
 test('browser resolver reports unconfigured and rejects invalid scene configurations', t => {
   const root = temp(t, 'browser-invalid-');
   const doc = projects.read(projects.TEMPLATE);

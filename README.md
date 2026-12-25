@@ -12,7 +12,7 @@
 | [axns-devflow](skills/axns-devflow/README.md) | `1.0.0-rc.13` | 不限语言、框架和应用形态的项目开发、修复与任务交接 | 通用开发工作流、目录初始化脚本、阶段提示词、项目与任务模板 |
 | [axns-devflow-migrate](skills/axns-devflow-migrate/SKILL.md) | 迁移工具 | 已在使用 Devflow 的项目升级到当前工作流基线 | 安全迁移步骤、旧协作预设处理、验证和回滚 |
 | [axns-devflow-ext-worktree](skills/axns-devflow-ext-worktree/README.md) | `1.0.0-rc.4` | 项目显式启用后的多任务窗口隔离与协调 | worktree 生命周期、共享登记、修改权校验、项目模型表维护及独立快照 |
-| [axns-devflow-ext-autopilot](skills/axns-devflow-ext-autopilot/README.md) | `1.0.0-rc.18` | 项目显式启用后的任务巡检与调度建议 | 只读判定、配置中心、可选执行层、互斥领取与证据回调 |
+| [axns-devflow-ext-autopilot](skills/axns-devflow-ext-autopilot/README.md) | `1.0.0-rc.19` | 项目显式启用后的任务巡检与调度建议 | 只读判定、配置中心、可选执行层、互斥领取与证据回调 |
 | [axns-devflow-ext-browser-control](skills/axns-devflow-ext-browser-control/README.md) | `1.0.0-rc.1` | DSH Wincu 浏览器控制、视觉验收、目标站对照与本机回归 | 登录交接、只读对照、独立样例及可追溯验收证据 |
 | [dsh-browser-execution](skills/dsh-browser-execution/README.md) | `1.0.0-rc.6` | 按浏览器场景选择 DSH 执行方式 | 从 `browser_operation` 场景读取当前会话、子智能体模型或固定工作流，不另存项目模式 |
 | [axns-ui-img2vue](skills/axns-ui-img2vue/README.md) | `1.0.0-rc.1` | 单图、批量设计图转 Vue 3，或按图修改已有页面 | 页面与组件、多状态整合、素材复用及验证结果；由当前会话模型直接完成 |
@@ -68,7 +68,7 @@ npx skills add axns8888/skill-repo --list
 
 ### 开发机同步脚本（本仓库）
 
-需要本仓库的内容指纹、备份和一致性检查时，从 Gitee 或 GitHub 克隆均可（开发机优先 Gitee），并按 `.nvmrc` 准备 Node：
+需要本仓库的内容指纹、备份和一致性检查时，从 Gitee 或 GitHub 克隆均可（开发机优先 Gitee），并按 `.nvmrc` 准备最新长期支持版 Node：
 
 ```bash
 git clone https://gitee.com/sdtckj/skill-repo.git   # 或 https://github.com/axns8888/skill-repo.git
@@ -152,7 +152,7 @@ npm run skills:check
 
 宝塔技能的内置只读诊断脚本需要 Node.js 22+，SSH 操作按目标环境准备，详见其使用说明。以下依赖用于软著材料生成与截图；开发流程指令为 Markdown，初始化、worktree 协调及 autopilot 判定脚本仅使用 Node.js 内置模块，worktree 模式及 Git 项目身份校验另需 Git；项目运行依赖按目标项目确定。
 
-- 运行脚本需要 Node.js；本仓库验证环境为 Node.js 24.x。
+- 运行脚本需要 Node.js 24 或更高版本；允许使用更新的长期支持版或当前版本。
 - 源程序量统计与配置初始化仅使用 Node.js 内置模块。
 - Word 导出需要 `docx`；自动截图还需要 `playwright` 及可启动的浏览器。
 - 操作手册撰写需要 Agent 读取项目代码；真实页面截图需要已启动、可访问的业务环境和登录信息。

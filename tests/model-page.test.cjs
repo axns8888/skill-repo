@@ -579,6 +579,20 @@ test('subagent browser scene accepts inherited or explicit enabled DSH models',a
   inherited.presets[inherited.active_preset].default.tier='browser_test';
   assert.equal((await running.call('PUT',{doc:inherited,revision:after.revision})).status,200);
 });
+
+test('browser subagent rejects a non-native executor with an actionable Chinese message',async t=>{
+  const root=fixture(t),doc=project.read(project.TEMPLATE),file=put(root,'model-routing.json',doc);
+  const running=await editor(t,root),loaded=(await running.call()).body,original=fs.readFileSync(file);
+  loaded.doc.scenarios.browser_operation.browser={mode:'subagent'};
+  (loaded.doc.presets[loaded.doc.active_preset].scenarios??={}).browser_operation={tier:'codex_main'};
+  const rejected=await running.call('PUT',{doc:loaded.doc,revision:loaded.revision});
+  assert.equal(rejected.status,400);
+  assert.match(rejected.body.error,/代码执行器/);
+  assert.deepEqual(fs.readFileSync(file),original);
+  loaded.doc.presets[loaded.doc.active_preset].scenarios.browser_operation={tier:'deepseek_main'};
+  const saved=await running.call('PUT',{doc:loaded.doc,revision:loaded.revision});
+  assert.equal(saved.status,200,saved.body.error);
+});
 test('project status summarizes saved browser mode and route',()=>{
   const p=pageDraft(project.read(project.TEMPLATE));
   assert.match(p.run('browserSummary()'),/当前会话直接操作/);

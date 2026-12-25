@@ -43,4 +43,4 @@ metadata:
 3. 运行 `npm run skills:lock` 更新所有技能的内容快照，再运行 `npm run validate` 完成仓库检查。验证结果写回 README 后如改变技能文件，需再次更新快照并核验。
 4. 按 [本地开发与跨电脑复用](local-development.md) 的流程处理后续同步与发布。源码版本更新不自动安装、不自动创建 tag，也不自动远程发布。
 
-`skills.lock.json` 的顶层 `version` 是锁文件格式版本，其 SHA-256 标识具体文件内容；两者均不替代技能版本。Node 版本描述运行环境。现有 `skills-vYYYY.MM.DD.N` 仓库 tag 标识一批已验证的源码提交，可以同时包含多个不同版本的技能；无需为本次技能版本规范更改仓库 tag 格式。
+`skills.lock.json` 的顶层 `version` 是锁文件格式版本，其 SHA-256 标识具体文件内容；两者均不替代技能版本。`node` 字段描述最低支持版本，允许更高版本运行与验证。现有 `skills-vYYYY.MM.DD.N` 仓库 tag 标识一批已验证的源码提交，可以同时包含多个不同版本的技能；无需为本次技能版本规范更改仓库 tag 格式。

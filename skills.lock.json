@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "node": "v24.21.0",
+  "node": ">=24",
   "skills": {
     "axns-config-dsh-multica-runtime": {
       "sha256": "88c2c8aa9ea98cf5cd13efcc3e1d77fd79f1119c02777742922f489ed88d40cd",
@@ -132,10 +132,10 @@
       }
     },
     "axns-devflow-ext-autopilot": {
-      "sha256": "2cb2e1751c2a9f35d2dcf1ff6a279291ad7d7719fba28ff0f726822bf18d9f33",
+      "sha256": "dfce841553dc6cb91eed3beaa049bbfd4d7fa248db183031b2deac7a5fbe4a79",
       "files": {
-        "README.md": "bda58e22b9e7c4df1905640ccc5e1bb0beae6d16a07601b767f6bbc831c75c68",
-        "SKILL.md": "baca8ea295a20ac1de69a9c7934da52e7465881b7b1b728d60adf20e74cbe238",
+        "README.md": "7f20c6c5429fb9af3c1ead31c7a830a0f92e17cff24eec45a02aa84fb5e2cab5",
+        "SKILL.md": "e5d32cad16f9ccbf135d0065f591d07d0a55ebdb79ee94c5825b16beb15111c6",
         "evals/execution-modes.json": "ca822d6881406f82c0ddb9a8e902589566a108bde715df39c69f353961d2bc9f",
         "evals/model-page.json": "0660e32ea16f41918662e342b85fe93260b120fb422ca2e324fb16ae9da90b21",
         "references/config.md": "f39bc3eabcc0ba4d988d7cf4a2f140a249ff8372857c46cd187a6a9ed5c72e04",
@@ -145,7 +145,7 @@
         "references/execution-plan.example.json": "635015fce4621489fc36646a07722a043997273417ef40ad1043427376f6ee61",
         "references/execution.md": "22317a81847e419f661da7770c5ea195ee8adfae763ad4eedbecc65d8b18722b",
         "references/launch-controls.md": "adeabcd95871fa9472570ceee7caaf04d56f35a5bb8eded64988069d0cc22222",
-        "references/model-page.html": "235f19bcebb4134e75e94eb6c6e0b8d236c065dde8fef606a9b22991de58106a",
+        "references/model-page.html": "17d2cee2a4070e560970e50c3c181d4e0130f05b5a844bc2df3ddeb7f815d72c",
         "references/platforms.md": "1b9d83129d696e9a185078237e9a328782eb20b8681aa387a0b4cd4abd0e2195",
         "references/protocol.md": "e0bd98bcc25f9024f159df89e1f17cbdd5d566cd1fb63b1c44128ccf85e78b56",
         "scripts/adapters/command.cjs": "50c63a2a6cd67f2ae35276f8c0de60fb0d3710fe9b1315150eb840ab0e548bd7",
@@ -169,7 +169,7 @@
         "scripts/lib/dsh-context.cjs": "06441d87a8c030276b6db88ab212142d601cb2e162de42cbc8b8181771215f78",
         "scripts/lib/dsh-scenes.cjs": "6f6efb0529e8f2aaf912efe53ce285422d6c85388b22dc4ff9b794fd1da3bdfc",
         "scripts/lib/launch-policy.cjs": "8a35b4e1709a87b9a8fc97a58171b292196fc1c61f3d0d315a57d4c8153ce8f9",
-        "scripts/lib/model-config.cjs": "63dfd4ffcce24b97a17aa2deb4f126419582900453e6a033d774c362e9ce2f59",
+        "scripts/lib/model-config.cjs": "70ae176d2390aface24ea7db643b43a2d08a190d49acf7b8f0dace8fbbe3b3c5",
         "scripts/lib/plan.cjs": "7fe53200b5f3927a3c9de551fded147805c804c2b5e929eb054ab9dbd7934816",
         "scripts/lib/process-lock.cjs": "0526517a194417667b9cf1a67bd95d2f47db162ba7e73959f3279d3df1604a90",
         "scripts/lib/runtime.cjs": "4728f3b3fb3fc3609b4780c04df926de3a0e091cb8e901c7adb8de71200e9232",

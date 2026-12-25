@@ -334,6 +334,7 @@ function browserSummary(){
   if(config.mode==='subagent'){
     const route=browserModelRoute(),model=route.model;
     if(!model)return label+'（模型未分配）';
+    if(!model.enabled||model.executor!=='dsh'||!model.provider?.trim()||!model.model?.trim())return label+'（不可用：需要已启用的原生执行器模型）';
     return label+'（'+(route.inherited?'继承默认模型':'显式分配')+'）：'+model.label+'（'+model.provider+' / '+model.model+'）';
   }
   return label+'（当前会话模型）';
@@ -347,9 +348,11 @@ function renderBrowserScene(){
   const route=browserModelRoute(),model=route.model;
   let statusText=mode==='direct'?'当前会话直接操作；该场景不读取模型分配。':mode==='workflow'?'固定工作流：'+(config.workflow||'未填写'):'尚未解析到模型。';
   if(mode==='subagent'){
-    if(!model)statusText='browser_operation 没有可解析的模型。请检查活动方案默认模型或场景分配。';
-    else if(!model.enabled||model.executor!=='dsh'||!model.provider?.trim()||!model.model?.trim())statusText='browser_operation 解析到的模型未启用或不是 DSH 执行器，请检查场景分配或活动方案默认模型。';
-    else statusText=(route.inherited?'继承默认模型：':'子智能体模型：')+model.label+' · '+model.provider+' / '+model.model+(model.reasoning?' · '+model.reasoning:'');
+    if(!model)statusText='浏览器操作场景还没有可解析的模型：请给该场景显式分配模型，或设置当前方案的默认模型。';
+    else if(!model.enabled)statusText='浏览器操作场景选中的模型「'+model.label+'」尚未启用，请启用它或改选已启用的原生执行器模型。';
+    else if(model.executor!=='dsh')statusText='浏览器操作场景选中的模型「'+model.label+'」不是原生执行器模型，浏览器子智能体无法使用；请改选原生执行器模型。';
+    else if(!model.provider?.trim()||!model.model?.trim())statusText='浏览器操作场景选中的模型「'+model.label+'」缺少供应商编号或模型编号，请补全后再保存。';
+    else statusText=(route.inherited?'继承默认模型：':'子智能体模型：')+model.label+'（'+model.provider+' / '+model.model+(model.reasoning?' · '+model.reasoning:'')+'）';
   }
   $('browserSceneStatus').textContent=statusText;
 }
@@ -454,7 +457,7 @@ function render(renamed) {
   for(const [id,s] of Object.entries(doc.scenarios).sort(([a],[b])=>(REQUIRED.includes(a)?REQUIRED.indexOf(a):100)-(REQUIRED.includes(b)?REQUIRED.indexOf(b):100))) {
     const own=preset.scenarios?.[id],selection={...preset.default,...own},m=doc.models[selection.tier],tr=node('tr');tr.dataset.scenario=id;
     const td=node('td');td.append(input(s.label,v=>s.label=v,id+' 场景名称'));if(REQUIRED.includes(id)){const badge=node('span','必备场景');badge.className='required';td.append(badge);}tr.append(td,idCell('scenarios',id,REQUIRED.includes(id)));
-    const route=node('td');route.append(select([['inherit','继承默认模型 · '+matchText(doc.models[preset.default.tier],s)],...modelOptions(own?.tier).map(([modelId,label])=>[modelId,label+' · '+matchText(doc.models[modelId],s)])],own?.tier??'inherit',v=>{const choice=(preset.scenarios??={})[id]??={};if(v==='inherit')delete choice.tier;else choice.tier=v;if(doc.models[v==='inherit'?preset.default.tier:v]?.executor!=='dsh')delete choice.team;changed();render();},id+' 分配模型'));route.append(node('small','当前：'+modelText(m)+' · 推理 '+(m?.reasoning||'原生')));const match=node('small',(s.required_capabilities?.length?'要求：'+s.required_capabilities.map(id=>capabilityLabels[id]).join('、')+' · ':'')+matchText(m,s));match.className='capability-note'+(missingCapabilities(m,s).length?' pending':'');route.append(match);tr.append(route);
+    const route=node('td'),bn=m=>id==='browser_operation'&&!(m?.enabled&&m.executor==='dsh'&&m.provider?.trim()&&m.model?.trim())?'（不适用于浏览器操作：需已启用的原生执行器模型）':'';route.append(select([['inherit','继承默认模型 · '+matchText(doc.models[preset.default.tier],s)+bn(doc.models[preset.default.tier])],...modelOptions(own?.tier).map(([modelId,label])=>[modelId,label+' · '+matchText(doc.models[modelId],s)+bn(doc.models[modelId])])],own?.tier??'inherit',v=>{const choice=(preset.scenarios??={})[id]??={};if(v==='inherit')delete choice.tier;else choice.tier=v;if(doc.models[v==='inherit'?preset.default.tier:v]?.executor!=='dsh')delete choice.team;changed();render();},id+' 分配模型'));route.append(node('small','当前：'+modelText(m)+' · 推理 '+(m?.reasoning||'原生')));const match=node('small',(s.required_capabilities?.length?'要求：'+s.required_capabilities.map(id=>capabilityLabels[id]).join('、')+' · ':'')+matchText(m,s));match.className='capability-note'+(missingCapabilities(m,s).length?' pending':'');route.append(match);tr.append(route);
     const detail=detailsRow('scenarios',id,4,'编辑使用边界',content=>{
       const desc=node('textarea');desc.value=s.description??'';desc.rows=3;desc.setAttribute('aria-label',id+' 使用边界');desc.addEventListener('input',()=>{s.description=desc.value;changed();});content.append(field('使用边界',desc,true));content.append(capabilityField('能力要求',capabilityControls(s,'required_capabilities',Object.keys(capabilityLabels),id+' 能力要求')));const requirements=node('p','搜索能力取决于模型与开发工具的组合；待确认只表示模型配置未声明，不阻止分配。');requirements.className='note';content.append(requirements);
     });tr.append(detail.td);scenes.append(tr,detail.row);
