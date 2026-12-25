@@ -1,7 +1,7 @@
 use crate::domain::{ProjectSavePayload, SavePayload};
 use crate::repo;
 use crate::repo::file_repo::{data_dir, list_backups};
-use crate::service::{config_service, host_service, project_service, template_service};
+use crate::service::{config_service, profile_service, project_service, template_service};
 use axum::extract::{Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::middleware::Next;
@@ -10,6 +10,7 @@ use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tauri::AppHandle;
 use tokio::sync::oneshot;
@@ -115,40 +116,42 @@ async fn live_snapshot(State(_state): State<HttpState>, Json(payload): Json<crat
 }
 
 #[derive(Debug, Deserialize)]
-struct HostSaveRequest {
+struct ProfileSaveRequest {
   id: String,
   name: String,
   #[serde(default)]
   description: String,
   #[serde(default)]
+  hosts: Vec<String>,
+  #[serde(default)]
   config: Option<Value>,
 }
 
 #[derive(Debug, Deserialize)]
-struct HostApplyRequest {
+struct ProfileApplyRequest {
   id: String,
   #[serde(default)]
   revision: String,
 }
 
-async fn get_hosts(State(state): State<HttpState>) -> Response {
-  to_response(host_service::host_list(state.app))
+async fn get_profiles(State(state): State<HttpState>, axum::extract::Query(query): axum::extract::Query<HashMap<String, String>>) -> Response {
+  to_response(profile_service::profile_list(state.app, query.get("host").cloned()))
 }
 
-async fn get_host(State(state): State<HttpState>, Json(payload): Json<NameRequest>) -> Response {
-  to_response(host_service::host_get(state.app, payload.name))
+async fn get_profile(State(state): State<HttpState>, Json(payload): Json<NameRequest>) -> Response {
+  to_response(profile_service::profile_get(state.app, payload.name))
 }
 
-async fn put_host(State(state): State<HttpState>, Json(payload): Json<HostSaveRequest>) -> Response {
-  to_response(host_service::host_save(state.app, payload.id, payload.name, payload.description, payload.config))
+async fn put_profile(State(state): State<HttpState>, Json(payload): Json<ProfileSaveRequest>) -> Response {
+  to_response(profile_service::profile_save(state.app, payload.id, payload.name, payload.description, payload.hosts, payload.config))
 }
 
-async fn apply_host(State(state): State<HttpState>, Json(payload): Json<HostApplyRequest>) -> Response {
-  to_response(host_service::host_apply(state.app, payload.id, payload.revision))
+async fn apply_profile(State(state): State<HttpState>, Json(payload): Json<ProfileApplyRequest>) -> Response {
+  to_response(profile_service::profile_apply(state.app, payload.id, payload.revision))
 }
 
-async fn delete_host(State(state): State<HttpState>, Json(payload): Json<NameRequest>) -> Response {
-  to_response(host_service::host_delete(state.app, payload.name))
+async fn delete_profile(State(state): State<HttpState>, Json(payload): Json<NameRequest>) -> Response {
+  to_response(profile_service::profile_delete(state.app, payload.name))
 }
 
 async fn shutdown(State(state): State<HttpState>) -> Response {
@@ -170,11 +173,11 @@ pub fn router(state: HttpState) -> Router {
     .route("/api/backups", get(get_backups))
     .route("/api/backups/restore", post(restore_backup))
     .route("/api/live-snapshot", post(live_snapshot))
-    .route("/api/hosts", get(get_hosts))
-    .route("/api/hosts/get", post(get_host))
-    .route("/api/hosts/save", put(put_host))
-    .route("/api/hosts/apply", post(apply_host))
-    .route("/api/hosts/delete", post(delete_host))
+    .route("/api/profiles", get(get_profiles))
+    .route("/api/profiles/get", post(get_profile))
+    .route("/api/profiles/save", put(put_profile))
+    .route("/api/profiles/apply", post(apply_profile))
+    .route("/api/profiles/delete", post(delete_profile))
     .layer(axum::middleware::from_fn_with_state(state.clone(), auth))
     )
     .layer(axum::middleware::from_fn(cors))

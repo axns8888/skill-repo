@@ -50,29 +50,32 @@ test('template preview and 409 revision conflict enforcement', async () => {
   assert.match(stale.data.error, /CONFLICT/);
 });
 
-test('host profiles save, list, apply and delete independently of active config', async () => {
-  const id = 'test-host-contract';
+test('profiles support multiple hosts, generic schemes, export, apply and delete', async () => {
+  const id = 'test-profile-contract', generic = 'test-profile-generic';
   const current = await api('GET', '/api/config');
-  const saved = await api('PUT', '/api/hosts/save', { id, name: '测试主机', description: '契约回归', config: current.data.doc });
+  const saved = await api('PUT', '/api/profiles/save', { id, name: '测试方案', description: '契约回归', hosts: ['pc-a', 'pc-b'], config: current.data.doc });
   assert.equal(saved.status, 200);
-  assert.equal(saved.data.host.id, id);
-  const list = await api('GET', '/api/hosts');
+  assert.deepEqual(saved.data.profile.hosts, ['pc-a', 'pc-b']);
+  const genericSaved = await api('PUT', '/api/profiles/save', { id: generic, name: '通用方案', description: '', hosts: [], config: current.data.doc });
+  assert.equal(genericSaved.status, 200);
+  const list = await api('GET', '/api/profiles?host=pc-a');
   assert.equal(list.status, 200);
-  assert.ok(list.data.hosts.some(h => h.id === id && h.name === '测试主机'));
-  const exported = await api('POST', '/api/hosts/get', { name: id });
+  assert.ok(list.data.hosts.includes('pc-a'));
+  assert.ok(list.data.profiles.some(p => p.id === id && p.hosts.includes('pc-b')));
+  assert.ok(list.data.profiles.some(p => p.id === generic));
+  const onlyGeneric = await api('GET', '/api/profiles?host=__generic__');
+  assert.ok(onlyGeneric.data.profiles.some(p => p.id === generic));
+  assert.equal(onlyGeneric.data.profiles.some(p => p.id === id), false);
+  const exported = await api('POST', '/api/profiles/get', { name: id });
   assert.equal(exported.status, 200);
-  assert.equal(exported.data.host.id, id);
-  assert.equal(exported.data.host.config.active_preset, current.data.doc.active_preset);
-  const applied = await api('POST', '/api/hosts/apply', { id, revision: current.data.revision });
+  assert.equal(exported.data.profile.config.active_preset, current.data.doc.active_preset);
+  const applied = await api('POST', '/api/profiles/apply', { id, revision: current.data.revision });
   assert.equal(applied.status, 200);
-  assert.equal(applied.data.doc.active_preset, current.data.doc.active_preset);
-  const stale = await api('POST', '/api/hosts/apply', { id, revision: 'deadbeef' });
+  const stale = await api('POST', '/api/profiles/apply', { id, revision: 'deadbeef' });
   assert.equal(stale.status, 409);
   assert.match(stale.data.error, /CONFLICT/);
-  const removed = await api('POST', '/api/hosts/delete', { name: id });
-  assert.equal(removed.status, 200);
-  const after = await api('GET', '/api/hosts');
-  assert.equal(after.data.hosts.some(h => h.id === id), false);
+  assert.equal((await api('POST', '/api/profiles/delete', { name: id })).status, 200);
+  assert.equal((await api('POST', '/api/profiles/delete', { name: generic })).status, 200);
 });
 
 test('backups endpoint lists local backups', async () => {

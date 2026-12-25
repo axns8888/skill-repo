@@ -1,8 +1,8 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { configApi, hostApi, ApiError } from '@/api/client';
+import { configApi, profileApi, ApiError } from '@/api/client';
 import { validate as validateDoc } from '@/lib/config-engine';
-import type { ConfigState, HostProfileSummary, ModelConfig, TemplatePreview } from '@/types/config';
+import type { ConfigState, ProfileSummary, ModelConfig, TemplatePreview } from '@/types/config';
 
 export const useConfigStore = defineStore('config', () => {
   const state = ref<ConfigState | null>(null);
@@ -11,8 +11,8 @@ export const useConfigStore = defineStore('config', () => {
   const dirty = ref(false);
   const conflict = ref(false);
   const busy = ref(false);
-  const hosts = ref<HostProfileSummary[]>([]);
-  const hostFilter = ref('');
+  const profiles = ref<ProfileSummary[]>([]);
+  const knownHosts = ref<string[]>([]);
   const status = ref({ text: '', kind: 'info' as 'info' | 'success' | 'warning' | 'error' });
 
   const toast = (text: string, kind: 'info' | 'success' | 'warning' | 'error' = 'info') => { status.value = { text, kind }; };
@@ -71,49 +71,50 @@ export const useConfigStore = defineStore('config', () => {
   async function restoreBackup(name: string) { applyState(await configApi.restoreBackup(name)); toast('已恢复备份 ' + name, 'success'); }
   async function resetBaseline() { applyState(await configApi.resetBaseline()); toast('已恢复初始基线', 'success'); }
   async function liveSnapshot(url: string, liveToken: string) { applyState(await configApi.liveSnapshot(url, liveToken)); toast('已读取 19321 当前配置与项目状态（只读）', 'success'); }
-  async function loadHosts() {
-    try { hosts.value = (await hostApi.list()).hosts; }
-    catch (e) { toast('主机档案加载失败：' + (e as Error).message, 'error'); }
+  async function loadProfiles(host?: string) {
+    try { const result = await profileApi.list(host ?? undefined); profiles.value = result.profiles; knownHosts.value = result.hosts; }
+    catch (e) { toast('配置方案加载失败：' + (e as Error).message, 'error'); }
   }
-  async function saveHost(id: string, name: string, description: string) {
+  async function saveProfile(id: string, name: string, description: string, hosts: string[]) {
     if (!doc.value) return;
-    try { await hostApi.save(id, name, description, doc.value); await loadHosts(); toast('已保存主机档案 ' + name + '（' + id + '）', 'success'); }
-    catch (e) { toast('保存主机档案失败：' + (e as Error).message, 'error'); }
+    try { await profileApi.save(id, name, description, hosts, doc.value); await loadProfiles(); toast('已保存配置方案 ' + name + '（' + id + '）', 'success'); }
+    catch (e) { toast('保存配置方案失败：' + (e as Error).message, 'error'); }
   }
-  async function applyHost(id: string) {
+  async function applyProfile(id: string) {
     busy.value = true;
-    try { applyState(await hostApi.apply(id, revision.value)); toast('已套用主机档案 ' + id + '，旧配置已自动备份', 'success'); }
-    catch (e) { if (e instanceof ApiError && e.status === 409) conflict.value = true; toast('套用主机档案失败：' + (e as Error).message, 'error'); }
+    try { applyState(await profileApi.apply(id, revision.value)); toast('已套用配置方案 ' + id + '，旧配置已自动备份', 'success'); }
+    catch (e) { if (e instanceof ApiError && e.status === 409) conflict.value = true; toast('套用配置方案失败：' + (e as Error).message, 'error'); }
     finally { busy.value = false; }
   }
-  async function deleteHost(id: string) {
-    try { await hostApi.remove(id); await loadHosts(); toast('已删除主机档案 ' + id, 'success'); }
-    catch (e) { toast('删除主机档案失败：' + (e as Error).message, 'error'); }
+  async function deleteProfile(id: string) {
+    try { await profileApi.remove(id); await loadProfiles(); toast('已删除配置方案 ' + id, 'success'); }
+    catch (e) { toast('删除配置方案失败：' + (e as Error).message, 'error'); }
   }
-  async function exportHost(id: string) {
+  async function exportProfile(id: string) {
     try {
-      const { host } = await hostApi.get(id);
-      const blob = new Blob([JSON.stringify(host, null, 2) + '\n'], { type: 'application/json' });
+      const { profile } = await profileApi.get(id);
+      const blob = new Blob([JSON.stringify(profile, null, 2) + '\n'], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = host.id + '.json'; a.click();
+      a.href = url; a.download = profile.id + '.json'; a.click();
       URL.revokeObjectURL(url);
-      toast('已导出主机档案 ' + id + '，可复制到目标主机导入', 'success');
-    } catch (e) { toast('导出主机档案失败：' + (e as Error).message, 'error'); }
+      toast('已导出配置方案 ' + id + '，可复制到目标主机导入', 'success');
+    } catch (e) { toast('导出配置方案失败：' + (e as Error).message, 'error'); }
   }
-  async function importHostFile(file: File) {
+  async function importProfileFile(file: File) {
     try {
-      if (file.size > 128 * 1024) throw Error('主机档案超过128 KiB');
+      if (file.size > 128 * 1024) throw Error('配置方案超过128 KiB');
       const profile = JSON.parse(await file.text());
       const id = String(profile?.id ?? ''), name = String(profile?.name ?? ''), description = String(profile?.description ?? '');
-      if (!/^[a-z][a-z0-9_-]{0,63}$/.test(id) || !name.trim() || !profile?.config) throw Error('主机档案缺少有效的编号、名称或配置');
-      await hostApi.save(id, name.trim(), description, profile.config);
-      await loadHosts();
-      toast('已导入主机档案 ' + name + '（' + id + '），点「套用」即可在目标主机启用', 'success');
-    } catch (e) { toast('导入主机档案失败：' + (e as Error).message, 'error'); }
+      const hosts = Array.isArray(profile?.hosts) ? profile.hosts.map((v: unknown) => String(v ?? '').trim()).filter(Boolean) : [];
+      if (!/^[a-z][a-z0-9_-]{0,63}$/.test(id) || !name.trim() || !profile?.config) throw Error('配置方案缺少有效的编号、名称或配置');
+      await profileApi.save(id, name.trim(), description, hosts, profile.config);
+      await loadProfiles();
+      toast('已导入配置方案 ' + name + '（' + id + '），点「套用」即可启用', 'success');
+    } catch (e) { toast('导入配置方案失败：' + (e as Error).message, 'error'); }
   }
   function applyLive(next: ConfigState) { applyState(next); }
-  return { state, doc, revision, dirty, conflict, busy, status, toast, activePreset, models, scenarios, presets, hosts, hostFilter, applyLive,
+  return { state, doc, revision, dirty, conflict, busy, status, toast, activePreset, models, scenarios, presets, profiles, knownHosts, loadProfiles, applyLive,
     load, mutate, replaceDraft, save, saveProject, templatePreview, templateApply, templateRecord, restoreBackup, resetBaseline, liveSnapshot,
-    loadHosts, saveHost, applyHost, deleteHost, exportHost, importHostFile };
+    saveProfile, applyProfile, deleteProfile, exportProfile, importProfileFile };
 });

@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { ConfigState, HostProfile, HostProfileSummary, ModelConfig, ProjectSettings, TemplatePreview } from '@/types/config';
+import type { ConfigState, ProfileEntry, ProfileSummary, ModelConfig, ProjectSettings, TemplatePreview } from '@/types/config';
 
 let baseUrl = '';
 let token = '';
@@ -50,12 +50,12 @@ export const configApi = {
     request<ConfigState>('POST', '/api/live-snapshot', { url, token: liveToken })
 };
 
-export const hostApi = {
-  list: () => request<{ hosts: HostProfileSummary[] }>('GET', '/api/hosts'),
-  get: (id: string) => request<{ host: HostProfile }>('POST', '/api/hosts/get', { name: id }),
-  save: (id: string, name: string, description: string, config?: ModelConfig) =>
-    request<{ host: HostProfileSummary }>('PUT', '/api/hosts/save', { id, name, description, config }),
+export const profileApi = {
+  list: (host?: string) => request<{ profiles: ProfileSummary[]; hosts: string[] }>('GET', '/api/profiles' + (host ? '?host=' + encodeURIComponent(host) : '')),
+  get: (id: string) => request<{ profile: ProfileEntry }>('POST', '/api/profiles/get', { name: id }),
+  save: (id: string, name: string, description: string, hosts: string[], config?: ModelConfig) =>
+    request<{ profile: ProfileSummary }>('PUT', '/api/profiles/save', { id, name, description, hosts, config }),
   apply: (id: string, revision: string) =>
-    request<ConfigState>('POST', '/api/hosts/apply', { id, revision }),
-  remove: (id: string) => request<{ ok: boolean }>('POST', '/api/hosts/delete', { name: id })
+    request<ConfigState>('POST', '/api/profiles/apply', { id, revision }),
+  remove: (id: string) => request<{ ok: boolean }>('POST', '/api/profiles/delete', { name: id })
 };

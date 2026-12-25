@@ -4,10 +4,11 @@ export interface TeamPolicy {
   max_members?: number;
   worktree?: boolean;
 }
-export interface HostProfileSummary {
+export interface ProfileSummary {
   id: string;
   name: string;
   description: string;
+  hosts: string[];
   updated_at: string;
   active_preset: string;
   models_count: number;
@@ -15,7 +16,7 @@ export interface HostProfileSummary {
   presets_count: number;
 }
 
-export interface HostProfile extends HostProfileSummary {
+export interface ProfileEntry extends ProfileSummary {
   config: ModelConfig;
 }
 

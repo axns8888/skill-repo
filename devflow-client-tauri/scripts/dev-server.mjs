@@ -10,18 +10,31 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataDir = path.join(root, 'data');
 const backupsDir = path.join(dataDir, 'backups');
 const templateDir = path.join(dataDir, 'templates');
-const hostsDir = path.join(dataDir, 'hosts');
+const oldHostsDir = path.join(dataDir, 'hosts');
+const profilesDir = path.join(dataDir, 'profiles');
 const working = path.join(dataDir, 'model-routing.json');
 const baseline = path.join(dataDir, 'baseline.json');
 const projectFile = path.join(dataDir, 'project-state.json');
 const hash = text => createHash('sha256').update(text).digest('hex');
 const REQUIRED = ['planning', 'implementation', 'simple_execution'];
 fs.mkdirSync(backupsDir, { recursive: true });
-fs.mkdirSync(hostsDir, { recursive: true });
-const VALID_HOST = /^[a-z][a-z0-9_-]{0,63}$/;
-const hostFile = id => { if (!VALID_HOST.test(id)) throw Error('主机编号需要以小写字母开头，仅含小写字母、数字、下划线或连字符'); return path.join(hostsDir, id + '.json'); };
-const hostSummary = p => ({ id: p.id, name: p.name, description: p.description, updated_at: p.updated_at, active_preset: p.config.active_preset, models_count: Object.keys(p.config.models).length, scenarios_count: Object.keys(p.config.scenarios).length, presets_count: Object.keys(p.config.presets).length });
-const loadHost = id => { const profile = JSON.parse(fs.readFileSync(hostFile(id), 'utf8')); if (profile.id !== id) throw Error('主机档案编号与文件名不一致'); validateDoc(profile.config); return profile; };
+fs.mkdirSync(profilesDir, { recursive: true });
+const VALID_PROFILE = /^[a-z][a-z0-9_-]{0,63}$/;
+const profileFile = id => { if (!VALID_PROFILE.test(id)) throw Error('方案编号需要以小写字母开头，仅含小写字母、数字、下划线或连字符'); return path.join(profilesDir, id + '.json'); };
+const profileSummary = p => ({ id: p.id, name: p.name, description: p.description, hosts: p.hosts ?? [], updated_at: p.updated_at, active_preset: p.config.active_preset, models_count: Object.keys(p.config.models).length, scenarios_count: Object.keys(p.config.scenarios).length, presets_count: Object.keys(p.config.presets).length });
+const loadProfile = id => { const profile = JSON.parse(fs.readFileSync(profileFile(id), 'utf8')); if (profile.id !== id) throw Error('方案档案编号与文件名不一致'); validateDoc(profile.config); return profile; };
+const validHosts = hosts => { if (!Array.isArray(hosts) || hosts.length > 32) throw Error('主机标签列表无效'); const unique = new Set(); for (const raw of hosts) { const h = String(raw ?? '').trim(); if (!h || h.length > 64 || /[,/\\]/.test(h)) throw Error('主机标签无效'); unique.add(h); } return [...unique]; };
+function migrateHosts() {
+  if (!fs.existsSync(oldHostsDir)) return;
+  for (const name of fs.readdirSync(oldHostsDir).filter(n => n.endsWith('.json'))) {
+    const id = name.slice(0, -5);
+    if (!VALID_PROFILE.test(id) || fs.existsSync(profileFile(id))) continue;
+    const old = JSON.parse(fs.readFileSync(path.join(oldHostsDir, name), 'utf8'));
+    validateDoc(old.config);
+    writeJson(profileFile(id), { id, name: old.name ?? id, description: old.description ?? '', hosts: [id], updated_at: old.updated_at ?? new Date().toISOString(), config: old.config });
+  }
+  fs.renameSync(oldHostsDir, path.join(dataDir, 'hosts-migrated-' + new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)));
+}
 
 const readJson = (file, fallback = null) => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : fallback;
 const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
@@ -137,25 +150,32 @@ const server = http.createServer(async (req, res) => {
       validateDoc(data.doc);
       return send(200, data);
     }
-    if (p === '/api/hosts' && req.method === 'GET') return send(200, { hosts: fs.readdirSync(hostsDir).filter(n => n.endsWith('.json')).map(n => hostSummary(loadHost(n.slice(0, -5)))).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)) || a.id.localeCompare(b.id)) });
-    if (p === '/api/hosts/get' && req.method === 'POST') return send(200, { host: loadHost(String(payload.name ?? '')) });
-    if (p === '/api/hosts/save' && req.method === 'PUT') {
-      const id = String(payload.id ?? ''), name = String(payload.name ?? '').trim(), description = String(payload.description ?? '');
-      const file = hostFile(id);
-      if (!name || name.length > 128) throw Error('主机显示名称无效');
-      if (description.length > 500) throw Error('主机说明不能超过500字');
-      const config = payload.config ?? state().doc; validateDoc(config);
-      const profile = { id, name, description, updated_at: new Date().toISOString(), config };
-      writeJson(file, profile); return send(200, { host: hostSummary(profile) });
+    migrateHosts();
+    if (p === '/api/profiles' && req.method === 'GET') {
+      const all = fs.readdirSync(profilesDir).filter(n => n.endsWith('.json')).map(n => loadProfile(n.slice(0, -5)));
+      const hosts = [...new Set(all.flatMap(x => x.hosts ?? []))].sort();
+      const filter = url.searchParams.get('host')?.trim() ?? '';
+      const filtered = all.filter(x => !filter || filter === '__generic__' ? (filter === '__generic__' ? !(x.hosts ?? []).length : true) : !(x.hosts ?? []).length || (x.hosts ?? []).includes(filter));
+      return send(200, { profiles: filtered.map(profileSummary).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)) || a.id.localeCompare(b.id)), hosts });
     }
-    if (p === '/api/hosts/apply' && req.method === 'POST') {
-      const profile = loadHost(payload.id), cur = state();
-      if (payload.revision && cur.revision !== payload.revision) return send(409, { error: 'CONFLICT: 当前配置已被其他窗口修改，请重新加载后再套用主机档案' });
+    if (p === '/api/profiles/get' && req.method === 'POST') return send(200, { profile: loadProfile(String(payload.name ?? '')) });
+    if (p === '/api/profiles/save' && req.method === 'PUT') {
+      const id = String(payload.id ?? ''), name = String(payload.name ?? '').trim(), description = String(payload.description ?? '');
+      const file = profileFile(id), hosts = validHosts(payload.hosts ?? []);
+      if (!name || name.length > 128) throw Error('方案名称无效');
+      if (description.length > 500) throw Error('方案说明不能超过500字');
+      const config = payload.config ?? state().doc; validateDoc(config);
+      const profile = { id, name, description, hosts, updated_at: new Date().toISOString(), config };
+      writeJson(file, profile); return send(200, { profile: profileSummary(profile) });
+    }
+    if (p === '/api/profiles/apply' && req.method === 'POST') {
+      const profile = loadProfile(payload.id), cur = state();
+      if (payload.revision && cur.revision !== payload.revision) return send(409, { error: 'CONFLICT: 当前配置已被其他窗口修改，请重新加载后再套用方案' });
       return send(200, commit(profile.config));
     }
-    if (p === '/api/hosts/delete' && req.method === 'POST') {
-      const file = hostFile(String(payload.name ?? ''));
-      if (!fs.existsSync(file)) throw Error('主机档案不存在');
+    if (p === '/api/profiles/delete' && req.method === 'POST') {
+      const file = profileFile(String(payload.name ?? ''));
+      if (!fs.existsSync(file)) throw Error('方案档案不存在');
       fs.unlinkSync(file); return send(200, { ok: true });
     }
     return send(404, { error: '没有此操作：' + p });
