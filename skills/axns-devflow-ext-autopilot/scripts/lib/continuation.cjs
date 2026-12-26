@@ -22,7 +22,20 @@ function brief(project, opts) {
     runner: path.resolve(__dirname, '../runner.cjs'),
     stage: d.stage?.stage ?? null, state: d.stage?.state ?? null,
     decision: assessment.result.decisions.find(value => value.task_id === opts.id),
-    execution_plan: plan.summary(ctx, d),
+    execution_plan: require('./progress.cjs').loadPlanSafe(ctx, d).ok ? plan.summary(ctx, d) : null,
+    last_success_step: require('./progress.cjs').lastSuccess(ctx, d),
+    progress: (() => {
+      const decision = assessment.result.decisions.find(value => value.task_id === opts.id);
+      const composed = require('./progress.cjs').compose(ctx, d, decision);
+      return { health: composed.health.status, health_required: composed.health.required,
+        progress_text: composed.delivery.progress_text, progress_percent: composed.delivery.progress_percent,
+        status_counts: composed.delivery.counts, next_action: composed.next_action,
+        blockers: composed.blockers.map(b => ({ code: b.code, text: b.text, recovery: b.recovery })),
+        last_success_step: composed.last_success_step, dispatch_allowed: composed.dispatch_allowed,
+        unverified_scope: composed.delivery.unverified_scope,
+        snapshot_guidance: composed.snapshot_guidance,
+        recovery_draft: composed.health.recovery_draft };
+    })(),
     work_unit: unit ? { file: unit.file, sha256: unit.sha256, id: unit.spec.id, goal: unit.spec.goal, budget: unit.spec.budget } : null,
     effective_route: window?.effective_route ?? window?.request?.effective_route ?? receipt?.effective_route ?? null,
     route_status: window?.route_status ?? window?.request?.route_status ?? receipt?.route_status ?? (window?.request?.route ? 'route_declared' : 'route_unverified'),
@@ -43,10 +56,28 @@ function brief(project, opts) {
     '先读取 AGENTS.md 和原唯一计划的当前状态，按需读取本摘要引用的工单及证据。',
     '活动窗口存在时保留原 owner/dispatch；先查询原执行者，不能因上下文溢出或心跳过期认定停止。',
     '若已核实原会话停止，保存非空恢复证据和下一短工单，用 runner resume-yield --confirmed-stopped 完成交接，再由全新会话领取。',
-    '无活动窗口时按原判定 prepare/claim 或 tick；不能清锁、重置 attempts 或刷新成果快照来绕过门禁。',
+    '只有判定允许派发时才可领取；暂停、未知写入结果或缺少路由证据先核查，不得重发或越权恢复。',
     '若 yield 后工作区新增授权成果导致 handoff_worktree_changed，用 runner rebaseline 提供非空证据与原因重基线；旧回执保留，禁止手工改 stage。',
     '本轮只推进一个短目标，源码/日志按需分块；结果落盘并只回传摘要，结束本轮。',
+    '先查看 progress 字段与 runner.cjs view --id 的只读进度页，认出已完成、受阻、可办与依赖；不重复向用户索要已记录的非敏感事实。',
   ].join('\n');
+  // Keep the recovery entry usable even for many leaves or a long receipt history.
+  const tooLarge = () => Buffer.byteLength(JSON.stringify(result, null, 2) + '\n') > 12288;
+  if (tooLarge()) {
+    const { progress, recovery_draft, progress_health, snapshot_guidance, ...decision } = result.decision;
+    result.decision = decision;
+    result.progress.detail_command = 'progress --id ' + opts.id;
+    result.progress.unverified_scope = result.progress.unverified_scope.slice(0, 2);
+    result.progress.blockers = result.progress.blockers.slice(0, 3);
+    if (result.progress.recovery_draft) result.progress.recovery_draft = { command: 'recovery-draft --id ' + opts.id };
+    if (tooLarge()) {
+      delete result.progress.snapshot_guidance;
+      delete result.progress.unverified_scope;
+      result.progress.blockers = result.progress.blockers.map(({code}) => ({code}));
+      result.progress.next_action.waiting_on = result.progress.next_action.waiting_on?.slice(0, 4);
+      result.progress.next_action.text = result.progress.next_action.text.slice(0, 200);
+    }
+  }
   if (Buffer.byteLength(JSON.stringify(result, null, 2) + '\n') > 12288) core.fail('接续摘要超过 12 KiB；缩小工单目标或身份字段');
   core.verify(ctx);
   return { code: 0, result };
@@ -59,11 +90,14 @@ function prepare(project, opts) {
     if (d.window) core.fail('活动窗口存在；先由旧执行者完成或 yield');
     const assessment = core.evaluate(ctx);
     const next = assessment.result.decisions.find(v => v.task_id === opts.id &&
-      (v.action === 'advance' || v.reason === 'work_unit_required'));
+      (v.action === 'advance' || v.reason === 'work_unit_required' || v.unit_gate && v.next_stage));
     if (!next) core.fail('当前阶段不可派发；prepare 不跳过失败、证据或验收门禁');
-    const unit = units.load(ctx, d, opts.unit); plan.assertListed(ctx, d, unit); plan.assertReady(ctx, d, unit); core.verify(ctx);
+    const unit = units.load(ctx, d, opts.unit); plan.assertListed(ctx, d, unit); plan.assertReady(ctx, d, unit);
+    const blocked = require('./progress.cjs').gate(ctx, d, unit.spec.id, 'advance');
+    if (blocked) core.fail(blocked);
+    core.verify(ctx);
     r.atomic(r.file(ctx, opts.id, 'stage.json'), { ...d.stage, next_unit: unit, next_unit_stage: next.next_stage });
-    return { code: 0, result: { action: 'unit_prepared', stage: next.next_stage, work_unit: unit } };
+    return { code: 0, result: { action: 'unit_prepared', task_id: opts.id, stage: next.next_stage, work_unit: unit } };
   });
 }
 function takeover(project, opts) {
@@ -91,6 +125,11 @@ function takeover(project, opts) {
         core.fail('缺少匹配的旧会话交接回执，不能确认新会话接管');
     }
     if (w.session_id && w.session_id !== opts['session-id']) core.fail('session-id 与平台启动/接管回执不一致');
+    let actual = w.effective_route;
+    if (opts['effective-route']) {
+      try { actual = JSON.parse(opts['effective-route']); } catch { core.fail('effective-route 需要 JSON 字符串'); }
+    }
+    r.assertWork(ctx, d, w, actual);
     if (w.acknowledged_at) {
       core.verify(ctx); return { code: 0, result: { action: 'takeover', duplicate: true, dispatch_id: opts.dispatch,
         ...(w.request.work_unit ? { budget: units.progress(w, Date.now()), work_permitted: !units.progress(w, Date.now()).rotation_required } : {}) } };
@@ -103,14 +142,13 @@ function takeover(project, opts) {
     const updated = { ...w, phase: 'running', session_id: opts['session-id'], acknowledged_at: now,
       heartbeat_at: now, steps: 0, remaining_tokens: remaining };
     if (w.request.work_unit) updated.rotation_reasons = units.progress(updated, Date.now()).reasons;
-    r.atomic(r.file(ctx, opts.id, 'stage.json'), { task_id: opts.id, stage: w.stage, state: 'running', owner: opts.owner,
-      updated_at: now, attempts: w.initial_stage.stage === w.stage ? w.initial_stage.attempts ?? 0 : 0, ...r.unitState(w.request), ...r.rebaseState(d.stage) });
     if (opts['effective-route']) {
-      let actual; try { actual = JSON.parse(opts['effective-route']); } catch { core.fail('effective-route 需要 JSON 字符串'); }
       if (!require('./launch-policy.cjs').routeMatches(w.request.route, actual)) core.fail('平台实际请求头与派发路由不匹配');
       updated.effective_route = actual; updated.route_status = 'route_verified';
       updated.route_evidence = contract.routeEvidence(actual, 'platform_session_header');
     }
+    r.atomic(r.file(ctx, opts.id, 'stage.json'), { task_id: opts.id, stage: w.stage, state: 'running', owner: opts.owner,
+      updated_at: now, attempts: w.initial_stage.stage === w.stage ? w.initial_stage.attempts ?? 0 : 0, ...r.unitState(w.request), ...r.rebaseState(d.stage) });
     r.atomic(r.file(ctx, opts.id, 'window.json'), updated);
     return { code: 0, result: { action: 'takeover', dispatch_id: opts.dispatch, session_id: opts['session-id'],
       ...(w.request.work_unit ? { budget: units.progress(updated, Date.now()), work_permitted: !units.progress(updated, Date.now()).rotation_required } : {}) } };

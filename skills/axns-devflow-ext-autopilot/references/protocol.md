@@ -163,9 +163,13 @@ recovery_required 不是用户介入请求。控制会话先检查失败证据�
 
 ## 执行清单与窗口进度
 
+[项目执行中心](execution-center.md)只读取已登记事实。检查点不携带临时持权，自动缓存与防循环记录都不是业务验收依据。
+
 任务记录目录可选用 `execution-plan.json` 作为清单事实源，短工单文件仍保存具体输入、写入范围、完成条件和预算。清单项状态由 `plan` 只读视图根据当前窗口、真实回执、证据和依赖派生；`progress_percent` 只按已完成清单项数计算。窗口运行态记录 `unit_id` 与 `window_index`，回执记录相同字段，便于 Orca/DSH 将根会话、子代理、清单项和轮次关联起来。 清单存在时，`init`、`prepare`、`claim`、`yield` 还会拒绝未完成依赖，防止报表状态与真实执行顺序分离。
 
-清单不会改变单任务单写入者规则。新窗口必须沿用 task-id/worktree，使用新的 owner/dispatch/session 完成 takeover；计划或短工单摘要变化时先重新核实，不得用旧快照静默推进。清单项完成不等于阶段完成，只有阶段门禁通过才允许 `complete`。
+清单不会改变单任务单写入者规则。新窗口必须沿用 task-id/worktree，使用新的 owner/dispatch/session 完成 takeover；计划或短工单摘要变化时先重新核实，不得用旧快照静默推进。清单项完成不等于阶段完成，只有阶段门禁通过才允许 `complete`。必需清单缺失或损坏时在 `decide` 中返回 `hold`（`execution_plan_missing` / `execution_plan_corrupt`）、只读恢复草案与 `dispatch_allowed: false`，但保留 `brief`、`progress`、`view` 及安全退出回调。交付层验收项、证据匹配、人工决定与展示视图共用同一事实源，进度百分比分母仅为当前范围内不重复的叶级验收项；清单或交付范围未知时显示「进度暂不可计算」而非 0% 或 100%。
+业务验收不能使用历史让渡回执补录；当前窗口、短单、接管会话、断言、环境、提交及证据文件摘要须可复核。暂停、交付依赖未完成或必需清单不可用时，调度返回等待且不分配新派发编号。安全失败交权独立保留。
+
 ## 路由证据、受控重基线与 runner 契约
 
 - `runner.cjs --contract` 输出 runner 版本、绝对路径、文件摘要与支持命令列表；`runner.cjs route --project <项目> --id <task-id>` 输出配置来源与摘要、阶段档位、短工单覆盖、声明路由、实际请求头证据（`effective_route` / `route_status` / `route_source` / `route_evidence`）和 runner 契约，不要求读取内部日志。

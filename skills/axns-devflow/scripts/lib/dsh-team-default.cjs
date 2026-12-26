@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 
@@ -63,6 +64,11 @@ function updatePatch(text, baseConfig, enabled) {
 }
 
 function applyDshTeamDefault({env=process.env,dryRun=false}={}) {
+  try {
+    const desiredFile = env.DEVFLOW_DSH_DESIRED_FILE || path.join(os.homedir(), '.dsh', 'devflow-dsh-settings.json');
+    const desired = JSON.parse(fs.readFileSync(desiredFile, 'utf8'));
+    if (desired?.version === 1 && Object.hasOwn(desired.expected ?? {}, 'defaultEnabled')) return {status:'skipped',message:'已由 DSH 参数表与 axns-config-dsh-env-init 接管，跳过旧默认脚本写入'};
+  } catch {}
   const dir=env.DSH_PROFILE_DIR;
   if (!dir) return {status:'skipped',message:'当前未在 DSH 配置环境中运行'};
   if (!path.isAbsolute(dir)) throw Error('DSH_PROFILE_DIR 不是绝对路径');

@@ -2,7 +2,7 @@
 name: axns-devflow-ext-autopilot
 description: axns-devflow 的可选自驱调度扩展。在项目 AGENTS.md 的 extensions 包含 autopilot 时，读取已登记任务、阶段完成证据和窗口占用，生成阶段推进、模型路由及已验收任务结案建议；显式开启执行后支持阶段领取、互斥派发、证据回调与中断恢复。核心仅走 DSH / session 路线，Orca 已拆为独立可选附加项。
 metadata:
-  version: "1.0.0-rc.21"
+  version: "1.0.0-rc.26"
 ---
 
 # 自驱调度扩展
@@ -63,3 +63,15 @@ metadata:
 需要按项目、任务或短工单选择已知模型，以及控制 DSH 团队时，读 [DSH 原生调度与上下文交接](references/dsh-native.md) 与 [配置字段](references/config.md)。个人与项目模型表可单独维护，必备场景为 planning、implementation、simple_execution。进入目标项目目录后运行 `node <axns-devflow-ext-autopilot>/scripts/model-page.cjs` 打开可保存的独立配置页，支持模型参数、场景、预设和团队设置；页面以当前目录识别项目，不使用 `--project-root`。项目发现/创建规则见宿主的 [项目模型配置](../axns-devflow/references/model-routing.md)。仓库根目录 `model-routing.json` 保留个人设置；项目通过 `model_config_file` 引用，使用 `model-config.cjs` 的 show/preview/use/assign 检查和切换，不在安装目录维护个人配置。DSH 的 `dsh-session.cjs` 在独立 headless 进程中应用临时 overlay；默认只生成并验证启动清单，显式 `--run` 才启动。它不充当 runner command 桥，也不自动恢复原业务；配置合成、启动选择与实际模型调用证据分别记录。团队开关不授予未授权的委派；已授权团队仍保留一个任务主执行者，分开写范围、短工单预算与结果整合责任。
 
 配置中心工具栏提供「检查模板更新」和「升级提示词」。模板更新先比较草稿，默认保留项目自定义，显式保存后记录内容指纹与同步基线；使用端操作见 [README](README.md#使用端跟进技能与模板更新)。
+
+## 跨会话执行清单与进度恢复
+
+项目级进度先运行 `runner.cjs overview --project <项目>`，单工单再读 `brief` 和 `progress`。在配置中心「项目执行中心」查多级树、依赖、证据与历史。长任务登记时列出多级阶段、工作包、验收叶及依赖，使用项目树索引，不手填第二份进度。生命周期变动后自动刷新；若出现 `view_warning`，查询原回执并重建展示，不重复执行。跨机、归档、防循环、`checkpoint` 及 `progress doctor/recover` 必须按[执行中心说明](references/execution-center.md)先预览、核实授权与原持权再操作。
+
+长任务或用户明确要求清单时，启用显式必需模式：`execution.require_progress_manifest: true`、`init --require-progress --reason <目标>` 或 `progress-policy --id <task-id> --reason <原因>`；`init` 同时提供 `--unit` 时登记即建立带稳定 ID 与依赖的 `execution-plan.json`。必需清单缺失或损坏时，`brief`、`progress`、`decide` 返回一致的健康度、只读恢复草案、阻断与下一步，并禁止开启新业务窗口；普通单步任务保持兼容。
+
+交付层以 `_plan/process/<task-id>/delivery-items.json` 的验收项 ID 为唯一分母，证据通过 `evidence` 命令写入运行态事件并校验版本、角色、环境、结果与当前提交；过程通过不代替真实业务通过，旧证据失效转待复核并保留历史。人工决定由 `human-decision` 独立记录，与技术验收和发布状态分开。
+
+业务通过须由已接管的对应短工单提交，绑定本次派发、版本、角色、脱敏测试对象和非空证据文件，并逐一核实必需文件。旧回执只能查阅，不能补报业务通过。开启清单必需模式并配置具体模型时，接管须传真实请求头路由；无路由配置不据此虚构验证。暂停时禁止继续业务写入，可记录失败并安全交权。
+
+固定展示入口为 `runner.cjs view --project <主目录> --id <task-id> [--format markdown]`，从同一事实源原子生成 `_plan/autopilot/<task-id>/progress-view.json` 与 `.md`，支持 `--expected-revision` 与事实源时间防旧版本覆盖，不改变业务快照。`blocker` / `blocker --resume` 管理显式暂停，`recovery-draft` 输出只读恢复草案。交接快照门禁不放宽：反馈等非业务文档影响快照时，`snapshot_guidance` 只显示具体路径与受控 `rebaseline --allow-paths` / 回退选项。

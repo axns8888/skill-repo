@@ -1,13 +1,18 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Catalog, CatalogItem, CatalogKind, ConfigState, ProfileEntry, ProfileSummary, ModelConfig, ProjectSettings, TemplatePreview } from '@/types/config';
+import type { ExecutionCenter } from '@/types/execution';
+import type { Catalog, CatalogItem, CatalogKind, ConfigState, DshEnvChange, DshSettings, ProfileEntry, ProfileSummary, ModelConfig, ProjectSettings, TemplatePreview } from '@/types/config';
 
 let baseUrl = '';
 let token = '';
-let initialized = false;
+let initialization: Promise<void> | undefined;
 
 export async function initApi(): Promise<void> {
-  if (initialized) return;
-  initialized = true;
+  // 深链接首次挂载时，页面和应用外壳必须等待同一份服务凭据。
+  initialization ??= connectApi().catch(error => { initialization = undefined; throw error; });
+  return initialization;
+}
+
+async function connectApi(): Promise<void> {
   if (typeof window !== 'undefined' && (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__) {
     const info = await invoke<{ base_url: string; token: string }>('service_info');
     baseUrl = info.base_url;
@@ -33,6 +38,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const configApi = {
+  executionCenter: () => request<ExecutionCenter>('GET', '/api/execution-center'),
   health: () => request<{ status: string; revision: string }>('GET', '/health'),
   load: () => request<ConfigState>('GET', '/api/config'),
   save: (doc: ModelConfig, revision: string) => request<ConfigState>('PUT', '/api/config', { doc, revision }),
@@ -48,6 +54,10 @@ export const configApi = {
   resetBaseline: () => request<ConfigState>('POST', '/api/config/reset'),
   liveSnapshot: (url: string, liveToken: string) =>
     request<ConfigState>('POST', '/api/live-snapshot', { url, token: liveToken })
+ ,dshSettings: () => request<DshSettings>('GET', '/api/dsh-settings')
+  ,saveDshSettings: (desiredRevision: string, expected: Record<string, number | boolean>) => request<DshSettings>('PUT', '/api/dsh-settings', { desiredRevision, expected })
+  ,checkDshEnv: () => request<DshSettings & { changes: DshEnvChange[] }>('GET', '/api/dsh-env-check')
+  ,applyDshEnv: (patchRevision?: string) => request<DshSettings & { changes: DshEnvChange[] }>('POST', '/api/dsh-env-apply', patchRevision ? { patchRevision } : {})
 };
 
 export const catalogApi = {

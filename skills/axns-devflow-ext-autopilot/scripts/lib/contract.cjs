@@ -8,7 +8,8 @@ const CONTRACT_VERSION = 2;
 const COMMANDS = [
   'init', 'prepare', 'claim', 'tick', 'takeover', 'yield', 'resume-yield', 'brief', 'plan',
   'progress', 'heartbeat', 'complete', 'fail', 'handoff', 'retry', 'recover', 'interrupt',
-  'finish', 'precheck', 'automation', 'rebaseline', 'route'
+  'finish', 'precheck', 'automation', 'rebaseline', 'route',
+  'progress-policy', 'blocker', 'evidence', 'view', 'recovery-draft', 'human-decision', 'overview', 'checkpoint', 'progress-doctor', 'progress-recover'
 ];
 
 function identity() {

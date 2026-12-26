@@ -221,6 +221,10 @@ async fn profile_export_to_project(State(state): State<HttpState>, Json(payload)
   to_response(profile_service::profile_export_to_project(state.app, payload.id, payload.project, payload.revision, payload.confirm))
 }
 
+async fn execution_center(State(state): State<HttpState>) -> Response {
+  to_response(crate::service::execution_service::overview(state.app).await)
+}
+
 async fn shutdown(State(state): State<HttpState>) -> Response {
   if let Ok(mut guard) = state.shutdown.lock() {
     if let Some(tx) = guard.take() { let _ = tx.send(()); }
@@ -234,6 +238,7 @@ pub fn router(state: HttpState) -> Router {
     .merge(Router::new()
     .route("/shutdown", post(shutdown))
     .route("/api/config", get(get_config).put(put_config))
+    .route("/api/execution-center", get(execution_center))
     .route("/api/config/reset", post(reset_baseline))
     .route("/api/project-settings", put(put_project_settings))
     .route("/api/template-update", post(template_update))

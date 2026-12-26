@@ -55,14 +55,35 @@
 
 #templateDialog,#upgradeDialog{border:1px solid var(--line);border-radius:10px;padding:0;width:min(1050px,calc(100% - 24px));max-height:calc(100% - 32px);color:inherit}
 #templateDialog::backdrop,#upgradeDialog::backdrop{background:#152b4a75}.template-body{padding:20px;display:grid;gap:16px}.template-controls,.template-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.template-controls label{display:flex;gap:8px;align-items:center}.template-meta{white-space:pre-line;padding:12px 14px;background:var(--soft);border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}.template-list{display:grid;gap:12px}.template-entry{border:1px solid var(--line);border-radius:7px;padding:14px;min-width:0}.template-entry>label{display:flex;align-items:flex-start;gap:10px;color:#243448;cursor:pointer}.template-entry>label input{flex:none;margin-top:4px}.template-entry strong{overflow-wrap:anywhere}.template-kind{display:block;color:var(--muted);font-size:12px}.template-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.template-values pre,.template-entry details pre{margin:6px 0 0;padding:10px;background:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto;font:13px/1.6 Consolas,"Microsoft YaHei",monospace}.template-values small{color:var(--muted)}.template-actions{position:sticky;bottom:0;background:white;border-top:1px solid var(--line);padding:16px 20px}.template-actions .primary{margin-left:auto}#upgradeText{width:100%;min-height:300px;max-height:52vh;resize:vertical;font:14px/1.8 "Microsoft YaHei UI",sans-serif}#templateMessage,#upgradeMessage{min-height:1.5em}button:disabled{cursor:default;opacity:.6}@media(max-width:600px){.template-values{grid-template-columns:1fr}.template-actions .primary{margin-left:0}.template-controls label{width:100%;justify-content:space-between}.template-body{padding:14px}.template-actions{padding:14px}}
-.diagnostic-table{width:100%;table-layout:fixed}.diagnostic-table th:first-child{width:42%}.diagnostic-table th,.diagnostic-table td{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.dsh-table{table-layout:auto;min-width:980px}.dsh-table th:nth-child(1){width:150px}.dsh-table th:nth-child(2){width:210px}.dsh-table th:nth-child(3){width:190px}.dsh-table th:nth-child(4){width:100px}.dsh-table th:nth-child(5){width:120px}.dsh-table th:nth-child(6){width:110px}.dsh-table td input,.dsh-table td select{min-width:96px}.diagnostic-table{width:100%;table-layout:fixed}.diagnostic-table th:first-child{width:42%}.diagnostic-table th,.diagnostic-table td{text-align:left;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:600px){.diagnostic-table tbody{display:table-row-group}.diagnostic-table tbody>tr:not(.row-details):not(.empty){display:table-row}.diagnostic-table tbody>tr>td{display:table-cell;padding:12px}.diagnostic-table tbody>tr>td::before{display:none}}
+.workspace-nav{overflow-x:auto}
+#executionPanel{overflow-wrap:anywhere}
+#executionPanel h3{font-size:16px;margin:0 0 10px;color:#284e72}
+#executionPanel h4{margin:16px 0 4px}
+#executionPanel p,#executionPanel ul{margin:5px 0}
+#executionPanel ul{padding-left:20px}
+#executionPanel li{white-space:pre-wrap}
+#executionOverview{padding-bottom:14px}
+#executionOverview strong{font-size:18px;color:var(--blue)}
+.execution-counts{display:flex;gap:6px 20px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.execution-warning{color:#894611}
+.execution-layout{display:grid;grid-template-columns:minmax(250px,36%) minmax(0,1fr);border-top:1px solid var(--line)}
+#executionTree{padding:16px 16px 16px 0;max-height:66vh;overflow:auto}
+#executionTree details{padding-left:10px;border-left:1px solid var(--line)}
+#executionTree summary{cursor:pointer;padding:7px 0;font-weight:600}
+#executionTree button{display:flex;align-items:baseline;justify-content:space-between;gap:8px;text-align:left;width:100%;border-color:transparent;background:transparent;white-space:normal;padding:8px}
+#executionTree button:hover,#executionTree button[aria-current]{background:#edf5ff;color:var(--blue)}
+#executionTree button[aria-current]{border-color:#9bbce4}
+#executionTree small{flex:none;max-width:40%}
+#executionDetail{padding:16px 0 16px 20px;border-left:1px solid var(--line);min-width:0}
+@media(max-width:760px){.execution-layout{grid-template-columns:minmax(0,1fr)}#executionTree{max-height:36vh;padding-right:0}#executionDetail{border-left:0;border-top:1px solid var(--line);padding-left:0}}
 </style></head><body>
 <header><div><h1>项目配置中心</h1><p>分别管理开发模式、自动执行与模型路由</p></div><div class="tag">Devflow</div></header>
 <main><div class="workspace-context"><span>当前项目</span><strong id="project">正在读取项目…</strong><details class="project-info"><summary>配置说明</summary><p>项目与模型配置统一保存。保存后用于后续新会话。</p><p id="sharedWarning"></p></details></div>
-<nav class="workspace-nav" aria-label="配置区域"><button data-view="diagnostics" aria-current="page">项目状态</button><button data-view="model">模型配置</button><button data-view="project">开发配置</button><button data-view="scene">场景&模型</button><button data-view="stage">阶段与模型方案</button><button data-view="advanced">导入 / JSON</button></nav>
-<label class="mobile-nav field"><span>配置区域</span><select id="viewSelect" aria-label="切换配置区域"><option value="diagnostics">项目状态</option><option value="model">模型配置</option><option value="project">开发配置</option><option value="scene">场景&模型</option><option value="stage">阶段与模型方案</option><option value="advanced">导入 / JSON</option></select></label>
-<div class="workspace-toolbar"><div class="model-tools" hidden><label for="preset">模型方案</label><select id="preset" aria-label="应用预设"></select><button type="button" id="comparePresets" aria-haspopup="dialog">对比模型方案</button><span id="dirty" class="badge">已加载</span></div><span id="settingsStatus" class="status" role="status" hidden>设置将在显式保存后写入项目。</span><span class="spacer"></span><button type="button" id="templateUpdates" aria-haspopup="dialog">检查模板更新</button><button type="button" id="upgradePrompt" aria-haspopup="dialog">升级提示词</button><button id="reload">重新加载</button><button id="export">导出草稿</button><button id="saveProjectSettings" class="primary" hidden>保存开发配置</button><button id="save" class="primary">保存模型配置</button></div>
+<nav class="workspace-nav" aria-label="配置区域"><button data-view="diagnostics" aria-current="page">项目状态</button><button data-view="execution">项目执行中心</button><button data-view="model">模型配置</button><button data-view="project">开发配置</button><button data-view="scene">场景&模型</button><button data-view="stage">阶段与模型方案</button><button data-view="dsh">DSH 设置</button><button data-view="advanced">导入 / JSON</button></nav>
+<label class="mobile-nav field"><span>配置区域</span><select id="viewSelect" aria-label="切换配置区域"><option value="diagnostics">项目状态</option><option value="execution">项目执行中心</option><option value="model">模型配置</option><option value="project">开发配置</option><option value="scene">场景&模型</option><option value="stage">阶段与模型方案</option><option value="dsh">DSH 设置</option><option value="advanced">导入 / JSON</option></select></label>
+<div class="workspace-toolbar"><div class="model-tools" hidden><label for="preset">模型方案</label><select id="preset" aria-label="应用预设"></select><button type="button" id="comparePresets" aria-haspopup="dialog">对比模型方案</button><span id="dirty" class="badge">已加载</span></div><span id="settingsStatus" class="status" role="status" hidden>设置将在显式保存后写入项目。</span><span id="dshSettingsStatus" class="status" role="status" hidden>DSH 期望值将在显式保存后写入本机期望值文件。</span><span class="spacer"></span><button type="button" id="templateUpdates" aria-haspopup="dialog">检查模板更新</button><button type="button" id="upgradePrompt" aria-haspopup="dialog">升级提示词</button><button id="reload">重新加载</button><button id="export">导出草稿</button><button id="saveProjectSettings" class="primary" hidden>保存开发配置</button><button id="saveDshSettings" class="primary" hidden>保存 DSH 设置</button><button id="save" class="primary">保存模型配置</button></div>
 <div id="status" class="status" role="status" aria-live="polite"></div>
 <dialog id="presetDialog" aria-labelledby="presetDialogTitle">
   <div class="dialog-title"><div><h2 id="presetDialogTitle">对比模型方案</h2><p class="note">模型方案是一组场景与模型的分配规则。选用后进入草稿，保存模型配置后用于新会话。</p></div><button type="button" id="closePresetDialog" autofocus>关闭</button></div>
@@ -129,6 +150,17 @@
   </section>
 
 </div></div></section>
+<section class="panel workspace-panel" id="executionPanel" hidden aria-labelledby="executionTitle">
+  <div class="panel-title"><h2 id="executionTitle">项目执行中心</h2><span>只读 · 不会领取或恢复任务</span><button id="refreshExecution" type="button">刷新进度</button></div>
+  <div class="panel-body">
+    <div id="executionStatus" role="status"></div>
+    <div id="executionOverview"></div>
+    <div class="execution-layout" id="executionLayout" hidden>
+      <div id="executionTree" role="group" aria-label="任务分层树"></div>
+      <div id="executionDetail" role="region" aria-label="执行详情" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
 <section class="panel workspace-panel" id="diagnosticsPanel" aria-labelledby="autopilotTitle">
   <div class="panel-title"><h2 id="autopilotTitle">项目状态</h2><span>只读检查 · 已保存配置</span></div>
   <div class="panel-body"><p class="note">这张表只说明项目当前配置，不代表任务正在执行，也不检查 DSH 团队或子智能体开关。</p>
@@ -139,12 +171,13 @@
 <section class="panel workspace-panel" id="scenePanel" hidden><div class="panel-title"><h2>场景&模型</h2><span>模型分配直接生效于草稿，保存后用于新会话</span></div><p class="routing-notice" id="sceneReadOnly" hidden>当前使用会话模型，场景分配仅供查看。要编辑并使用场景分配，请在“开发配置”中选择“按项目方案选择模型”。</p><fieldset id="sceneEditor" class="editor-fields"><div class="defaults"><div class="field default-model-field"><label for="defaultModel">默认任务模型</label><div><select id="defaultModel"></select><p class="note route-id" id="defaultModelId"></p></div></div></div><div class="table-search"><label class="field"><span>搜索场景</span><input id="sceneSearch" type="search" placeholder="按场景名称或 ID 搜索"></label><span id="sceneCount" class="note"></span></div><div class="scroll"><table class="scene-table"><thead><tr><th>场景名称</th><th>场景 ID</th><th>分配模型</th><th>推理深度</th><th>使用边界</th></tr></thead><tbody id="scenes"></tbody></table></div><form id="addScene" class="add"><label><span>场景 ID</span><input name="id" required pattern="[a-z][a-z0-9_-]{0,63}" placeholder="例如 database_migration"></label><label><span>场景名称</span><input name="label" required maxlength="128" placeholder="例如 数据库迁移"></label><label><span>使用边界</span><input name="description" required maxlength="2000" placeholder="何时使用这个场景"></label><button>添加项目场景</button></form><div class="panel-body template-picker"><label class="field" for="sceneTemplate"><span>常见项目场景</span><select id="sceneTemplate"><option value="database_migration">数据库迁移（计划模型）</option><option value="security_review">安全复核（计划模型）</option><option value="frontend_implementation">前端实现（执行模型）</option><option value="api_integration">接口联调（执行模型）</option><option value="deployment">部署准备（执行模型）</option><option value="browser_operation">浏览器操作（选择 DSH 模型）</option></select></label><button id="addTemplate">加入当前项目</button></div></fieldset></section>
 <section class="panel workspace-panel" id="stagePanel" hidden><div class="panel-title"><h2>项目阶段与模型方案</h2><span>设置阶段场景，定制当前模型方案</span></div><div class="panel-body"><div class="preset-summary" id="activePresetSummary"></div><div id="presetFields" class="preset-fields"></div><p class="note">阶段自动使用这里关联的场景。任务或短工单可以用 launch.scenario 指定自定义场景；优先级沿用 Devflow 的任务与工单覆盖规则。</p><div id="stages" class="stage-grid"></div><form id="addPreset" class="add"><label><span>新模型方案 ID</span><input name="id" required pattern="[a-z][a-z0-9_-]{0,63}" placeholder="例如 project_frontend"></label><label><span>显示名称</span><input name="label" required maxlength="128" placeholder="例如 前端项目配置"></label><button>复制模型分配并切换</button></form></div></section>
 <section class="panel workspace-panel" id="advanced" hidden><div class="panel-title"><h2>导入 / JSON</h2><span>与表格共用当前草稿</span></div><div class="panel-body"><div><p class="note">表格、页面草稿和 JSON 使用同一份数据。JSON 修改后先应用到表格，再保存到文件。可以继续在编辑器中直接修改磁盘上的 JSON；页面保存会检查文件是否被其他窗口改过。</p><textarea id="json" class="json" spellcheck="false" aria-label="配置 JSON"></textarea><div class="bar"><button id="applyJson">应用 JSON 到表格</button><label><span>导入模型表</span><input id="import" type="file" accept=".json,application/json"></label></div></div></div></section>
+<section class="panel workspace-panel" id="dshPanel" hidden aria-labelledby="dshSettingsTitle"><div class="panel-title"><h2 id="dshSettingsTitle">DSH 参数设置</h2><span>本机全局参数表 · 期望值用于一键初始化</span></div><div class="panel-body"><p class="note">此表保存期望值，不直接改动本机 DSH 配置。设置后运行「axns-config-dsh-env-init」技能：先检测预览，确认后按差异备份修改并复检；一致项跳过。已有目标仍需通过目标编辑修改上限。</p><div class="scroll"><table class="dsh-table"><thead><tr><th>参数名称</th><th>组件</th><th>配置键</th><th>当前值</th><th>期望值</th><th>状态</th><th>说明</th></tr></thead><tbody id="dshRows"></tbody></table></div><p class="note" id="dshPatchPath"></p><p class="status" id="dshStatus" role="status"></p><div class="bar"><button type="button" id="saveDshSettingsInline" class="primary">保存期望值</button><button type="button" id="checkDshEnv">检测差异</button></div></div></section>
 <footer>项目与模型配置统一保存，用于后续新会话。运行宿主由实际会话或平台接入决定，不由模型方案选择。</footer></main>
 <datalist id="reasonings"><option value="low"><option value="medium"><option value="high"><option value="xhigh"></datalist>
 <script>
 'use strict';
 const TOKEN = __EDITOR_TOKEN__;
-let doc, revision, info, dirty = false, rawDirty = false, settingsDirty = false;
+let doc, revision, info, dshInfo, dshDirty = false, dirty = false, rawDirty = false, settingsDirty = false;
 let templateUpdate = null, templatePreview = null, templateSelection = new Set(), templateBusy = false, templatePreviewDraft = null;
 const $ = id => document.getElementById(id), REQUIRED = ['planning','implementation','simple_execution'], BUILTIN_MODELS = ['codex_main','claude_main','deepseek_main'];
 function status(message, kind = '') { $('status').textContent = message; $('status').className = 'status ' + kind; }
@@ -201,14 +234,123 @@ function filterRows(kind) {
   $(model?'modelCount':'sceneCount').textContent=count+' / '+Object.keys(collection).length+(model?' 个模型':' 个场景');
   let empty=$(model?'models':'scenes').querySelector('.empty');if(!empty){empty=node('tr');empty.className='empty';const td=node('td','没有匹配项，请调整搜索内容。');td.colSpan=model?6:4;empty.append(td);$(model?'models':'scenes').append(empty);}empty.hidden=count>0;
 }
+let executionSelection = null;
+function executionList(parent, label, values) {
+  if(!values?.length) return;
+  const list = node('ul');
+  for(const value of values) list.append(node('li',value));
+  parent.append(node('h4',label),list);
+}
+function executionDetails(task,item) {
+  const detail = $('executionDetail');
+  const sources = {active:'活动工单',archive:'已归档',portable:'可移交记录',offline:'离线记录'};
+  const progress = task.summary?.progress_text;
+  detail.replaceChildren(node('h3',task.title),node('p',[task.task_id,sources[task.source],task.stage,progress].filter(Boolean).join(' · ')));
+  detail.append(node('p','当前窗口：'+(task.owner || '未记录')+' · 工单更新：'+(task.updated_at || '未知')));
+  executionList(detail,'工单阻断',task.blockers);
+  detail.append(node('p','恢复动作 / 下一步：'+(task.next_action || '暂无建议')));
+  if(!item) {
+    detail.append(node('p',task.items.length?'选择执行项查看验收证据和历史。':'暂无执行项。'));
+    return;
+  }
+  detail.append(node('h4',item.id+' · '+item.title+' · '+item.status_label),
+    node('p','执行窗口：'+(item.owner || '未记录')+' · 更新：'+(item.updated_at || '未知')));
+  if(item.blocker) detail.append(node('p','阻断原因：'+item.blocker));
+  executionList(detail,'依赖项',item.depends_on);
+  executionList(detail,'正在等待',item.waiting_for);
+  executionList(detail,'验收条件',item.acceptance);
+  executionList(detail,'未验证范围',item.unverified_scope);
+  const evidence = item.evidence.map(e=>[e.at,e.assertion,e.evidence_file].filter(Boolean).join(' · '));
+  const history = item.history.map(e=>[e.at,e.result,e.assertion].filter(Boolean).join(' · '));
+  executionList(detail,'验收证据',evidence.length ? evidence : ['暂无证据']);
+  executionList(detail,'执行历史',history.length ? history : ['暂无记录']);
+}
+function executionTree(data) {
+  const tree = $('executionTree');
+  tree.replaceChildren(node('h3','任务分层树'));
+  const tasks = new Map(data.tasks.map(task=>[task.task_id,task]));
+  const items = new Map(data.tasks.map(task=>[task, new Map(task.items.map(item=>[item.id,item]))]));
+  let active, first, selected;
+  function branch(parent,entry,inheritedTask) {
+    const task = entry.task_id==null ? inheritedTask : tasks.get(entry.task_id);
+    const item = items.get(task)?.get(entry.item_id);
+    const group = entry.children?.length ? node('details') : null;
+    if(group) {
+      group.open = true;
+      group.append(node('summary',entry.title));
+      parent.append(group);
+    }
+    if(task && (entry.item_id==null || item)) {
+      const button = node('button');
+      button.type = 'button';
+      button.append(node('span',group ? (item ? item.id : '工单详情') : entry.title),node('small',item?.status_label || task.task_id));
+      if(item?.status==='blocked') button.className='execution-warning';
+      const choose = () => {
+        active?.removeAttribute('aria-current');
+        active = button;
+        button.setAttribute('aria-current','true');
+        executionSelection = {task:task.task_id,item:item?.id};
+        executionDetails(task,item);
+      };
+      button.addEventListener('click',choose);
+      (group || parent).append(button);
+      first ??= choose;
+      if(executionSelection?.task===task.task_id && executionSelection.item===item?.id) selected = choose;
+    } else if(!group) parent.append(node('p',entry.title));
+    if(group) for(const child of entry.children) branch(group,child,task);
+  }
+  const roots = data.tree.length ? data.tree : data.tasks.map(task=>({task_id:task.task_id,title:task.title,
+    children:task.items.map(item=>({title:item.title,item_id:item.id}))}));
+  for(const root of roots) branch(tree,root);
+  if(selected || first) (selected || first)();
+  else $('executionDetail').textContent='暂无可查看的工单。';
+}
+async function refreshExecution() {
+  const refresh = $('refreshExecution'), message = $('executionStatus'), overview = $('executionOverview');
+  if(refresh.disabled) return;
+  refresh.disabled = true;
+  message.textContent='正在读取执行进度…';
+  $('executionLayout').hidden = true;
+  overview.replaceChildren();
+  try {
+    const data = await api('GET',null,'/api/execution-center');
+    if(data.version!==1 || !Array.isArray(data.tasks)) throw Error('无法识别执行清单版本');
+    if(data.warnings?.length) {
+      const warnings = node('div');
+      warnings.className='execution-warning';
+      executionList(warnings,'需要核对',data.warnings);
+      overview.append(warnings);
+    }
+    if(data.next_action) overview.append(node('p','下一步：'+data.next_action));
+    if(!data.tasks.length) {
+      message.textContent=data.warnings?.length ? '暂时无法确认项目执行进度。' : '当前项目暂无执行清单。';
+      return;
+    }
+    const summary = data.summary, counts = node('div');
+    counts.className='execution-counts';
+    for(const [key,label] of Object.entries({completed:'已完成',in_progress:'进行中',blocked:'阻断',paused:'已暂停',review:'待复核',pending:'待完成'})) {
+      counts.append(node('span',label+' '+summary[key]));
+    }
+    overview.prepend(node('strong',summary.progress_text || '进度未知'),counts);
+    executionTree(data);
+    $('executionLayout').hidden=false;
+    message.textContent='最近更新：'+(data.updated_at || '未知');
+  } catch {
+    overview.replaceChildren();
+    message.textContent='读取执行进度失败，请刷新重试。';
+  } finally { refresh.disabled=false; }
+}
 function showView(view) {
   if(rawDirty&&view!=='advanced'&&view!=='project'){status('JSON 草稿有修改，请先在“导入 / JSON”应用修改。','error');$('viewSelect').value=currentView;return;}
   currentView=view;$('viewSelect').value=view;
-  for(const id of ['diagnostics','project','model','scene','stage','advanced'])$(id==='advanced'?id:id+'Panel').hidden=id!==view;
+  for(const id of ['diagnostics','execution','project','model','scene','stage','dsh','advanced'])$(id==='advanced'?id:id+'Panel').hidden=id!==view;
   for(const button of document.querySelectorAll('[data-view]')){if(button.dataset.view===view)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}
-  const project=view==='project',readOnly=view==='diagnostics';
-  document.querySelector('.model-tools').hidden=readOnly||project||view==='model';$('settingsStatus').hidden=!project;$('saveProjectSettings').hidden=!project;$('save').hidden=project||readOnly;$('export').hidden=project||readOnly;
-  if(doc)render();
+  const project=view==='project',readOnly=view==='diagnostics'||view==='execution',isDsh=view==='dsh';
+  document.querySelector('.workspace-toolbar').hidden=view==='execution';
+  document.querySelector('.model-tools').hidden=readOnly||project||isDsh||view==='model';$('settingsStatus').hidden=!project;$('dshSettingsStatus').hidden=!isDsh;$('saveProjectSettings').hidden=!project;$('saveDshSettings').hidden=!isDsh;$('save').hidden=project||isDsh||readOnly;$('export').hidden=project||isDsh||readOnly;
+  if(isDsh)renderDshFields();
+  if(view==='execution') refreshExecution();
+  else if(doc)render();
   window.scrollTo({top:0,behavior:'instant'});
 }
 const presetUseCases = {
@@ -537,7 +679,57 @@ function renderAutopilot(a){
   $('autopilotDetail').textContent=a.error?'配置校验错误：'+a.error:'配置路径：'+(a.configPath||'未登记');
   $('worktreeEnabled').checked=a.worktreeEnabled;$('worktreeEnabled').disabled=!a.worktreeAvailable;$('autopilotEnabled').checked=a.declared;$('executionEnabled').checked=a.executionEnabled;renderBranches(a);
 }
-async function load() {settingsDirty=false;for(const n of document.querySelectorAll("[data-dirty]"))n.removeAttribute("data-dirty");$("settingsStatus").textContent="设置将在显式保存后写入项目。";info=await api('GET');doc=info.doc;revision=info.revision;templateUpdate=null;renderTemplateStatus();dirty=info.added.length>0;rawDirty=false;$('project').textContent=info.project;$('file').textContent=info.file;$('scope').textContent='配置来源：'+info.source+' · '+(info.shared?'共享模型表':'项目模型表');$('sharedWarning').textContent=info.shared?'这份文件位于项目外，保存会影响其他引用它的项目。要独立定制，请先创建项目自己的模型表并更新 model_config_file 引用。':'';$('dirty').textContent=dirty?'待保存必备场景':'已加载';renderAutopilot(info.autopilot);renderProjectAssociation();showView(currentView);status(info.added.length?'已在草稿补齐必备场景：'+info.added.join('、')+'。保存后生效。':'');}
+async function load() {settingsDirty=false;for(const n of document.querySelectorAll("[data-dirty]"))n.removeAttribute("data-dirty");$("settingsStatus").textContent="设置将在显式保存后写入项目。";info=await api('GET');dshInfo=info.dshSettings||await api('GET',null,'/api/dsh-settings');doc=info.doc;revision=info.revision;templateUpdate=null;renderTemplateStatus();dirty=info.added.length>0;rawDirty=false;$('project').textContent=info.project;$('file').textContent=info.file;$('scope').textContent='配置来源：'+info.source+' · '+(info.shared?'共享模型表':'项目模型表');$('sharedWarning').textContent=info.shared?'这份文件位于项目外，保存会影响其他引用它的项目。要独立定制，请先创建项目自己的模型表并更新 model_config_file 引用。':'';$('dirty').textContent=dirty?'待保存必备场景':'已加载';renderAutopilot(info.autopilot);renderProjectAssociation();showView(currentView);status(info.added.length?'已在草稿补齐必备场景：'+info.added.join('、')+'。保存后生效。':'');}
+const dshStatusLabels={matched:'已生效',different:'有差异',unset_expected:'未设置期望值'};
+function renderDshFields(){
+  if(!dshInfo)return;
+  const body=$('dshRows');body.replaceChildren();
+  for(const row of dshInfo.rows){
+    const tr=node('tr');
+    const name=node('td');name.append(node('strong',row.label));const small=node('small',row.category);small.className='note';name.append(small);tr.append(name);
+    tr.append(node('td',row.component),node('td',row.configKey));
+    const current=node('td',row.configured===null?'默认 '+row.current:String(row.current));tr.append(current);
+    const expectedTd=node('td');let control;
+    if(row.type==='boolean'){
+      control=node('select');control.id='dsh-'+row.key;
+      for(const [value,text] of [['','未设置'],['true','开启'],['false','关闭']]){const o=node('option',text);o.value=value;control.append(o);}
+      control.value=row.expected===null?'':String(row.expected);
+    }else{
+      control=node('input');control.id='dsh-'+row.key;control.type='number';control.min=String(row.min??1);control.max=String(row.max??10000);control.step='1';control.placeholder='未设置';control.value=row.expected===null?'':String(row.expected);
+    }
+    control.setAttribute('aria-label',row.label+' 期望值');
+    control.addEventListener('change',()=>{dshDirty=true;document.querySelector('[data-view="dsh"]')?.setAttribute('data-dirty','true');$('dshSettingsStatus').textContent='DSH 期望值待保存';});
+    expectedTd.append(control);tr.append(expectedTd);
+    const badge=node('td',dshStatusLabels[row.status]??row.status);badge.className='badge';tr.append(badge);
+    tr.append(node('td',row.hint));body.append(tr);
+  }
+  $('dshPatchPath').textContent='当前配置：'+dshInfo.patchFile+'；期望值：'+dshInfo.desiredFile;
+  $('dshStatus').textContent=dshInfo.warnings.length?dshInfo.warnings.join('；'):'';
+  $('dshStatus').className=dshInfo.warnings.length?'status error':'status';
+  for(const n of document.querySelectorAll('[data-view="dsh"]'))n.removeAttribute('data-dirty');
+  dshDirty=false;$('dshSettingsStatus').textContent='DSH 参数表已加载。';
+}
+async function saveDshSettings(){
+  const expected={};
+  for(const row of dshInfo.rows){
+    const raw=$('dsh-'+row.key).value.trim();if(raw==='')continue;
+    if(row.type==='boolean'){
+      if(raw!=='true'&&raw!=='false')throw Error(row.label+' 期望值无效');
+      expected[row.key]=raw==='true';
+    }else{
+      const value=Number(raw);
+      if(!Number.isSafeInteger(value)||value<row.min||value>row.max)throw Error(row.label+' 必须为 '+row.min+'–'+row.max+' 的整数');
+      expected[row.key]=value;
+    }
+  }
+  dshInfo=await api('PUT',{desiredRevision:dshInfo.desiredRevision,expected},'/api/dsh-settings');
+  renderDshFields();
+  status('DSH 期望值已保存。运行 axns-config-dsh-env-init 技能可检测差异并按需应用。','ok');
+}
+async function checkDshEnv(){
+  const result=await api('GET',null,'/api/dsh-env-check');
+  status(result.unchanged?'检测完成：当前 DSH 配置与期望值一致，无需修改。':'检测完成：'+result.changes.length+' 项有差异，确认后运行 axns-config-dsh-env-init 技能应用。',result.unchanged?'ok':'');
+}
 function guardRaw(){if(rawDirty)throw Error('JSON草稿有修改，请先点击“应用 JSON 到表格”');}
 const templateKinds={added:'新增项',updated:'可更新项',conflict:'冲突项',customized:'项目自定义项',removed:'模板移除项'};
 const templateFields={models:'模型',scenarios:'场景',presets:'预设',stage_scenarios:'阶段',label:'名称',description:'说明',strengths_description:'擅长范围',strengths:'擅长能力',required_capabilities:'能力要求',supports_vision:'图像识别',enabled:'启用',executor:'模型执行器',provider:'供应商 ID',model:'模型ID',reasoning:'默认强度',supported_reasoning:'可选强度',default:'默认分配',tier:'模型配置',active_preset:'当前活动预设',notes:'备注',version:'配置版本'};
@@ -594,6 +786,9 @@ $('projectPanel').addEventListener('change',event=>{
   if(event.target.name==='browserExecutionMode'){settingsDirty=true;updateBrowserScene();}
 });
 $('saveProjectSettings').addEventListener('click',act(saveWorkspace));
+$('saveDshSettings').addEventListener('click',act(saveDshSettings));
+$('saveDshSettingsInline').addEventListener('click',act(saveDshSettings));
+$('checkDshEnv').addEventListener('click',act(checkDshEnv));
 function addBrowserScenario(){
   guardRaw();
   if(doc.scenarios.browser_operation)throw Error('项目已包含 browser_operation 场景');
@@ -603,6 +798,7 @@ function addBrowserScenario(){
 }
 $('addBrowserScenario').addEventListener('click',act(addBrowserScenario));
 $('browserWorkflow').addEventListener('change',act(updateBrowserScene));
+$('refreshExecution').addEventListener('click',refreshExecution);
 for(const button of document.querySelectorAll('[data-view]'))button.addEventListener('click',()=>showView(button.dataset.view));
 document.addEventListener('input',event=>{if(event.target.tagName==='TEXTAREA'&&event.target.id!=='json')resizeAreas(event.target.parentElement);});
 $('viewSelect').addEventListener('change',()=>showView($('viewSelect').value));
@@ -623,6 +819,6 @@ function applyRaw(text){const value=JSON.parse(text);if(value.version!==1||!valu
 $('applyJson').addEventListener('click',act(()=>applyRaw($('json').value)));
 $('import').addEventListener('change',act(async e=>{const file=e.target.files[0];if(file){if(file.size>128*1024)throw Error('配置超过128 KiB');applyRaw(await file.text());}}));
 $('projectPanel').addEventListener('input',()=>{settingsDirty=true;document.querySelector('[data-view="project"]').setAttribute('data-dirty','true');$('settingsStatus').textContent='开发配置待保存';});
-window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||settingsDirty){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(dirty||rawDirty||settingsDirty||dshDirty){e.preventDefault();e.returnValue='';}});
 load().catch(error=>status('无法读取配置：'+error.message+'。请通过 model-page.cjs 启动本地配置页面。','error'));
 </script></body></html>

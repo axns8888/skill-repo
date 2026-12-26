@@ -52,7 +52,9 @@ function locked(project, fn, newWork = true) {
   fs.writeFileSync(path.join(lock, 'owner.json'), JSON.stringify(owner), { flag: 'wx' });
   try {
     const ctx = context(project, owner.token); writable(ctx, newWork);
-    return fn(ctx);
+    const value = fn(ctx);
+    require('./progress-refresh.cjs').refresh(module.exports, ctx, owner.token, value?.result);
+    return value;
   } finally {
     if (read(path.join(lock, 'owner.json'))?.token !== owner.token) fail('协调锁所有者变化，保留现场：' + lock);
     fs.unlinkSync(path.join(lock, 'owner.json')); fs.rmdirSync(lock);
@@ -101,6 +103,16 @@ function matching(d, owner, dispatchId) {
   return d.window;
 }
 const promptNames = { P0: 'P0-open', P1: 'P1-register', P2: 'P2-execute', P3: 'P3-review', P4: 'P4-accept' };
+function assertWork(ctx, d, w, actual = w.effective_route, correctingEvidence = false) {
+  readyTask(d);
+  const progress = require('./progress.cjs');
+  const reason = progress.gate(ctx, d, plan.unitId(w), 'work');
+  if (reason && !(correctingEvidence && reason === 'delivery_item_blocked')) fail(reason + '：停止业务操作，保留原窗口并核实解除条件');
+  if (progress.health(ctx, d).required) {
+    if (ctx.now - Date.parse(w.heartbeat_at) >= ctx.cfg.stage_cap_minutes * 60000) fail('window_stalled');
+    if (w.request.route && !routeMatches(w.request.route, actual)) fail('route_unverified：须核实本次会话实际请求头');
+  }
+}
 function order(ctx, d, decision, owner) {
   const stage = decision.next_stage;
   const host = path.resolve(__dirname, '../../../axns-devflow');
@@ -109,6 +121,7 @@ function order(ctx, d, decision, owner) {
   const runner = path.resolve(__dirname, '../runner.cjs');
   const common = ['--project', ctx.root, '--id', d.task.task_id, '--owner', owner, '--dispatch', decision.dispatch_id];
   const workUnit = d.stage.next_unit_stage === stage ? d.stage.next_unit : null;
+  const requireHeader = decision.model && require('./progress.cjs').health(ctx, d).required;
   if (workUnit) {
     const loaded = units.load(ctx, d, workUnit.file);
     if (loaded.sha256 !== workUnit.sha256) fail('短工单已变化；先 prepare 重新核实');
@@ -122,7 +135,7 @@ function order(ctx, d, decision, owner) {
   }[stage];
   const runnerContract = contract.identity();
   const callbacks = {
-    takeover: [process.execPath, runner, 'takeover', ...common, '--session-id', '<真实平台会话标识>', '--cwd', d.taskRoot, '--runner-sha256', runnerContract.runner_sha256],
+    takeover: [process.execPath, runner, 'takeover', ...common, '--session-id', '<真实平台会话标识>', '--cwd', d.taskRoot, ...(requireHeader ? ['--effective-route', '<本会话真实请求头路由JSON>'] : []), '--runner-sha256', runnerContract.runner_sha256],
     yield: [process.execPath, runner, 'yield', ...common, '--evidence', '<相对record_dir的证据文件名>', '--next-unit', '<相对record_dir的下一工单文件名>', '--runner-sha256', runnerContract.runner_sha256],
     heartbeat: [process.execPath, runner, 'heartbeat', ...common, ...(workUnit ? ['--steps', '<累计完成步数>'] : []), '--runner-sha256', runnerContract.runner_sha256],
     complete: [process.execPath, runner, 'complete', ...common, '--evidence', '<相对record_dir的证据文件名>', '--handoff', '--runner-sha256', runnerContract.runner_sha256],
@@ -164,8 +177,14 @@ function order(ctx, d, decision, owner) {
 function choose(ctx, taskId) {
   const assessed = evaluate(ctx);
   if (assessed.code) return assessed;
-  const decision = assessed.result.decisions.find(v => v.action === 'advance' && (!taskId || v.task_id === taskId));
-  if (!decision) return { code: 0, result: { action: 'hold', reason: 'no_dispatch', assessment: assessed.result } };
+  const decision = assessed.result.decisions.find(v => v.action === 'advance' && v.dispatch_allowed && (!taskId || v.task_id === taskId));
+  if (!decision) {
+    const blocked = assessed.result.decisions.find(v => v.action === 'hold' && (!taskId || v.task_id === taskId));
+    return { code: 0, result: { action: 'hold', reason: blocked?.reason ?? 'no_dispatch',
+      ...(blocked?.progress_blockers ? { progress_blockers: blocked.progress_blockers } : {}),
+      ...(blocked?.recovery_draft ? { recovery_draft: blocked.recovery_draft } : {}),
+      assessment: assessed.result } };
+  }
   return { code: 0, decision };
 }
 function routeMatches(route, actual) {
@@ -178,7 +197,7 @@ function finalize(project, opts = {}) {
   return locked(project, ctx => {
     const assessment = evaluate(ctx);
     if (assessment.code) return assessment;
-    const decision = assessment.result.decisions.find(v => v.action === 'finish' && (!opts.id || v.task_id === opts.id));
+    const decision = assessment.result.decisions.find(v => v.action === 'finish' && v.dispatch_allowed && (!opts.id || v.task_id === opts.id));
     if (!decision) return { code: 0, result: { action: 'hold', reason: 'no_finish', assessment: assessment.result } };
     verify(ctx);
     const helper = require('../../../axns-devflow-ext-worktree/scripts/worktree.cjs');
@@ -186,13 +205,13 @@ function finalize(project, opts = {}) {
       ...(decision.human_accepted_by ? { 'human-accepted-by': decision.human_accepted_by } : {}) };
     // Already under the shared worktree/runner lock; helper performs all Git and archive checks again.
     const result = helper.finish(helper.context(args), args);
-    return { code: 0, result: { action: 'finished', task: result } };
+    return { code: 0, result: { action: 'finished', task_id: decision.task_id, task: result } };
   });
 }
 function reserve(project, opts, adapter) {
   const initial = context(project); writable(initial);
   if (initial.cfg.execution.adapter !== adapter) fail('配置的 execution.adapter 与命令不匹配');
-  if (evaluate(initial).result.decisions?.some(v => v.action === 'finish' && (!opts.id || opts.id === v.task_id))) return finalize(project, opts);
+  if (evaluate(initial).result.decisions?.some(v => v.action === 'finish' && v.dispatch_allowed && (!opts.id || opts.id === v.task_id))) return finalize(project, opts);
   const existing = initial.detailed.find(d => d.window?.owner === opts.owner);
   if (existing) {
     if (opts.id && opts.id !== existing.task.task_id) fail('同一 owner 不能绑定其他任务');
@@ -207,6 +226,7 @@ function reserve(project, opts, adapter) {
       if (assessment.code) { verify(ctx); return assessment; }
       const current = task(ctx, existing.task.task_id);
       matching(current, opts.owner, existing.window.dispatch_id); samePreflight(existing, current);
+      assertWork(ctx, current, current.window);
       if (current.stage?.state !== 'running' || current.window.phase !== 'running') fail('该派发需要恢复，不可重复领取');
       verify(ctx);
       return { code: 0, result: { action: 'claimed', resumed: true, route_status: current.window.request.route_status ?? 'route_declared',
@@ -271,9 +291,20 @@ function initialize(project, opts) {
     const unit = opts.unit ? units.load(ctx, d, opts.unit) : null;
     if (unit) { plan.assertListed(ctx, d, unit); plan.assertReady(ctx, d, unit); }
     if (ctx.cfg.execution.require_units && !unit) fail('启用 require_units 后 init 必须指定 --unit');
+    const planPath = core.safe(d.taskRoot, '_plan/process/' + opts.id + '/' + plan.PLAN_FILE);
     verify(ctx);
+    if (opts.require_progress && !fs.existsSync(planPath) && unit) {
+      // Explicit required-mode registration establishes a stable unit entry and dependency list.
+      atomic(planPath, { version: 1, task_id: opts.id, title: opts.reason ?? unit.spec.goal,
+        units: [{ id: unit.spec.id, file: unit.file, depends_on: [], order: 1 }] }, true);
+    }
     atomic(file(ctx, opts.id, 'stage.json'), { task_id: opts.id, stage: opts.stage, state: 'ready', owner: opts.owner,
       updated_at: new Date().toISOString(), attempts: 0, ...(unit ? { next_unit: unit, next_unit_stage: opts.stage } : {}) }, true);
+    if (opts.require_progress || ctx.cfg.execution.require_progress_manifest) {
+      const policy = { task_id: opts.id, required: true, reason: opts.reason ?? '清单必需模式',
+        required_by: opts.owner, required_at: new Date().toISOString() };
+      atomic(file(ctx, opts.id, 'progress-policy.json'), policy);
+    }
     return { code: 0, result: { action: 'initialized', task_id: opts.id, stage: opts.stage } };
   });
 }
@@ -316,6 +347,11 @@ function callback(project, command, opts) {
     const d = task(ctx, opts.id), w = matching(d, opts.owner, opts.dispatch);
     samePreflight(d0, d);
     if (w.request.work_unit && !w.acknowledged_at && command !== 'fail') fail('短工单尚未 takeover 确认接管');
+    if (command === 'heartbeat' || (command === 'complete' && !prior)) assertWork(ctx, d, w);
+    if (command === 'complete' && w.stage === 'P4' && !prior) {
+      const reason = require('./progress.cjs').gate(ctx, d, w.unit_id, 'finish');
+      if (reason) fail(reason);
+    }
     if (command === 'heartbeat') {
       let budget;
       if (w.request.work_unit) {
@@ -372,7 +408,7 @@ function callback(project, command, opts) {
       receipt = { task_id: opts.id, owner: opts.owner, dispatch_id: opts.dispatch, stage: w.stage, outcome: command,
         unit_id: w.unit_id ?? w.request.work_unit?.spec?.id ?? null, window_index: w.window_index ?? null,
          evidence: opts.evidence, session_id: w.session_id, head: d.head, worktree_snapshot: core.projectState(d.taskRoot, ctx.root, !!ctx.common),
-        effective_route: w.request.effective_route ?? null, route_status: w.request.route_status ?? 'route_unverified',
+        effective_route: w.effective_route ?? w.request.effective_route ?? null, route_evidence: w.route_evidence ?? null, route_status: w.route_status ?? w.request.route_status ?? 'route_unverified',
         route_source: w.request.route_source ?? 'config_declared', runner_contract_status: contractStatus.status,
         at: new Date().toISOString() };
       atomic(receiptFile(ctx, opts.id, opts.dispatch), receipt, true);
@@ -448,5 +484,5 @@ function rebaseState(stage) {
     rebase_at: stage.rebase_at, rebase_dispatch_id: stage.rebase_dispatch_id, rebase_owner: stage.rebase_owner } : {};
 }
 function unitState(request) { return request.work_unit ? { next_unit: request.work_unit, next_unit_stage: request.stage } : {}; }
-module.exports = { unitState, text, atomic, read, writable, locked, task, readyTask, file, receiptFile, event, preflight,
+module.exports = { assertWork, unitState, text, atomic, read, writable, locked, task, readyTask, file, receiptFile, event, preflight,
   samePreflight, matching, finalize, reserve, initialize, callback, handoff, interrupt, retry, routeReport, rebaseState };

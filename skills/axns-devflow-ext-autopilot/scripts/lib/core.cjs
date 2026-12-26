@@ -133,7 +133,7 @@ function config(raw, catalog = null) {
     paths.forEach(relativePath);
   }
   const execution = raw.execution ?? {};
-  keys(execution, ['enabled', 'adapter', 'command', 'timeout_seconds', 'require_units'], 'execution');
+  keys(execution, ['enabled', 'adapter', 'command', 'timeout_seconds', 'require_units', 'require_progress_manifest'], 'execution');
   const adapter = execution.adapter ?? 'session';
   if (!['session', 'command'].includes(adapter)) fail('execution.adapter 必须为 session 或 command');
   // 核心门禁：默认且显式禁止 Orca 路线；仅当用户单独启用附加项并设置开关时才放行。
@@ -147,8 +147,10 @@ function config(raw, catalog = null) {
         command.args.some(v => typeof v !== 'string')) fail('execution.command 需要 file 字符串及 args 字符串数组');
   }
   if (adapter === 'command' && !command) fail('command 适配器需要 execution.command');
+  const requireUnits = boolean(execution.require_units, false, 'execution.require_units');
   return { execution: { enabled: boolean(execution.enabled, false, 'execution.enabled'), adapter, command,
-    require_units: boolean(execution.require_units, false, 'execution.require_units'),
+    require_units: requireUnits,
+    require_progress_manifest: boolean(execution.require_progress_manifest, false, 'execution.require_progress_manifest'),
     timeout_seconds: positive(execution.timeout_seconds ?? 30, 'execution.timeout_seconds') },
     slots: positive(raw.slots ?? 2, 'slots'), caps, models, tiers,
     launch: launchPolicy.config(raw.launch ?? {}, models, id, catalog?.scenarios), markers,
@@ -389,6 +391,8 @@ function decide(d, ctx, busy) {
     return hold(age >= cfg.stage_cap_minutes ? 'window_stalled' : budget?.rotation_required ? 'window_rotation_due' : 'window_active',
       age >= cfg.stage_cap_minutes || !!budget?.rotation_required, budget ? { budget, takeover_confirmed: !!window.acknowledged_at } : {});
   }
+  const health = require('./progress.cjs').health(ctx, d);
+  if (health.required && health.status !== 'available') return hold(health.reason, true, { unit_gate: true });
   if (task.status === 'blocked') return hold('blocked_by_claim');
   if (task.status === 'completed') return hold('already_completed');
   if (task.status !== 'claimed' || !task.holds_claims) return hold('claims_missing', true);
@@ -469,7 +473,29 @@ function evaluate(ctx, command = 'decide') {
       depends_on: d.deps, wait_exceeded: d.wait_exceeded })) } };
   let busy = ctx.detailed.filter(d => d.window).length;
   const decisions = [...ctx.detailed].sort((a, b) => a.task.task_id < b.task.task_id ? -1 : 1).map(d => {
-    const value = decide(d, ctx, busy); if (value.action === 'advance') busy++;
+    let decided = decide(d, ctx, busy);
+    const progressLib = require('./progress.cjs');
+    // Check the selected unit before budgeting slots or minting a dispatch ID.
+    if (!d.cleanup_resume && decided.action !== 'hold') {
+      const unit = d.stage?.next_unit_stage === decided.next_stage ? d.stage?.next_unit?.spec.id : null;
+      const reason = progressLib.gate(ctx, d, unit, decided.action);
+      if (reason) {
+        const { task_id, task_root, stage, stage_state, stage_source, human_acceptance, next_stage } = decided;
+        decided = { task_id, task_root, stage, stage_state, stage_source, human_acceptance, next_stage,
+          action: 'hold', reason, needs_human: false, blocks_batch: false, recovery_required: true, unit_gate: true };
+      }
+    }
+    const composed = progressLib.compose(ctx, d, decided);
+    const value = { ...decided, dispatch_allowed: decided.action !== 'hold' && (d.cleanup_resume || composed.dispatch_allowed) === true,
+      progress: { health: composed.health.status, health_required: composed.health.required,
+        progress_text: composed.delivery.progress_text, progress_percent: composed.delivery.progress_percent,
+        status_counts: composed.delivery.counts, updated_at: composed.delivery.updated_at,
+        next_action: composed.next_action,
+        blockers: composed.blockers.map(b => ({ code: b.code, text: b.text, recovery: b.recovery })),
+        last_success_step: composed.last_success_step, source_version: composed.source_version },
+      ...(composed.snapshot_guidance ? { snapshot_guidance: composed.snapshot_guidance } : {}),
+      ...(composed.health.recovery_draft ? { recovery_draft: composed.health.recovery_draft } : {}) };
+    if (value.action === 'advance') busy++;
     if (value.action !== 'hold') value.dispatch_id = createHash('sha256').update(JSON.stringify({ task: d.task, head: d.head,
       worktree_snapshot: d.worktreeSnapshot, stage: d.stage, action: value.action, next_stage: value.next_stage, acceptance_policy: ctx.acceptancePolicy, cfg: ctx.cfg })).digest('hex');
     return value;
@@ -481,4 +507,4 @@ function evaluate(ctx, command = 'decide') {
   return { code: !actions && attention ? 2 : 0, result: { enabled: true, human_acceptance: ctx.acceptancePolicy, slots: ctx.settings.worktree ? ctx.cfg.slots : 1,
     action_count: decisions.filter(v => v.action !== 'hold').length, needs_human_count: human, recovery_count: decisions.filter(v => v.recovery_required).length, blocking_human_count: blockingHuman, decisions } };
 }
-module.exports = { STAGES, fail, transient, object, keys, id, safe, relativePath, git, locate, context, verify, evaluate, worktreeState, projectState, agents, config };
+module.exports = { STAGES, fail, transient, object, keys, id, safe, relativePath, git, observer, locate, context, verify, evaluate, worktreeState, projectState, agents, config };

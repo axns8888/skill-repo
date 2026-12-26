@@ -42,6 +42,11 @@ test('health and config contract match 19321 shape', async () => {
   assert.ok(c.data.autopilot && c.data.projectSettings && c.data.upgradePrompt);
 });
 
+test('execution center rejects writes', async () => {
+  const result = await api('POST', '/api/execution-center', { project: 'ignored' });
+  assert.equal(result.status, 404);
+});
+
 test('template preview and 409 revision conflict enforcement', async () => {
   const c = await api('GET', '/api/config');
   const t = await api('POST', '/api/template-update', { action: 'preview', doc: c.data.doc, source: 'personal' });

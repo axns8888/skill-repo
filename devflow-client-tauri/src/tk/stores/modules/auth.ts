@@ -3,6 +3,7 @@ import { defineStore } from "pinia";
 
 const menuItems = [
   { path: "/diagnostics", title: "项目状态" },
+  { path: "/execution-center", title: "项目执行中心" },
   { path: "/models", title: "模型配置" },
   { path: "/project", title: "开发配置" },
   { path: "/scenes", title: "场景&模型" },
@@ -14,6 +15,7 @@ const menuItems = [
 
 const icons: Record<string, string> = {
   "/diagnostics": "Monitor",
+  "/execution-center": "List",
   "/models": "Cpu",
   "/project": "Setting",
   "/scenes": "Share",

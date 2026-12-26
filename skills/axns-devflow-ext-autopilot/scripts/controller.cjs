@@ -6,6 +6,7 @@ const path = require('node:path');
 const core = require('./lib/core.cjs');
 const runtime = require('./lib/runtime.cjs');
 const dispatch = require('./lib/dispatch.cjs');
+const guard = require('./lib/loop-guard.cjs');
 const { acquire } = require('./lib/process-lock.cjs');
 function configuration(ctx) {
   runtime.writable(ctx);
@@ -25,12 +26,57 @@ function compact(value) {
     ...(value.request ? { dispatch_id: value.request.dispatch_id, stage: value.request.stage,
       unit: value.request.work_unit?.spec.id } : {}), ...(value.session_id ? { session_id: value.session_id } : {}) };
 }
+// The worker can release window.json while still publishing its cache under the lock.
+// Retry only this initial read; never replay a launch, query or receipt mutation.
+function observe(project, id) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const ctx = core.context(project); configuration(ctx);
+      const d = runtime.task(ctx, id);
+      const decision = core.evaluate(ctx).result.decisions.find(v => v.task_id === id);
+      const state = guard.snapshot(ctx, d, decision);
+      core.verify(ctx);
+      return { ctx, d, decision, state };
+    } catch (error) {
+      if (attempt >= 12 || error.code !== 'AXNS_COORDINATION_BUSY') throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    }
+  }
+}
 function step(project, id, allowLaunch = true) {
   core.id(id);
-  const ctx = core.context(project); configuration(ctx);
-  const d = runtime.task(ctx, id), assessment = core.evaluate(ctx);
-  const decision = assessment.result.decisions.find(v => v.task_id === id);
-  core.verify(ctx);
+  const { ctx, d, decision, state } = observe(project, id);
+  if (state.match?.exhausted) {
+    const reason = state.match.reason;
+    return { code: state.match.code, more: false, result: { action: 'hold', task_id: id, reason,
+      loop_suppressed: true, worker_ownership_retained: !!d.window,
+      next_action: d.window ? '核实原派发回执或人工恢复，不重复启动或释放持权' :
+        decision.action === 'hold' ? decision.progress.next_action.text : '核实原启动记录和执行配置，解除阻断后重新判定' } };
+  }
+  if (state.match) guard.consume(state);
+  const value = execute(project, id, allowLaunch, ctx, d, decision);
+  const { action, reason, adapter_reason } = value.result;
+  if (action === 'start_failed' || (action === 'hold' && reason === 'launch_unknown' && !d.window)) {
+    // Reservation changes the version. Never bind a late response to a successor window.
+    const fresh = core.context(project), latest = runtime.task(fresh, id);
+    const pendingQuery = action === 'hold' && latest.window?.dispatch_id === decision.dispatch_id && latest.window.phase === 'reserved';
+    const failed = action === 'start_failed' && !latest.window && latest.stage?.state === 'ready' &&
+      latest.stage.attempts === (d.stage?.attempts ?? 0) + 1 &&
+      runtime.read(runtime.receiptFile(fresh, id, decision.dispatch_id))?.outcome === 'not_started';
+    if (pendingQuery || failed) {
+      const current = core.evaluate(fresh).result.decisions.find(v => v.task_id === id);
+      const pending = guard.snapshot(fresh, latest, current);
+      core.verify(fresh);
+      guard.block(pending, failed ? action : reason, failed ? reason : adapter_reason, value.code, pendingQuery);
+    }
+  } else if (action === 'hold' || action === 'awaiting_handoff' || action === 'awaiting_dsh_exit' ||
+      (action === 'awaiting_dsh_start' && d.window)) {
+    const blocker = reason || (action === 'awaiting_handoff' ? decision.reason : action);
+    guard.block(state, blocker, adapter_reason, value.code, !state.match && reason === 'launch_unknown');
+  }
+  return value;
+}
+function execute(project, id, allowLaunch, ctx, d, decision) {
   if (d.window) {
     const recovered = require('./lib/dsh-bridge.cjs').recoverStopped(ctx, d);
     if (recovered) return { code: recovered.code, more: recovered.code === 0,
@@ -107,7 +153,7 @@ async function run(opts, emit = value => console.log(JSON.stringify(value))) {
     });
   };
   const initialIntents = new Set();
-  let launches = 0, previous = '', interrupted = false;
+  let launches = 0, previous = '', interrupted = false, transitionSince = 0;
   const stop = () => { interrupted = true; };
   process.on('SIGINT', stop); process.on('SIGTERM', stop);
   try {
@@ -122,6 +168,15 @@ async function run(opts, emit = value => console.log(JSON.stringify(value))) {
       }
       // Count durable new intents even if reconcile lost a race after launch. Retrying cannot reset the cap.
       launches = intents().filter(name => !initialIntents.has(name)).length;
+      // A supervised worker may still be starting/draining. Observe local facts for a
+      // short grace period without calling the adapter again on an unchanged snapshot.
+      if (opts.watch && value.result.loop_suppressed && ['awaiting_dsh_start', 'dsh_previous_worker_draining'].includes(value.result.reason)) {
+        transitionSince ||= Date.now();
+        if (Date.now() - transitionSince < 5000 && cycle < opts.cycles) {
+          await new Promise(resolve => setTimeout(resolve, opts.interval));
+          continue;
+        }
+      } else transitionSince = 0;
       const serialized = JSON.stringify(value.result);
       if (serialized !== previous) emit(value.result);
       previous = serialized;

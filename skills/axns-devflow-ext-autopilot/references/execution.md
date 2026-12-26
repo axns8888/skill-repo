@@ -28,6 +28,32 @@
 
 退出码 0 表示命令正常完成，仍须检查 action（hold 不代表已执行）；1 表示读取、配置、身份或操作错误；2 表示阻断/需处理，也可能已持久化 fail 或 interrupt 的失败事实；3 仅用于 precheck 无可推进任务。不要把所有非零退出码理解为完全未写入。
 
+## 跨会话执行清单与进度页
+
+项目总览、自动缓存、跨环境检查点、归档查询和旧项目恢复见[项目执行中心](execution-center.md)。
+
+长任务启用显式必需模式后（`execution.require_progress_manifest: true`、`init --require-progress --reason <目标>` 或 `progress-policy`），`brief`、`progress`、`decide` 与 `autopilot.cjs decide` 返回一致的清单健康度、进度口径、阻断、最后成功步骤与下一步；缺失或损坏时只提供只读恢复草案，不静默重建、不改旧回执，并拒绝新业务窗口。普通单步任务保持兼容。
+
+| 命令 | 作用 |
+| --- | --- |
+| `init --require-progress --reason <目标> [--unit <工单>]` | 显式开启必需模式；提供 `--unit` 且清单不存在时登记即建立稳定 ID 与依赖的 `execution-plan.json` |
+| `progress-policy --id <task-id> --reason <原因> [--required true\|false]` | 为既有任务开启或关闭必需模式，仅写运行态 |
+| `progress --id <task-id>` / `recovery-draft --id <task-id>` | 只读健康度、交付层进度、阻断与恢复草案；查询成功不等于允许派发，须看 `dispatch_allowed` |
+| `view --id <task-id> [--format markdown] [--expected-revision <n>]` | 从同一事实源原子生成 `_plan/autopilot/<task-id>/progress-view.json` 与 `.md`，支持版本防覆盖，不改变业务快照 |
+| `evidence --id <task-id> --owner <owner> --dispatch <dispatch_id> --item <验收项> --assertion <断言> --kind business\|process --result passed\|failed [--env <JSON>] [--evidence-file <证据>]` | 过程证据兼容对应的原回执。业务证据必须来自当前已接管的相应短单，环境与文件均必填；按内容与来源去重 |
+| `blocker --id <task-id> --item <验收项> --reason <原因> [--resume]` | 暂停验收项或按明确指令恢复；暂停项跨会话不自动恢复 |
+| `human-decision --id <task-id> --result pending\|approved\|rejected\|closed --by <操作者> --reason <原因>` | 独立记录人工决定，与技术验收和发布状态分开 |
+
+展示缓存、策略、暂停、人工决定与证据事件均位于 `_plan/autopilot/<task-id>/`，被业务快照排除；`core.projectState` 与交接快照门禁不变。反馈等非业务文档影响快照时，`snapshot_guidance` 仅显示具体路径与受控选项（`rebaseline --allow-paths` 或回退），不自动接纳。
+
+### 第25候选版验收与迁移
+
+1. 清单与短单是两个开关。旧项目仅要求短单时仍可工作；有交付项即要求有效执行清单。先读 `brief` 和 `progress`，缺失时人工核实恢复草案，不用旧回执补造结果。
+2. 以 `progress.delivery` 为交付口径，顶层 `summary` 仅描述短单。交付项须声明非空的 `acceptance` 和 `unit_ids`。业务项的 `environment` 必填 `version`、`role`、`account`（测试对象别名而非个人资料）。`required_evidence` 是相对工单目录的文件名列表。
+3. 已配置具体模型且要求清单时，`takeover` 需要 `--effective-route` 真实路由，不能复制声明代替平台事实。业务通过在交权前用 `evidence` 逐断言提交，`--env` 匹配上述字段，`--evidence-file` 与所有必需文件都须存在且非空。脚本会复核文件指纹和提交身份，不判断自然语言证据真假。
+4. 暂停或依赖未通过时不为该单派发，已有窗口可用失败回调交权。恢复须有明确授权。启动结果未知先查同一派发，禁止重新启动。存在独立工作时用 `prepare` 选择满足门禁的其他短单。
+5. `view` 仅刷新固定缓存；不支持 `--out`。展示不是派发依据。缺本地运行态不代表已通过。旧业务记录缺少可验证绑定时保留历史，必须重新取证。
+
 ## 阶段生命周期
 
 1. 控制者核实任务已有授权与当前阶段，再 init。例如现有任务等待实施时 init --id <task-id> --stage P2 --owner controller/setup。禁止用 init 覆盖失败或补造完成。

@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { catalogApi, configApi, profileApi, ApiError } from '@/api/client';
 import { validate as validateDoc } from '@/lib/config-engine';
-import type { Catalog, CatalogKind, ConfigState, ProfileSummary, ModelConfig, TemplatePreview } from '@/types/config';
+import type { Catalog, CatalogKind, ConfigState, DshSettings, ProfileSummary, ModelConfig, TemplatePreview } from '@/types/config';
 
 export const useConfigStore = defineStore('config', () => {
   const state = ref<ConfigState | null>(null);
@@ -17,6 +17,7 @@ export const useConfigStore = defineStore('config', () => {
   const knownStates = ref<string[]>([]);
   const catalog = ref<Catalog>({ hosts: [], projects: [], states: [] });
   const status = ref({ text: '', kind: 'info' as 'info' | 'success' | 'warning' | 'error' });
+  const dshSettings = ref<DshSettings | null>(null);
 
   const toast = (text: string, kind: 'info' | 'success' | 'warning' | 'error' = 'info') => { status.value = { text, kind }; };
   const activePreset = computed(() => doc.value?.active_preset ?? '');
@@ -30,6 +31,7 @@ export const useConfigStore = defineStore('config', () => {
     revision.value = next.revision;
     dirty.value = false;
     conflict.value = false;
+    if (next.dshSettings) dshSettings.value = next.dshSettings;
   }
   async function load() {
     busy.value = true;
@@ -58,6 +60,32 @@ export const useConfigStore = defineStore('config', () => {
     busy.value = true;
     try { applyState(await configApi.saveProject(settings, revision.value, doc.value)); toast('开发配置与模型配置已保存', 'success'); }
     catch (e) { if (e instanceof ApiError && e.status === 409) conflict.value = true; toast((e as Error).message, 'error'); }
+    finally { busy.value = false; }
+  }
+  async function reloadDshSettings() {
+    try { dshSettings.value = await configApi.dshSettings(); }
+    catch (e) { toast('DSH 设置加载失败：' + (e as Error).message, 'error'); }
+  }
+  async function saveDshSettings(expected: Record<string, number | boolean>) {
+    if (!dshSettings.value) return;
+    busy.value = true;
+    try {
+      dshSettings.value = await configApi.saveDshSettings(dshSettings.value.desiredRevision, expected);
+      toast('DSH 期望值已保存；运行 axns-config-dsh-env-init 技能可检测差异并按需应用', 'success');
+    }
+    catch (e) { toast('保存 DSH 期望值失败：' + (e as Error).message, 'error'); }
+    finally { busy.value = false; }
+  }
+  async function checkDshEnv() {
+    try { const result = await configApi.checkDshEnv(); dshSettings.value = result; return result; }
+    catch (e) { toast('检测 DSH 差异失败：' + (e as Error).message, 'error'); return null; }
+  }
+  async function applyDshEnv() {
+    if (!dshSettings.value) return null;
+    busy.value = true;
+    try { const result = await configApi.applyDshEnv(dshSettings.value.revision); dshSettings.value = result;
+      toast(result.unchanged ? 'DSH 配置与期望值一致，无需修改' : 'DSH 配置已按差异备份修改并复检；重启 DSH 后生效', 'success'); return result; }
+    catch (e) { toast('应用 DSH 配置失败：' + (e as Error).message, 'error'); return null; }
     finally { busy.value = false; }
   }
   async function templatePreview(source: string): Promise<TemplatePreview | null> {
@@ -142,7 +170,7 @@ export const useConfigStore = defineStore('config', () => {
     } catch (e) { toast('导入配置方案失败：' + (e as Error).message, 'error'); }
   }
   function applyLive(next: ConfigState) { applyState(next); }
-  return { state, doc, revision, dirty, conflict, busy, status, toast, activePreset, models, scenarios, presets, profiles, knownHosts, knownProjects, knownStates, catalog, loadProfiles, loadCatalog, saveCatalogItem, deleteCatalogItem, applyLive,
-    load, mutate, replaceDraft, save, saveProject, templatePreview, templateApply, templateRecord, restoreBackup, resetBaseline, liveSnapshot,
+  return { state, doc, revision, dirty, conflict, busy, status, toast, activePreset, models, scenarios, presets, profiles, knownHosts, knownProjects, knownStates, catalog, dshSettings, loadProfiles, loadCatalog, saveCatalogItem, deleteCatalogItem, applyLive,
+    load, mutate, replaceDraft, save, saveProject, reloadDshSettings, saveDshSettings, checkDshEnv, applyDshEnv, templatePreview, templateApply, templateRecord, restoreBackup, resetBaseline, liveSnapshot,
     saveProfile, updateProfileMeta, applyProfile, deleteProfile, exportProfile, exportToProject, importProfileFile };
 });

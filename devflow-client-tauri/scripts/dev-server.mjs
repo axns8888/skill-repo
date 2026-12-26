@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
+import { execFile } from 'node:child_process';
+import { homedir } from 'node:os';
+import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { parse as parseDoc, validate as validateDoc, inspect as inspectDoc } from '../src/lib/config-engine.js';
@@ -110,12 +113,27 @@ async function body(req) {
   for await (const chunk of req) { size += chunk.length; if (size > 1024 * 1024) throw Error('请求过大'); chunks.push(chunk); }
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
 }
+async function executionCenter() {
+  const project = readJson(projectFile, {}).project?.trim();
+  if (!project) return { version: 1, updated_at: null, next_action: null, warnings: ['尚未关联项目'], tasks: [], tree: [],
+    summary: { total: null, completed: 0, in_progress: 0, blocked: 0, paused: 0, review: 0, pending: 0, progress_text: '暂无项目' } };
+  if (!path.isAbsolute(project) || !fs.statSync(project, { throwIfNoEntry: false })?.isDirectory()) throw Error('项目目录不可用，请检查项目关联');
+  const runner = path.join(homedir(), '.agents/skills/axns-devflow-ext-autopilot/scripts/runner.cjs');
+  try {
+    const { stdout } = await promisify(execFile)(process.execPath, [runner, 'overview', '--project', project],
+      { windowsHide: true, timeout: 15000, maxBuffer: 16 * 1024 * 1024 });
+    const data = JSON.parse(stdout);
+    if (data.version === 1 && Array.isArray(data.tasks) && Array.isArray(data.tree)) return data;
+  } catch { throw Error('读取失败，请检查项目及已安装的调度器是否支持执行总览'); }
+  throw Error('执行总览版本或格式不兼容');
+}
 const server = http.createServer(async (req, res) => {
   const send = (status, value) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(value)); };
   try {
     const url = new URL(req.url, 'http://127.0.0.1');
     const p = url.pathname, payload = await body(req);
     if (p === '/health') return send(200, { status: 'ok', service: 'devflow-client-tauri', revision: state().revision });
+    if (p === '/api/execution-center' && req.method === 'GET') return send(200, await executionCenter());
     if (p === '/api/config' && req.method === 'GET') return send(200, configPayload());
     if (p === '/api/config' && req.method === 'PUT') {
       const cur = state();

@@ -55,7 +55,7 @@ function reconcile(project, opts, response) {
         ...(w.request.work_unit ? { ...runtime.unitState(w.request),
           last_dispatch_id: w.request.previous_dispatch_id, last_session_id: w.request.previous_session_id } : {}) });
       fs.unlinkSync(file(ctx, opts.id, 'window.json'));
-      return { code: 0, result: { action: 'start_failed', reason: response.reason } };
+      return { code: 0, result: { action: 'start_failed', task_id: opts.id, reason: response.reason } };
     }
     // A session stopping does not prove success. Preserve ownership until actual outcome evidence is supplied.
     return { code: 2, result: { action: 'hold', reason: response.state === 'stopped' ? 'worker_stopped_without_result' : 'launch_unknown',
@@ -70,6 +70,8 @@ function tick(project, opts) {
   const request = claimed.result.request;
   const ctx = context(project), d = task(ctx, request.task_id), w = matching(d, request.owner, request.dispatch_id);
   runtime.writable(ctx); runtime.preflight(ctx, d);
+  const blocked = require('./progress.cjs').gate(ctx, d, w.unit_id, 'advance');
+  if (blocked) fail(blocked + '：保留占位，先查询原派发');
   if (JSON.stringify(ctx.cfg.execution) !== JSON.stringify(w.execution)) fail('派发后执行配置已变化，保留占位');
   verify(ctx);
   const response = bridge.invoke(w.execution, 'start', request);

@@ -160,7 +160,7 @@ function install(root, opts, lock) {
           fs.mkdirSync(path.dirname(backup), { recursive: true }); renameDirectory(entry, backup);
           backups.push({ from: entry, to: backup }); undo.push(() => renameDirectory(backup, entry));
         }
-        fs.symlinkSync(dst, entry, process.platform === 'win32' ? 'junction' : 'dir');
+        fs.symlinkSync(dst, entry, 'dir');
         undo.push(() => fs.unlinkSync(entry)); linked.push(entry);
       }
     }

@@ -9,6 +9,7 @@ const { acquire } = require('./lib/process-lock.cjs');
 const projects = require('../../axns-devflow/scripts/lib/model-project.cjs');
 const templates = require('../../axns-devflow/scripts/lib/model-template.cjs');
 const core = require('./lib/core.cjs');
+const dshProfile = require('./lib/dsh-profile.cjs');
 function options(argv) {
   const opts = { projectRoot: process.cwd(), port: 19321, headless: false }, seen = new Set();
   while (argv.length) {
@@ -263,6 +264,10 @@ async function start(opts) {
       if (req.headers.host !== new URL(origin).host || (req.headers.origin && req.headers.origin !== origin)) return json(403, { error: '只接受本地页面同源访问' });
       if (req.method === 'GET' && req.url === '/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(html); }
       if (req.headers['x-devflow-token'] !== token) return json(403, { error: '页面令牌无效，请重新打开配置页面' });
+      if (req.method === 'GET' && req.url === '/api/execution-center') {
+        try { return json(200, require('./lib/project-progress.cjs').collect(project)); }
+        catch { return json(409, { error: '暂时无法读取项目执行记录，请检查登记、配置与协调锁后重试。' }); }
+      }
       if (req.method === 'GET' && req.url === '/api/config') {
         const current = load(file), doc = current.doc || modelDraft, added = projects.baseline(doc);
         const prefsFile = path.join(project, '.devflow', 'settings.json');
@@ -273,7 +278,7 @@ async function start(opts) {
           projectSettings = JSON.parse(fs.readFileSync(prefsFile, 'utf8'));
         }
         if(projectSettings.model_association)projectSettings.model_association={...projectSettings.model_association,preset:doc.active_preset};
-        return json(200, { file, project, source: found.source, shared: found.shared, doc, revision: current.revision, added, required: projects.REQUIRED, inspection: catalog.inspect(doc), autopilot: autopilotStatus(project), projectSettings, projectSettingsRevision: fs.existsSync(prefsFile) ? hash(fs.readFileSync(prefsFile)) : 'missing', templateSync: templates.summary(project,file), upgradePrompt: fs.readFileSync(path.resolve(__dirname,'../../axns-devflow/prompts/project-upgrade.md'),'utf8').replace(/^\uFEFF/,'').trim() });
+        return json(200, { file, project, source: found.source, shared: found.shared, doc, revision: current.revision, added, required: projects.REQUIRED, inspection: catalog.inspect(doc), autopilot: autopilotStatus(project), projectSettings, projectSettingsRevision: fs.existsSync(prefsFile) ? hash(fs.readFileSync(prefsFile)) : 'missing', templateSync: templates.summary(project,file), dshSettings: dshProfile.read(), upgradePrompt: fs.readFileSync(path.resolve(__dirname,'../../axns-devflow/prompts/project-upgrade.md'),'utf8').replace(/^\uFEFF/,'').trim() });
       }
       if (req.method === 'POST' && req.url === '/api/template-update') {
         let size=0;const chunks=[];
@@ -300,6 +305,26 @@ async function start(opts) {
         for await (const chunk of req) { size += chunk.length; if (size > catalog.MAX_BYTES + 8192) return json(413, { error: '请求超过配置大小上限' }); chunks.push(chunk); }
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
         return json(200, saveWorkspace(project, file, body));
+      }
+      if (req.method === 'GET' && req.url === '/api/dsh-settings') {
+        return json(200, dshProfile.read());
+      }
+      if (req.method === 'PUT' && req.url === '/api/dsh-settings') {
+        let size = 0; const chunks = [];
+        for await (const chunk of req) { size += chunk.length; if (size > 16384) return json(413, { error: '请求超过配置大小上限' }); chunks.push(chunk); }
+        const release = acquire(path.join(project, '.devflow-config-editor-lock'));
+        try { return json(200, dshProfile.saveExpected(JSON.parse(Buffer.concat(chunks).toString('utf8')))); }
+        finally { release(); }
+      }
+      if (req.method === 'GET' && req.url === '/api/dsh-env-check') {
+        return json(200, dshProfile.plan());
+      }
+      if (req.method === 'POST' && req.url === '/api/dsh-env-apply') {
+        let size = 0; const chunks = [];
+        for await (const chunk of req) { size += chunk.length; if (size > 16384) return json(413, { error: '请求超过配置大小上限' }); chunks.push(chunk); }
+        const release = acquire(path.join(project, '.devflow-config-editor-lock'));
+        try { return json(200, dshProfile.applyExpected(JSON.parse(Buffer.concat(chunks).toString('utf8')))); }
+        finally { release(); }
       }
       return json(404, { error: '没有此操作' });
     } catch (error) { json(error.status ?? 400, { error: error.message }); }

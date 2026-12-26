@@ -15,7 +15,9 @@ function summarize(result, ctx, taskId) {
       window_state: x.window?.phase, wait_exceeded: x.wait_exceeded, human_acceptance: x.human_acceptance?.status, record_dir: evidence(x) })) };
   return { ...base, action_count: result.action_count, needs_human_count: result.needs_human_count, recovery_count: result.recovery_count,
     decisions: filter(result.decisions).map(x => ({ task_id: x.task_id, action: x.action, reason: x.reason, next_stage: x.next_stage,
-      needs_human: x.needs_human, recovery_required: x.recovery_required, dispatch_id: x.dispatch_id, record_dir: evidence(x) })) };
+      needs_human: x.needs_human, recovery_required: x.recovery_required, dispatch_id: x.dispatch_id, record_dir: evidence(x),
+      plan_health: x.progress?.health, progress_text: x.progress?.progress_text, dispatch_allowed: x.dispatch_allowed ?? false,
+      next_action: x.progress?.next_action?.text, blocker_codes: (x.progress?.blockers ?? []).map(b => b.code) })) };
 }
 function main(argv) {
   const command = argv.shift(); const opts = {};

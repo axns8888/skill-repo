@@ -49,6 +49,16 @@ function load(ctx, d) {
   const ids = new Set(items.map(item => item.id));
   for (const item of items) for (const dependency of item.depends_on)
     if (!ids.has(dependency)) core.fail(`${item.id}.depends_on 引用不存在：${dependency}`);
+  const graph = new Map(items.map(item => [item.id, item.depends_on]));
+  const visiting = new Set(), visited = new Set();
+  function visit(key) {
+    if (visited.has(key)) return;
+    if (visiting.has(key)) core.fail('execution-plan 循环依赖：' + key);
+    visiting.add(key);
+    graph.get(key).forEach(visit);
+    visiting.delete(key); visited.add(key);
+  }
+  ids.forEach(visit);
   const normalized = { version: 1, task_id: raw.task_id, ...(raw.title !== undefined ? { title: raw.title } : {}),
     units: items.map(item => ({ id: item.id, file: item.file, title: item.title, depends_on: item.depends_on, order: item.order, sha256: item.unit.sha256 })) };
   const sha256 = createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
@@ -59,7 +69,7 @@ function unitId(windowOrRequest) {
 }
 function receipts(ctx, d) {
   const dir = core.safe(ctx.root, '_plan/autopilot/' + d.task.task_id + '/receipts');
-  return ctx.read.names(dir).filter(name => /^[a-f0-9]{64}\.json$/.test(name)).map(name => ctx.read.json(dir + '/' + name))
+  return ctx.read.names(dir).filter(name => /^[a-f0-9]{64}\.json$/.test(name)).map(name => ctx.read.json(core.safe(dir, name)))
     .filter(Boolean).sort((a, b) => Date.parse(a.at || '') - Date.parse(b.at || ''));
 }
 function inspect(ctx, d, { summaryOnly = false } = {}) {
@@ -131,6 +141,21 @@ function assertListed(ctx, d, unit) {
   if (!plan.units.some(item => item.id === unit.spec.id && item.file === unit.file && item.unit.sha256 === unit.sha256))
     core.fail(`短工单未列入 execution-plan.json：${unit.spec.id}`);
 }
+// A confirmed portable process proof can satisfy a single-unit prerequisite, never a business assertion.
+// No synthetic dispatch, owner, session or receipt is created.
+function portablePrerequisites(ctx, d, dependencies, completed) {
+  if (!dependencies.some(id => !completed.has(id))) return;
+  const marker = core.safe(ctx.root, `_plan/autopilot/${d.task.task_id}/checkpoint-local.json`);
+  if (!ctx.read.json(marker)?.adopted) return;
+  const progress = require('./progress.cjs');
+  const delivery = progress.delivery(ctx, d);
+  if (delivery.scope_unknown || delivery.conflicts.length) return;
+  for (const id of dependencies) {
+    const related = delivery.items.filter(i => i.unit_ids.includes(id));
+    if (related.length && related.every(i => i.kind === 'process' && i.unit_ids.length === 1 && i.status === 'completed' &&
+        i.acceptance.every(a => i.evidence.some(e => e.assertion === a && e.portable)))) completed.add(id);
+  }
+}
 function assertReady(ctx, d, unit, additionalCompleted = []) {
   const current = load(ctx, d);
   if (!current) return;
@@ -140,6 +165,7 @@ function assertReady(ctx, d, unit, additionalCompleted = []) {
     .filter(receipt => ['yield', 'complete'].includes(receipt.outcome))
     .map(receipt => receipt.unit_id ?? receipt.work_unit_id)
     .filter(Boolean), ...additionalCompleted]);
+  portablePrerequisites(ctx, d, item.depends_on, completed);
   const blocked = item.depends_on.filter(dependency => !completed.has(dependency));
   if (blocked.length) core.fail(`${item.id} 依赖未完成：${blocked.join('、')}`);
 }
@@ -148,4 +174,4 @@ function nextWindowIndex(ctx, d, itemId) {
   if (!plan || !plan.units.some(item => item.id === itemId)) return null;
   return receipts(ctx, d).filter(receipt => (receipt.unit_id ?? receipt.work_unit_id) === itemId).length + 1;
 }
-module.exports = { PLAN_FILE, load, inspect, summary, assertListed, assertReady, nextWindowIndex, unitId };
+module.exports = { PLAN_FILE, load, inspect, summary, assertListed, assertReady, nextWindowIndex, unitId, receipts };

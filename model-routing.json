@@ -178,6 +178,46 @@
       ],
       "supports_vision": true,
       "strengths_description": "模板通用角色：按既定方案编码、接口联调、错误处理、测试与回归修复；资料搜索、长文本归纳、文档和交接材料、低风险编码及轻量检查;范围清晰的小修复、格式整理、样例补充及轻量验收清单核对；复杂方案、跨模块安全复核应升级处理。"
+    },
+    "omlx_lan_short": {
+      "label": "OMLX · 本地短任务",
+      "enabled": true,
+      "executor": "dsh",
+      "provider": "omlx-lan",
+      "model": "Qwen4-35B-A3B-4bit",
+      "reasoning": "low",
+      "supports_vision": false,
+      "strengths": [
+        "coding",
+        "writing",
+        "reasoning"
+      ],
+      "supported_reasoning": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "strengths_description": "能力描述：65K 小窗口本地模型，适合短修复、小会话、子智能体、知识库小块问答；自动压缩兜底，不承担长会话。仅描述模型能力与适用边界，不自动接管既有场景或工作流；实际使用需单独选择该模型或建立明确短任务。"
+    },
+    "omlx_remote_short": {
+      "label": "OMLX · 远程短任务",
+      "enabled": true,
+      "executor": "dsh",
+      "provider": "omlx-remote",
+      "model": "Qwen4-35B-A3B-4bit",
+      "reasoning": "low",
+      "supports_vision": false,
+      "strengths": [
+        "coding",
+        "writing",
+        "reasoning"
+      ],
+      "supported_reasoning": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "strengths_description": "能力描述：与 omlx_lan_short 同一调用目标，适用于公网/异地网络下的短任务、小会话、子智能体。仅描述模型能力与适用边界，不自动接管既有场景或工作流；实际使用需单独选择该模型或建立明确短任务。"
     }
   },
   "scenarios": {
@@ -453,6 +493,22 @@
           "tier": "simple_flash"
         }
       }
+    },
+    "omlx_local_short": {
+      "label": "OMLX 本地短任务",
+      "description": "独立可选预设：默认使用 omlx_lan_short。不分配到任何既有场景，也不改变 active_preset；是否启用由用户决定。适合小会话、子智能体和明确边界的开发短任务。",
+      "default": {
+        "tier": "omlx_lan_short"
+      },
+      "scenarios": {}
+    },
+    "omlx_remote_short": {
+      "label": "OMLX 远程短任务",
+      "description": "独立可选预设：默认使用 omlx_remote_short。同一调用目标的公网/异地网络入口；不分配到任何既有场景，也不改变 active_preset；是否启用由用户决定。",
+      "default": {
+        "tier": "omlx_remote_short"
+      },
+      "scenarios": {}
     }
   },
   "dsh": {

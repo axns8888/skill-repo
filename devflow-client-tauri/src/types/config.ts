@@ -123,6 +123,54 @@ export interface ConfigState {
   projectSettingsRevision: string;
   templateSync: TemplateSync;
   upgradePrompt: string;
+  dshSettings?: DshSettings;
+}
+export interface DshSettings {
+  patchFile: string;
+  revision: string;
+  exists: boolean;
+  settings: Record<string, number | null>;
+  effective: Record<string, number>;
+  desiredFile: string;
+  desiredRevision: string;
+  desiredExists: boolean;
+  expected: Record<string, number | boolean>;
+  rows: DshSettingRow[];
+  changes?: DshEnvChange[];
+  skipped?: { key: string; label: string; status: string }[];
+  unchanged?: boolean;
+  warnings: string[];
+  fields: Record<string, { label: string; hint: string; default: number; max: number }>;
+  scope: string;
+  applies_to: string;
+  restart_required: boolean;
+  backupFile?: string;
+  saved?: boolean;
+  error?: string;
+}
+export interface DshSettingRow {
+  key: string;
+  label: string;
+  component: string;
+  configKey: string;
+  category: string;
+  type: "number" | "boolean";
+  default: number | boolean;
+  min: number | null;
+  max: number | null;
+  current: number | boolean;
+  configured: number | boolean | null;
+  expected: number | boolean | null;
+  status: "matched" | "different" | "unset_expected";
+  hint: string;
+}
+export interface DshEnvChange {
+  key: string;
+  label: string;
+  component: string;
+  configKey: string;
+  from: number | boolean;
+  to: number | boolean;
 }
 export interface TemplateEntry {
   path: string[];

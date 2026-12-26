@@ -8,6 +8,8 @@
 
 宿主初始化分发默认关闭的 session/Orca 配置示例及 [接入说明](../../axns-devflow/references/execution-setup.md)。示例只含现有 Schema 字段；协调者、新会话提供者、控制器与结果收取责任写入项目协作表，不往本 JSON 增加未知字段。DSH 非必选；Orca 模板不默认附加 DSH 入口，也不覆盖已有模型/渠道。使用前合并到 AGENTS.md 实际引用并核实运行条件。
 
+项目级多层排列索引使用独立的 `_plan/project-tree.json`，不要写入严格校验的执行配置。格式见[项目执行中心](execution-center.md)。
+
 ## 默认配置
 
 以下为建议模式的默认配置。autopilot.cjs 始终只读；runner 新派发默认关闭：
@@ -27,7 +29,7 @@
   "stage_markers": { "P1": ["plan.md"], "P4": ["acceptance.md"] },
   "stage_cap_minutes": 30,
   "max_attempts": 3,
-  "execution": { "enabled": false, "adapter": "session", "timeout_seconds": 30, "require_units": false }
+  "execution": { "enabled": false, "adapter": "session", "timeout_seconds": 30, "require_units": false, "require_progress_manifest": false }
 }
 ```
 
@@ -50,6 +52,7 @@
 | `execution.command` | command 必填 `{ "file": "实际可执行文件", "args": ["字面参数"] }`；shell 固定 false |
 | `execution.timeout_seconds` | 默认 30，正整数；command 启动/查询的单次等待上限；超时保留不确定占位 |
 | `execution.require_units` | 默认 false，兼容现有项目；true 时 init/每阶段派发必须引用预先落盘的短工单，阶段门禁不能被 yield 替代 |
+| `execution.require_progress_manifest` | 默认 false，兼容现有项目；true 时要求 `_plan/process/<task-id>/execution-plan.json` 存在且有效，缺清单或损坏时 `brief`/`progress`/`decide` 显示只读恢复草案并禁止新业务窗口。也可由 `init --require-progress --reason <目标>` 或 `progress-policy --id <task-id> --reason <原因>` 按任务显式开启 |
 | `max_attempts` | 默认 3，正整数；调度记录中 `attempts` 达到此值后停止自动动作 |
 
 短工单 JSON 可采用 `{ "id": "inspect-api", "goal": "核实一个接口行为", "inputs": ["src/api.js"], "write_scope": ["src/api.js"], "done_when": ["针对性测试通过"], "stop_when": ["目标达成或预算边界到达"], "budget": { "max_steps": 12, "max_minutes": 20, "reserve_tokens": 6000 } }`。steps/minutes 必填正整数；token 余量可见时由执行会话回报，否则状态为 unknown。工单文件相对 `_plan/process/<task-id>/`，路径字段仅接受仓库相对路径；JSON 最大 16 KiB，以路径引用大输入；该限制只覆盖工单元数据，不限制输入文件或单次工具输出大小。执行者仍须先定位、分块读取，并将大结果落文件后只回传摘要。
@@ -68,6 +71,8 @@
   ]
 }
 ```
+
+可选 `_plan/process/<task-id>/delivery-items.json` 定义交付层验收项（`version:1`、`task_id`、`title`、`items[]`，每项含 `id`、`title`、`acceptance[]`、`required_evidence[]`、`unit_ids[]`、`depends_on[]`、`environment`、`kind: process|business`、`blocker`），每个业务项须声明版本、角色与非敏感测试对象别名（`environment.version/role/account`），必需证据列表为相对工单目录的文件路径。按去重后的验收项作为用户进度页的唯一分母；过程证据不代替业务证据，证据需与版本、角色、环境和当前提交匹配。
 
 每个 `file` 指向同一任务记录目录内的短工单 JSON，清单 `id` 必须与短工单 `unit.id` 一致；依赖必须引用清单中的其他项。`runner plan --project <项目> --id <task-id>` 输出清单、清单项状态、证据、窗口次数、当前窗口和整体进度；`runner progress` 输出有界汇总。状态由窗口、回执和依赖派生，启动窗口或生成文件不等于清单项完成；依赖未完成的工单不能被 init、prepare、claim 或 yield 推进。清单存在时，`init`、`prepare`、`claim` 和后续 `yield` 只能使用已列入清单且摘要一致的短工单，并强制检查 `depends_on`；未完成依赖时拒绝推进。未创建该文件的旧任务继续使用原有短工单兼容路径。
 

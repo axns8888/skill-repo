@@ -1,6 +1,6 @@
 # axns-devflow 的可选自驱调度扩展
 
-当前版本：`1.0.0-rc.20`（预发布）。版本来源为 [SKILL.md](SKILL.md) 的 `metadata.version`。
+当前版本：`1.0.0-rc.26`（预发布）。版本来源为 [SKILL.md](SKILL.md) 的 `metadata.version`。
 
 自动短工单统一使用 [controller.cjs](scripts/controller.cjs)，核心只支持随附直接 DSH 桥（`dsh-bridge.cjs`）；核心门禁拒绝 Orca 路线。CLI 指 Bash/PowerShell 等终端执行方式；Multica 与 DSH 同为可选工具，尚无随附 Multica 自动派发桥。
 
@@ -169,6 +169,11 @@ node "<扩展目录>/scripts/runner.cjs" progress --project "<项目>" --id "<ta
 
 | 版本 | 日期 | 变更记录 | 验证与状态 |
 | --- | --- | --- | --- |
+| `1.0.0-rc.26` | 2026-12-26 | [项目执行中心](references/execution-center.md)：自动刷新、多级项目总览、脱敏检查点、离线归档、防循环、旧清单诊断与受控回滚。桌面入口需客户端 0.1.20。 | 两个真实桌面根会话在同机隔离目录完成导出、证据差异复核与接续交权；网页只读刷新验证通过。未在第二台物理设备实测。 |
+| `1.0.0-rc.25` | 2026-12-26 | 纠正第24候选版仅提示暂停却仍可领取、旧回执代验、缺证据与缺清单误报。业务证据改为当前短单接管后提交，旧无指纹业务记录需复核；视图不再允许自选写入路径。 | 进度和中断专项 16 项通过。两个桌面根会话在隔离项目交接并读回 1/4 和证据原文；本地进程写入后超时验证通过，保留占位、仅查询原派发；详见[执行说明](references/execution.md)。此前测试结果不代表真实业务通过。 |
+| `1.0.0-rc.24` | 2026-12-26 | 按移交单实施跨会话执行清单与进度恢复 A→D：显式 `execution.require_progress_manifest` 与登记即建稳定清单项；`brief`/`progress`/`decide` 一致健康度、只读恢复草案与明确阻断；交付层验收项与匹配证据、人工决定分层；固定 `view` 展示页与版本防覆盖；反馈文档快照变更显示具体路径与受控选项。新增命令 `progress-policy`、`blocker`、`evidence`、`view`、`recovery-draft`、`human-decision`。 | `tests/progress-recovery.test.cjs` 8/8 与四个既有核心回归文件 79/79 通过；脚本模拟与独立上下文跨会话恢复通过，真实 DSH 平台多会话与真实中断复验待补，需求单标为「已实施待复验」。 |
+| `1.0.0-rc.23` | 2026-12-26 | 「DSH 设置」升级为 6 项 DSH 专属参数表，保存期望值到独立文件；新增 `GET/PUT /api/dsh-settings`、`GET /api/dsh-env-check`、`POST /api/dsh-env-apply`，配套 `axns-config-dsh-env-init` 技能检测预览与确认后按差异备份修改。 | `tests/dsh-settings.test.cjs` 5/5、全量 `npm test` 318 项通过；桌面客户端 0.1.19 同步接入。 |
+| `1.0.0-rc.22` | 2026-12-26 | 配置中心新增「DSH 设置」页与 `GET/PUT /api/dsh-settings`，以白名单方式统一管理本机 DSH 的自动续跑轮次上限（`@deepseek-ai/dsh-goal` 的 `defaultMaxGoalRounds`）与声明受阻前最少连续轮次（`@deepseek-ai/dsh-tool-goal` 的 `blockedAfterConsecutiveRounds`）；保存前自动备份，带 SHA256 修订冲突保护。 | 新增 `tests/dsh-settings.test.cjs` 4/4 与 `tests/model-page.test.cjs` 49/49 通过；桌面客户端 0.1.18 同步接入。 |
 | `1.0.0-rc.20` | 2026-12-25 | 场景与方案默认分配新增可显式指定的推理深度，按所选模型声明的可选强度校验，并覆盖模型默认强度；浏览器场景解析同步输出场景推理深度。 | 场景解析、配置页与浏览器定向测试 68/68 通过；真实模型调用另验。 |
 | `1.0.0-rc.19` | 2026-12-25 | 修正浏览器操作场景的错误提示：区分未分配、未启用、缺少编号与执行器不匹配，改用中文说明具体原因；配置页对不适用于浏览器子智能体的模型增加中文标注，项目状态也提示不可用原因。 | 场景解析与配置页定向测试 53/53 通过；真实模型调用另验。 |
 | `1.0.0-rc.12` | 2026-12-14 | 新增可选 `execution-plan.json` 执行清单、`runner plan/progress` 只读进度视图；清单项与窗口绑定 unit_id/window_index，并在回执中保留关联；新增依赖门禁，领取与交接不会绕过未完成依赖；补强窗口变更重判、DSH 瞬态协调锁和停稳过渡处理；旧任务无清单时保持兼容。 | 全量 `npm run validate`：284 项，283 通过、1 跳过、0 失败；execution-plan 定向测试 3/3。跳过项需 `AXNS_TEST_DSH_BIN` 核验已安装 DSH API；真实 Orca/DSH 联调尚未执行。 |
