@@ -26,7 +26,7 @@
 
 - 当前版本 1.0.0-rc.26，校验摘要 a189b94b2282426ddfae715a399ccd7ba2f2cb1915d80b0f2d231a49cfaa4648。全仓 365/365，桌面前端 17/17、后端含实际安装桥 8/8。检查通用安装与两个软链接一致。
 - 桌面成品：D:/Coding/Axns8888/skill-repo/devflow-client-tauri/src-tauri/target/release/devflow-client-tauri-0.1.20.exe。异机只读验收包：D:/Coding/Axns8888/skill-repo/.cache/devflow-portable-check-rc26-verified.zip。本地解压复验通过。
-- 任务树中的两个外部验收项不得以本地模拟结果关闭。仓库保留既有未提交工作，未提交、推送或打标签。
+- 任务树中的两个外部验收项不得以本地模拟结果关闭。第26候选版及相关未提交工作已于 2026-12-27 以提交 `24674a2` 推送至 Gitee 与 GitHub main（未打标签）；第二台实机与原工单两项外部验收仍未关闭。
 
 - 已做：自动缓存、项目树、迁移检查点、控制器防循环、诊断与恢复、配置中心网页及桌面入口。旧桌面实例保持运行；新版客户端 0.1.20 独立构建并排保存。
 - 版本回退：仅在确认后从 C:/Users/nikos/.agents/skill-repo/backups/rc25-baseline-1798298549911 选择性还原目标技能并重新生成锁，切勿直接覆盖其他并发任务的版本与安装目录。
