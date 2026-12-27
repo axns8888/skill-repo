@@ -7,12 +7,12 @@ import { useConfigStore } from '@/stores/config';
 import useGlobalStore from '@tk/stores/modules/global.ts';
 const store = useConfigStore();
 const globalStore = useGlobalStore();
-const epSize = computed(() => (['small', 'default', 'large'].includes(globalStore.dimension) ? globalStore.dimension : 'default') as 'small' | 'default' | 'large');
-const metrics = computed(() => ({ small: [24, 12], default: [26, 13], large: [30, 15] })[globalStore.dimension] ?? [26, 13]);
+const epSize = computed(() => globalStore.dimension === 'large' ? 'large' as const : 'default' as const);
+const metrics = computed(() => globalStore.dimension === 'large' ? [40, 18] : [36, 16]);
 watchEffect(() => {
   document.documentElement.style.setProperty('--tk-control-size', metrics.value[0] + 'px');
   document.documentElement.style.setProperty('--tk-icon-size', metrics.value[1] + 'px');
 });
-onMounted(async () => { await initApi(); await store.load(); await store.loadCatalog(); });
+onMounted(async () => { try { await initApi(); await store.load(); await store.loadCatalog(); await store.restoreScope(); } catch (error) { store.toast('无法连接配置服务：' + (error as Error).message, 'error'); } });
 </script>
 <template><el-config-provider :locale="zhCn" :size="epSize"><router-view /></el-config-provider></template>

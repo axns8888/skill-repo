@@ -28,7 +28,10 @@ if (require.main === module) {
   try {
     const args = process.argv.slice(2);
     if (args.length !== 0 && (args.length !== 2 || args[0] !== '--project' || !args[1])) throw Error('用法：node resolve.cjs [--project 项目根目录]');
-    process.stdout.write(JSON.stringify(resolveBrowser(args[1] || process.cwd())) + String.fromCharCode(10));
+    const project = args[1] || process.cwd();
+    const route = resolveBrowser(project);
+    if (route.mode !== 'unconfigured') route.viewport = require('./viewport.cjs').plan({project});
+    process.stdout.write(JSON.stringify(route) + String.fromCharCode(10));
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
 module.exports = { resolveBrowser };

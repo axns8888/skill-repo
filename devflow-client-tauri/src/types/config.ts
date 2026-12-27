@@ -9,6 +9,8 @@ export interface Catalog { hosts: CatalogItem[]; projects: CatalogItem[]; states
 export type CatalogKind = 'hosts' | 'projects' | 'states';
 
 export interface ProfileSummary {
+  file?: string;
+  revision?: string;
   id: string;
   name: string;
   description: string;
@@ -101,6 +103,7 @@ export interface TemplateSync {
   update_available?: boolean | null;
 }
 export interface ConfigState {
+  browserWarning?: string;
   file: string;
   project: string;
   source: string;

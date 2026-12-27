@@ -245,6 +245,7 @@ pub fn config_reset_baseline(app: AppHandle) -> Result<LoadedState, String> {
 
 pub fn config_restore_backup(app: AppHandle, name: String) -> Result<LoadedState, String> {
   let dir = data_dir(&app)?;
+  if name.to_ascii_lowercase().starts_with("project-") { return Err("项目导出备份不可恢复到本机工作副本".into()); }
   let path = safe_child(&backups_dir(&dir), &name)?;
   let text = fs::read_to_string(path).map_err(|e| format!("读取备份失败: {}", e))?;
   parse_doc(&text)?;

@@ -12,6 +12,7 @@ import './styles.css';
 import '@/styles/tk/index.scss';
 import 'uno.css';
 import 'animate.css';
+import './studio.css';
 import KoiComponents from '@tk/components/index.ts';
 
 const pinia = createPinia();

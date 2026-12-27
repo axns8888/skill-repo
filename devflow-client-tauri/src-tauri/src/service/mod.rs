@@ -1,6 +1,9 @@
+pub mod browser_service;
 pub mod config_service;
+pub mod dsh_service;
 pub mod execution_service;
 pub mod catalog_service;
 pub mod profile_service;
 pub mod project_service;
+pub mod routing_resources;
 pub mod template_service;

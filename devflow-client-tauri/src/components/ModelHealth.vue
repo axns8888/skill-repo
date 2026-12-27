@@ -1,0 +1,93 @@
+<script setup>
+import { computed, ref, shallowRef } from 'vue';
+import { ElMessageBox } from 'element-plus';
+import { healthReport, planModelChange } from '../lib/model-health.js';
+import { modelReferences } from '../lib/model-rename.js';
+import { sceneModelOptions } from '../lib/routing-resources.js';
+import { useConfigStore } from '@/stores/config';
+import { useJsonEditor } from '@/stores/editor';
+const store=useConfigStore(), editor=useJsonEditor();
+const emit=defineEmits(['applied']);
+const report=computed(()=>healthReport(store.doc));
+const failed=computed(()=>report.value.presets.filter(p=>!p.ready));
+const actions={replace:'批量改派',disable:'停用模型',delete:'删除模型'};
+const showHealth=ref(false), showPlan=ref(false), source=ref(''), target=ref(''), action=ref('replace');
+const original=shallowRef(null), entry=shallowRef(null), retire=ref([]);
+const protectedPreset=computed(()=>store.scope ? null : store.state?.projectSettings?.model_association?.preset);
+function open(id,operation,patch=null) {
+  if (store.busy) return;
+  source.value=id; target.value=''; retire.value=[]; action.value=operation; entry.value=patch; original.value=store.doc; showPlan.value=true;
+}
+defineExpose({open});
+const refs=computed(()=>original.value && modelReferences(original.value,source.value));
+const removable=computed(()=>refs.value.defaults.filter(k=>![original.value.active_preset,original.value.dsh?.child_preset,protectedPreset.value].includes(k)));
+const affected=computed(()=>refs.value.affected.filter(row=>!retire.value.includes(row.presetId)));
+const needsTarget=computed(()=>action.value==='replace' || refs.value.defaults.some(k=>!retire.value.includes(k)) || refs.value.scenarios.some(r=>!retire.value.includes(r.presetId)));
+function plan(to) {return planModelChange(original.value,source.value,{action:action.value,target:to,entry:entry.value,retire:retire.value,protectedPreset:protectedPreset.value});}
+const candidates=computed(()=>sceneModelOptions(original.value.models).filter(m=>m.id!==source.value).map(m=>{
+  try {plan(m.id);return {...m,reason:''};}catch(e){return {...m,reason:e.message};}
+}));
+const preview=computed(()=>{
+  if (!showPlan.value) return {};
+  if (store.doc!==original.value || store.conflict) return {error:'模型表已变化，请重新载入。'};
+  if (editor.unsaved) return {error:'请先保存或撤销源码编辑。'};
+  if (needsTarget.value && !target.value) return {};
+  try {return plan(target.value);}catch(e){return {error:e.message};}
+});
+async function apply() {
+  if (!preview.value.doc || store.busy) return;
+  if (retire.value.length) {
+    try {await ElMessageBox.confirm('以下方案将从草稿中移除：'+retire.value.map(k=>original.value.presets[k].label).join('、'),'确认移除方案？',{type:'warning',confirmButtonText:'确认移除',cancelButtonText:'取消'});}catch{return;}
+  }
+  if (!preview.value.doc || store.busy) return;
+  store.replaceDraft(preview.value.doc);
+  showPlan.value=false;emit('applied');store.toast('已更新模型草稿，保存后生效。','success');
+}
+</script>
+<template>
+  <el-button icon="FirstAidKit" :title="'健康检查 · '+failed.length+' 套异常 / '+report.issues.length+' 项提示'" @click="showHealth=true">
+    健康检查 <span v-if="failed.length || report.issues.length" class="health-count">{{failed.length || report.issues.length}} {{failed.length ? '套异常' : '项提示'}}</span>
+  </el-button>
+  <el-dialog v-model="showHealth" title="模型依赖与健康检查" width="min(860px,95vw)" append-to-body top="6vh">
+    <p>按当前草稿检查 · {{report.presets.length-failed.length}} / {{report.presets.length}} 套方案可编译。仅检查配置，不调用供应商。</p>
+    <el-alert v-if="failed.some(p=>p.id===store.activePreset)" title="当前方案无法完整编译，请优先修复" :closable="false" type="error"/>
+    <div v-for="p in failed" :key="p.id" class="issue"><b>{{p.label}}</b><span>{{p.reason}}</span></div>
+    <el-table v-if="report.issues.length" :data="report.issues" max-height="370">
+      <el-table-column label="方案 / 分配" min-width="160"><template #default="{row}"><strong>{{store.doc.presets[row.preset].label}}</strong><div>{{store.doc.scenarios[row.scene]?.label || '默认模型'}}</div></template></el-table-column>
+      <el-table-column label="模型" prop="tier" min-width="110"/>
+      <el-table-column label="检查结果" prop="message" min-width="200"/>
+      <el-table-column width="106"><template #default="{row}"><el-button link type="primary" @click="open(row.tier,'replace')">批量改派</el-button></template></el-table-column>
+    </el-table>
+    <el-empty v-else-if="!failed.length" description="未发现配置问题" :image-size="66"/>
+    <template #footer><el-button @click="showHealth=false">关闭</el-button></template>
+  </el-dialog>
+  <el-dialog v-model="showPlan" :title="actions[action]" append-to-body width="min(660px,95vw)" top="6vh" :close-on-click-modal="false">
+    <template v-if="refs">
+      <h3>{{original.models[source].label}} · {{source}}</h3>
+      <p>默认模型 {{refs.defaults.length}} 项 · 单独指定 {{refs.scenarios.length}} 项 · 含继承共 {{refs.affected.length}} 个场景分配</p>
+      <p v-if="refs.defaults.length">关联方案：{{refs.defaults.map(k=>original.presets[k].label).join('、')}}</p>
+      <div v-if="action==='delete' && removable.length"><p>可同时移除不再使用的方案（默认保留）</p>
+        <el-checkbox-group v-model="retire" @change="target=''"><el-checkbox v-for="k in removable" :key="k" :value="k">{{original.presets[k].label}} · {{k}}</el-checkbox></el-checkbox-group>
+      </div>
+      <template v-if="needsTarget">
+        <el-select v-model="target" aria-label="替代模型" placeholder="选择替代模型" filterable>
+          <el-option v-for="m in candidates" :key="m.id" :value="m.id" :disabled="!!m.reason" :label="m.label"/>
+        </el-select>
+        <details v-if="candidates.some(m=>m.reason)"><summary>不可选原因</summary><p v-for="m in candidates.filter(m=>m.reason)" :key="m.id">{{m.id}}：{{m.reason}}</p></details>
+        <p v-if="!candidates.length">没有其他启用的模型，请先启用合适的替代模型。</p>
+      </template>
+      <details v-if="affected.length"><summary>受影响的场景和阶段 · {{affected.length}} 项</summary>
+        <div class="detail"><p v-for="r in affected" :key="r.presetId+':'+r.scene">{{original.presets[r.presetId].label}} / {{original.scenarios[r.scene].label}} · {{r.inherited?'继承':'指定'}} {{r.stages.join('、')}}</p></div>
+      </details>
+      <p v-if="refs.native">原生强度设置不会转给替代模型。{{action==='delete'?'删除时将清除原引用。':''}}</p>
+      <p>仅修改本份草稿，涵盖全部方案。保留团队策略与场景继承，不改历史版本。</p>
+      <el-alert v-if="preview.error" type="error" :closable="false" :title="preview.error"/>
+      <el-alert v-else-if="preview.doc" :type="preview.after.presets.some(p=>!p.ready)?'warning':'success'" :closable="false" :title="`变更后：${preview.after.presets.filter(p=>p.ready).length} / ${preview.after.presets.length} 套方案可编译`"/>
+    </template>
+    <template #footer><el-button @click="showPlan=false">取消</el-button><el-button :type="action==='delete'?'danger':'primary'" :disabled="!preview.doc || store.busy" @click="apply">{{actions[action]}}并更新草稿</el-button></template>
+  </el-dialog>
+</template>
+<style scoped>
+.health-count{font-size:12px;border-radius:6px;line-height:20px;background:var(--df-amber-bg);color:var(--df-amber);margin-left:8px;padding:0 6px;font-weight:600}
+p,.issue{font-size:14px;line-height:1.6;color:var(--df-muted);margin:10px 0;overflow-wrap:anywhere}.issue{display:grid;grid-template-columns:30% 1fr;gap:14px}.issue b,h3{color:var(--df-ink)}summary{cursor:pointer;color:var(--df-accent);margin:12px 0}.detail{max-height:180px;overflow:auto}.detail p{margin:4px 0}
+</style>

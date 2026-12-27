@@ -19,6 +19,19 @@ pub struct RuntimeState {
 fn service_info(state: tauri::State<'_, RuntimeState>) -> RuntimeState { state.inner().clone() }
 
 #[tauri::command]
+fn profile_location(app: AppHandle, id: Option<String>, action: String) -> Result<(), String> {
+  use tauri_plugin_opener::OpenerExt;
+  let dir = repo::file_repo::data_dir(&app)?;
+  let target = service::profile_service::location_target(&dir, id.as_deref(), &action)?;
+  let result = if action == "reveal" {
+    app.opener().reveal_item_in_dir(target)
+  } else {
+    app.opener().open_path(target.to_str().ok_or("方案路径编码无效")?, None::<&str>)
+  };
+  result.map_err(|e| format!("无法打开方案位置: {}", e))
+}
+
+#[tauri::command]
 fn config_load(app: AppHandle) -> Result<Value, String> { config_service::config_state_payload(&app) }
 #[tauri::command]
 fn config_save(app: AppHandle, payload: SavePayload) -> Result<Value, String> { json_result(config_service::config_save(app, payload)) }
@@ -60,7 +73,7 @@ pub fn run() {
     .invoke_handler(tauri::generate_handler![
       service_info, config_load, config_save, config_import, config_export, config_validate,
       config_reset_baseline, config_restore_backup, config_live_snapshot,
-      project_load, project_save, template_preview, template_apply, template_record
+      project_load, project_save, template_preview, template_apply, template_record, profile_location
     ])
     .build(context)
     .expect("build tauri app");

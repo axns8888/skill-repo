@@ -57,10 +57,14 @@ pub fn write_json(file: &Path, value: &Value) -> Result<(), String> {
 }
 pub fn atomic_write(path: &Path, text: &str) -> Result<(), String> {
   if text.len() > MAX_BYTES { return Err("配置文件超过128 KiB".into()); }
-  let tmp = path.with_extension("json.tmp");
-  fs::write(&tmp, text).map_err(|e| format!("写入临时文件失败: {}", e))?;
-  if path.exists() { fs::remove_file(path).map_err(|e| format!("替换旧文件失败: {}", e))?; }
-  fs::rename(&tmp, path).map_err(|e| format!("原子替换失败: {}", e))?;
+  use std::io::Write;
+  let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+  let mut output = fs::File::create_new(&tmp).map_err(|e| format!("创建临时文件失败: {}",e))?;
+  let written = output.write_all(text.as_bytes()).and_then(|_| output.sync_all());
+  drop(output);
+  if let Err(e) = written.and_then(|_| fs::rename(&tmp,path)) {
+    let _ = fs::remove_file(&tmp); return Err(format!("原子替换失败: {}",e));
+  }
   Ok(())
 }
 pub fn list_backups(dir: &Path) -> Vec<String> {
@@ -77,6 +81,6 @@ pub fn backup_current(dir: &Path) -> Result<(), String> {
   if !file.is_file() { return Ok(()); }
   let bytes = fs::read(&file).map_err(|e| e.to_string())?;
   let name = format!("{}-{}.json", Local::now().format("%Y%m%d-%H%M%S"), &sha256_hex(&bytes)[..8]);
-  let target = backups_dir(dir).join(name);
+  let target = ensure_dir(backups_dir(dir))?.join(name);
   fs::write(target, bytes).map_err(|e| format!("备份失败: {}", e))
 }

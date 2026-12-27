@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import { execFile } from 'node:child_process';
-import { homedir } from 'node:os';
+import { homedir, hostname } from 'node:os';
 import { promisify } from 'node:util';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { parse as parseDoc, validate as validateDoc, inspect as inspectDoc } from '../src/lib/config-engine.js';
 import { preview as previewTemplate, apply as applyTemplate } from '../src/lib/template-engine.js';
@@ -20,12 +20,89 @@ const baseline = path.join(dataDir, 'baseline.json');
 const projectFile = path.join(dataDir, 'project-state.json');
 const hash = text => createHash('sha256').update(text).digest('hex');
 const REQUIRED = ['planning', 'implementation', 'simple_execution'];
+fs.mkdirSync(dataDir, { recursive: true });
+if (!fs.lstatSync(dataDir).isDirectory()) throw Error('数据目录不能是链接或普通文件');
 fs.mkdirSync(backupsDir, { recursive: true });
 fs.mkdirSync(profilesDir, { recursive: true });
 const VALID_PROFILE = /^[a-z][a-z0-9_-]{0,63}$/;
-const profileFile = id => { if (!VALID_PROFILE.test(id)) throw Error('方案编号需要以小写字母开头，仅含小写字母、数字、下划线或连字符'); return path.join(profilesDir, id + '.json'); };
-const profileSummary = p => ({ id: p.id, name: p.name, description: p.description, hosts: p.hosts ?? [], projects: p.projects ?? [], states: p.states ?? [], updated_at: p.updated_at, active_preset: p.config.active_preset, models_count: Object.keys(p.config.models).length, scenarios_count: Object.keys(p.config.scenarios).length, presets_count: Object.keys(p.config.presets).length });
-const loadProfile = id => { const profile = JSON.parse(fs.readFileSync(profileFile(id), 'utf8')); if (profile.id !== id) throw Error('方案档案编号与文件名不一致'); validateDoc(profile.config); return profile; };
+const VERSION_PROFILE = /^([a-z][a-z0-9_-]{0,63})\+([a-z][a-z0-9_-]{0,63})\+\d{8}\+\d{4}$/;
+function versionParts(id) {
+  const parts = VERSION_PROFILE.exec(id);
+  if (!parts) return null;
+  const [, , date, serial] = id.split('+');
+  if (serial === '0000') return null;
+  const iso = `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}`;
+  const parsed = new Date(iso);
+  return Number.isFinite(+parsed) && parsed.toISOString().startsWith(iso) ? parts : null;
+}
+function checkVersionOwner(id, hosts, projects) {
+  const version = versionParts(id);
+  if (version && (hosts.length !== 1 || hosts[0] !== version[1] || projects.length !== 1 || projects[0] !== version[2]))
+    throw Error('版本方案不可更改主机或项目');
+  return !!version;
+}
+function checkProfilesDir() {
+  for (const dir of [dataDir, profilesDir]) {
+    if (!fs.lstatSync(dir).isDirectory()) throw Error('方案目录不能是链接或普通文件');
+  }
+}
+function profileFile(id) {
+  checkProfilesDir();
+  if (typeof id !== 'string' || (!VALID_PROFILE.test(id) && !versionParts(id)) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(id)) throw Error('方案编号无效或为系统保留名称');
+  const file = path.join(profilesDir, id + '.json');
+  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (stat && (!stat.isFile() || stat.nlink !== 1)) throw Error('方案必须是独立普通文件，不能是链接');
+  return file;
+}
+const profileSummary = p => ({ file: p.file, revision: p.revision, id: p.id, name: p.name, description: p.description, hosts: p.hosts ?? [], projects: p.projects ?? [], states: p.states ?? [], updated_at: p.updated_at, active_preset: p.config.active_preset, models_count: Object.keys(p.config.models).length, scenarios_count: Object.keys(p.config.scenarios).length, presets_count: Object.keys(p.config.presets).length });
+function loadProfile(id) {
+  const file = profileFile(id), bytes = fs.readFileSync(file);
+  const profile = JSON.parse(bytes.toString('utf8'));
+  if (profile.id !== id) throw Error('方案档案编号与文件名不一致');
+  validateDoc(profile.config);
+  return { ...profile, file, revision: hash(bytes) };
+}
+function saveVersion(profile, host, project, catalog) {
+  if (typeof host !== 'string' || typeof project !== 'string' || !VALID_PROFILE.test(host) || !VALID_PROFILE.test(project))
+    throw Error('版本主机和项目编号无效');
+  if (!catalog.hosts?.some(x => x.id === host) || !catalog.projects?.some(x => x.id === project))
+    throw Error('请先登记版本主机和项目');
+  checkProfilesDir();
+  const now = new Date();
+  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('');
+  const prefix = `${host}+${project}+${date}+`;
+  let last = 0;
+  for (const file of fs.readdirSync(profilesDir)) {
+    if (file.startsWith(prefix) && /^\d{4}\.json$/.test(file.slice(prefix.length))) last = Math.max(last, Number(file.slice(prefix.length, -5)));
+  }
+  for (let n = last + 1; n <= 9999; n++) {
+    const id = prefix + String(n).padStart(4, '0');
+    try { return saveProfile({ ...profile, id, hosts: [host], projects: [project] }, 'missing'); }
+    catch (error) { if (error.status !== 409) throw error; }
+  }
+  throw Error('当天版本流水号已用完');
+}
+function saveProfile(profile, expected) {
+  const file = profileFile(profile.id);
+  const bytes = Buffer.from(JSON.stringify(profile, null, 2) + '\n');
+  const tmp = file + '.' + randomUUID() + '.tmp';
+  const conflict = () => Object.assign(Error('CONFLICT: 方案已变化，请重新加载或另存副本'), { status: 409 });
+  const fd = fs.openSync(tmp, 'wx', 0o600);
+  try {
+    try { fs.writeFileSync(fd, bytes); } finally { fs.closeSync(fd); }
+    const current = targetRevision(profileFile(profile.id));
+    if (expected !== undefined && expected !== current) throw conflict();
+    if (current === 'missing') {
+      // 使用排他创建发布完整文件，不覆盖并发新增的同名方案。
+      try { fs.linkSync(tmp, file); } catch (error) { if (error.code === 'EEXIST') throw conflict(); throw error; }
+    } else {
+      // 写入前再次核对编号、内容和版本，拒绝覆盖损坏或已变化的档案。
+      if (loadProfile(profile.id).revision !== current) throw conflict();
+      fs.renameSync(tmp, file);
+    }
+  } finally { fs.rmSync(tmp, { force: true }); }
+  return profileSummary({ ...profile, file, revision: hash(bytes) });
+}
 const validTags = (tags, label) => { if (!Array.isArray(tags) || tags.length > 32) throw Error(label + '标签列表无效'); const unique = new Set(); for (const raw of tags) { const h = String(raw ?? '').trim(); if (!h || h.length > 64 || /[,/\\]/.test(h)) throw Error(label + '标签无效'); unique.add(h); } return [...unique]; };
 const matchTags = (filter, tags) => !filter || filter === '__generic__' ? (filter === '__generic__' ? !tags.length : true) : !tags.length || tags.includes(filter);
 function exportTarget(project) {
@@ -63,7 +140,7 @@ function migrateHosts() {
     if (!VALID_PROFILE.test(id) || fs.existsSync(profileFile(id))) continue;
     const old = JSON.parse(fs.readFileSync(path.join(oldHostsDir, name), 'utf8'));
     validateDoc(old.config);
-    writeJson(profileFile(id), { id, name: old.name ?? id, description: old.description ?? '', hosts: [id], projects: [], states: [], updated_at: old.updated_at ?? new Date().toISOString(), config: old.config });
+    saveProfile({ id, name: old.name ?? id, description: old.description ?? '', hosts: [id], projects: [], states: [], updated_at: old.updated_at ?? new Date().toISOString(), config: old.config }, 'missing');
   }
   fs.renameSync(oldHostsDir, path.join(dataDir, 'hosts-migrated-' + new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)));
 }
@@ -108,10 +185,146 @@ const templatePreview = (doc, source = 'personal') => {
   }
   return previewTemplate(doc, templateDoc(source), source, meta.baseline ?? null, meta);
 };
-async function body(req) {
+async function body(req, limit = 1024 * 1024) {
   let size = 0; const chunks = [];
-  for await (const chunk of req) { size += chunk.length; if (size > 1024 * 1024) throw Error('请求过大'); chunks.push(chunk); }
+  for await (const chunk of req) { size += chunk.length; if (size > limit) throw Error('请求过大'); chunks.push(chunk); }
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
+}
+const routingFile = path.join(dataDir, 'routing-resources.json');
+const routingLimit = 64 * 1024;
+const routingTools = ['codex', 'claude', 'dsh'];
+const routingInvalid = '请核对供应商字段、标识、名称、描述和执行工具，不可填写路径、网址或凭据';
+const routingConflict = () => Object.assign(Error('CONFLICT：供应商档案已变化或正在保存，请重新加载'), { status: 409 });
+function routingFields(value, keys) {
+  return value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === keys.length && keys.every(k => Object.hasOwn(value, k));
+}
+function safeRoutingText(s, max) {
+  return typeof s === 'string' && [...s].length <= max && !/[\x00-\x1f\x7f-\x9f/\\]|www\.|sk-|ghp_|github_pat_|xoxb-|bearer |private key/i.test(s) &&
+    !/(apikey|token|password|secret|authorization|密钥|密码|令牌)[:=：]/i.test(s.replace(/[ _-]/g, ''));
+}
+function routingId(id) {
+  return safeRoutingText(id, 128) && /^[一-鿿a-zA-Z0-9_. -]+$/.test(id) && id.trim() === id && !['.', '..'].includes(id);
+}
+function validateProviders(providers) {
+  if (!Array.isArray(providers) || providers.length > 128) throw Error('供应商必须为数组且不能超过 128 项');
+  const ids = new Set();
+  for (const p of providers) {
+    if (!routingFields(p, ['host', 'id', 'label', 'executors', 'enabled', 'description']) ||
+        typeof p.host !== 'string' || (p.host !== '@local' && !VALID_PROFILE.test(p.host)) || !routingId(p.id) ||
+        ids.has(`${p.host}:${p.id}`) ||
+        !safeRoutingText(p.label, 96) || !p.label.trim() || !safeRoutingText(p.description, 400) || typeof p.enabled !== 'boolean' ||
+        !Array.isArray(p.executors) || !p.executors.length || !p.executors.every(e => routingTools.includes(e)) ||
+        new Set(p.executors).size !== p.executors.length) throw Error(routingInvalid);
+    ids.add(`${p.host}:${p.id}`);
+  }
+}
+function routingRead(file, limit) {
+  const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) return null;
+  if (!stat.isFile() || stat.nlink !== 1 || stat.size > limit) throw Error('文件不可读取、为链接或超过大小限制');
+  return fs.readFileSync(file);
+}
+function loadRouting() {
+  const bytes = routingRead(routingFile, routingLimit);
+  if (!bytes) return { revision: 'missing', providers: [] };
+  const data = JSON.parse(bytes);
+  if (!routingFields(data, ['providers'])) throw Error(routingInvalid);
+  if (Array.isArray(data.providers)) for (const item of data.providers) { if (item && typeof item === 'object') delete item.key; }
+  validateProviders(data.providers);
+  return { revision: hash(bytes), providers: data.providers };
+}
+function protectRoutingReferences(current, providers) {
+  const local = p => p.host === '@local';
+  const next = new Map(providers.filter(local).map(p => [p.id, p]));
+  const removed = current.filter(local).filter(p => p.executors.some(e => !next.get(p.id)?.executors.includes(e)));
+  if (!removed.length) return;
+  const models = JSON.parse(routingRead(working, 128 * 1024))?.models;
+  if (!models || typeof models !== 'object' || Array.isArray(models)) throw Error('无法核对当前模型引用，请检查工作配置');
+  for (const model of Object.values(models)) {
+    if (typeof model?.executor !== 'string') throw Error('无法核对当前模型引用，请检查工作配置');
+    const old = removed.find(p => p.id === model.provider);
+    if (old && (!next.has(old.id) || (old.executors.includes(model.executor) && !next.get(old.id).executors.includes(model.executor))))
+      throw Error('已保存的模型仍引用该供应商或执行工具，请先调整模型（含停用模型）');
+  }
+}
+function saveRouting(payload) {
+  if (!routingFields(payload, ['revision', 'providers']) || typeof payload.revision !== 'string') throw Error(routingInvalid);
+  const { revision, providers } = payload;
+  validateProviders(providers);
+  const text = JSON.stringify({ providers });
+  if (Buffer.byteLength(text) > routingLimit) throw Error('供应商档案超过 64 KiB');
+  const tmp = routingFile + '.tmp';
+  let fd;
+  try { fd = fs.openSync(tmp, 'wx', 0o600); } catch (e) { if (e.code === 'EEXIST') throw routingConflict(); throw e; }
+  try {
+    const current = loadRouting();
+    if (current.revision !== revision) throw routingConflict();
+    protectRoutingReferences(current.providers, providers);
+    fs.writeFileSync(fd, text); fs.fsyncSync(fd); fs.closeSync(fd); fd = undefined;
+    fs.renameSync(tmp, routingFile);
+  } catch (e) {
+    if (fd !== undefined) fs.closeSync(fd);
+    fs.unlinkSync(tmp); throw e;
+  }
+  return { revision: hash(text), providers };
+}
+function commandFound(id) {
+  const names = process.platform === 'win32' ? ['exe', 'cmd', 'bat', 'com'].map(ext => `${id}.${ext}`) : [id];
+  return (process.env.PATH || '').split(path.delimiter).some(entry => {
+    const dir = entry.replace(/^"|"$/g, '');
+    return path.isAbsolute(dir) && names.some(name => {
+      try {
+        const file = path.join(dir, name);
+        fs.accessSync(file, fs.constants.X_OK);
+        return fs.statSync(file).isFile();
+      } catch { return false; }
+    });
+  });
+}
+
+const viewportLimit = 12 * 1024;
+function viewportPayload(value) {
+  const fields = (v, keys) => v && typeof v === 'object' && !Array.isArray(v) &&
+    Object.keys(v).length === keys.length && keys.every(key => Object.hasOwn(v, key));
+  const s = value?.settings;
+  if (!fields(value, ['revision', 'settings']) || typeof value.revision !== 'string' ||
+      !fields(s, ['version', 'enabled', 'defaultPreset', 'presets', 'matrix', 'overrides']) ||
+      !Array.isArray(s.presets) || !s.presets.every(p => fields(p, ['id', 'name', 'width', 'height'])) ||
+      !Array.isArray(s.overrides) || !s.overrides.every(r => fields(r, ['scope', 'key', 'preset']))) {
+    throw Error('请核对浏览器尺寸设置字段和修订号');
+  }
+  const text = JSON.stringify(value);
+  if (Buffer.byteLength(text) > viewportLimit) throw Error('浏览器尺寸设置超过 12 KiB');
+  return text;
+}
+
+async function browserSettings(method, payload) {
+  const local = path.resolve(root, '../skills/dsh-browser-execution/viewport.cjs');
+  const script = fs.existsSync(local) ? local : path.join(homedir(), '.agents/skills/dsh-browser-execution/viewport.cjs');
+  if (!fs.existsSync(script)) throw Error('未找到浏览器尺寸设置脚本，请更新通用技能');
+  const state = readJson(projectFile, {});
+  const project = state.project?.trim(), profile = state.browserProfile?.trim();
+  const args = [script, method === 'PUT' ? 'save' : 'settings'];
+  if (project) {
+    if (!path.isAbsolute(project)) throw Error('项目目录必须是绝对路径');
+    args.push('--project', project);
+  }
+  if (profile) {
+    if (!VALID_PROFILE.test(profile) && !versionParts(profile)) throw Error('配置方案编号无效');
+    args.push('--profile', profile);
+  }
+  if (method === 'PUT') args.push('--payload', viewportPayload(payload));
+  const env = { ...process.env, DEVFLOW_VIEWPORT_FILE: path.join(dataDir, 'browser-settings.json') };
+  delete env.NODE_OPTIONS;
+  try {
+    const { stdout } = await promisify(execFile)(process.execPath, args,
+      { env, windowsHide: true, timeout: 15000, maxBuffer: 1024 * 1024 });
+    return JSON.parse(stdout);
+  } catch (error) {
+    if (error.code === 2) throw Object.assign(Error('CONFLICT：浏览器尺寸设置已变化，请重新加载'), { status: 409 });
+    if (error.killed) throw Error('操作超时，请重新读取浏览器尺寸设置');
+    throw Error('操作失败，请检查尺寸范围、预设引用及文件权限');
+  }
 }
 async function executionCenter() {
   const project = readJson(projectFile, {}).project?.trim();
@@ -131,7 +344,25 @@ const server = http.createServer(async (req, res) => {
   const send = (status, value) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(value)); };
   try {
     const url = new URL(req.url, 'http://127.0.0.1');
-    const p = url.pathname, payload = await body(req);
+    const p = url.pathname;
+    if (p === '/api/routing-resources') {
+      if (!['GET', 'PUT'].includes(req.method)) return send(405, { error: '不支持的请求方法' });
+      try {
+        const payload = req.method === 'PUT' ? await body(req, routingLimit) : undefined;
+        if (!fs.lstatSync(dataDir).isDirectory()) throw Error('数据目录不能是链接');
+        const data = payload === undefined ? loadRouting() : saveRouting(payload);
+        const tools = routingTools.map(id => ({ id, available: commandFound(id) }));
+        return send(200, { ...data, file: routingFile, tools, hostname: hostname() });
+      } catch (e) {
+        if (e instanceof SyntaxError || e.code) return send(400, { error: '无法读取或写入供应商档案，请检查文件及请求格式' });
+        throw e;
+      }
+    }
+    if (p === '/api/browser-settings') {
+      if (!['GET', 'PUT'].includes(req.method)) return send(405, { error: '不支持的请求方法' });
+      return send(200, await browserSettings(req.method, await body(req, viewportLimit)));
+    }
+    const payload = await body(req);
     if (p === '/health') return send(200, { status: 'ok', service: 'devflow-client-tauri', revision: state().revision });
     if (p === '/api/execution-center' && req.method === 'GET') return send(200, await executionCenter());
     if (p === '/api/config' && req.method === 'GET') return send(200, configPayload());
@@ -184,6 +415,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/backups' && req.method === 'GET') return send(200, { backups: listBackups() });
     if (p === '/api/backups/restore' && req.method === 'POST') {
+      if (/^project-/i.test(path.basename(payload.name))) throw Error('项目导出备份不能恢复为本机配置');
       const file = path.join(backupsDir, path.basename(payload.name));
       if (!fs.existsSync(file)) return send(404, { error: '备份不存在' });
       const text = fs.readFileSync(file, 'utf8'); parseDoc(text); const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0,14); fs.writeFileSync(path.join(backupsDir, stamp + '-' + hash(currentText()).slice(0,8) + '.json'), currentText()); const tmp = working + '.tmp'; fs.writeFileSync(tmp, text); fs.renameSync(tmp, working); return send(200, configPayload());
@@ -219,30 +451,46 @@ const server = http.createServer(async (req, res) => {
       const catalog = loadCatalog(); const before = (catalog[kind] ?? []).length;
       catalog[kind] = (catalog[kind] ?? []).filter(x => x.id !== id);
       if (catalog[kind].length === before) throw Error('记录不存在');
+      checkProfilesDir();
+      if (kind === 'hosts' && loadRouting().providers.some(p => p.host === id)) throw Error('供应商档案仍引用该主机');
+      for (const name of fs.readdirSync(profilesDir).filter(n => n.endsWith('.json'))) {
+        const profile = JSON.parse(fs.readFileSync(profileFile(name.slice(0, -5)), 'utf8'));
+        if (profile[kind]?.includes(id)) throw Error('方案档案仍引用该记录');
+      }
       writeJson(catalogFile, catalog); return send(200, { catalog });
     }
     if (p === '/api/profiles' && req.method === 'GET') {
+      checkProfilesDir();
       const all = fs.readdirSync(profilesDir).filter(n => n.endsWith('.json')).map(n => loadProfile(n.slice(0, -5)));
       const hosts = [...new Set(all.flatMap(x => x.hosts ?? []))].sort();
       const projects = [...new Set(all.flatMap(x => x.projects ?? []))].sort();
       const states = [...new Set(all.flatMap(x => x.states ?? []))].sort();
       const hf = url.searchParams.get('host')?.trim() ?? '', pf = url.searchParams.get('project')?.trim() ?? '', sf = url.searchParams.get('state')?.trim() ?? '';
       const filtered = all.filter(x => matchTags(hf, x.hosts ?? []) && matchTags(pf, x.projects ?? []) && matchTags(sf, x.states ?? []));
-      return send(200, { profiles: filtered.map(profileSummary).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)) || a.id.localeCompare(b.id)), hosts, projects, states });
+      return send(200, { directory: profilesDir, profiles: filtered.map(profileSummary).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)) || a.id.localeCompare(b.id)), hosts, projects, states });
     }
-    if (p === '/api/profiles/get' && req.method === 'POST') return send(200, { profile: loadProfile(String(payload.name ?? '')) });
+    if (p === '/api/profiles/get' && req.method === 'POST') {
+      const { file, revision, ...profile } = loadProfile(String(payload.name ?? ''));
+      return send(200, { profile, file, revision });
+    }
     if (p === '/api/profiles/save' && req.method === 'PUT') {
       const id = String(payload.id ?? ''), name = String(payload.name ?? '').trim(), description = String(payload.description ?? '');
-      const file = profileFile(id), hosts = validTags(payload.hosts ?? [], '主机'), projects = validTags(payload.projects ?? [], '项目'), states = validTags(payload.states ?? [], '状态');
+      const versioned = payload.versionHost != null || payload.versionProject != null;
+      const hosts = versioned ? [] : validTags(payload.hosts ?? [], '主机');
+      const projects = versioned ? [] : validTags(payload.projects ?? [], '项目');
+      if (!versioned && checkVersionOwner(id, hosts, projects) &&
+          (typeof payload.revision !== 'string' || !/^[a-f0-9]{64}$/.test(payload.revision)))
+        throw Error('覆盖版本方案需要有效修订号；新建请使用另存新版本');
+      const states = validTags(payload.states ?? [], '状态');
       if (!name || name.length > 128) throw Error('方案名称无效');
       if (description.length > 500) throw Error('方案说明不能超过500字');
-      const config = payload.config ?? state().doc; validateDoc(config);
+      const config = payload.config === undefined ? state().doc : payload.config; validateDoc(config);
       const profile = { id, name, description, hosts, projects, states, updated_at: new Date().toISOString(), config };
-      writeJson(file, profile); return send(200, { profile: profileSummary(profile) });
+      return send(200, { profile: versioned ? saveVersion(profile, payload.versionHost, payload.versionProject, loadCatalog()) : saveProfile(profile, payload.revision) });
     }
     if (p === '/api/profiles/meta' && req.method === 'PUT') {
       const id = String(payload.id ?? ''), name = String(payload.name ?? '').trim(), description = String(payload.description ?? '');
-      const profile = loadProfile(id);
+      const { file, revision, ...profile } = loadProfile(id);
       if (!name || name.length > 128) throw Error('方案名称无效');
       if (description.length > 500) throw Error('方案说明不能超过500字');
       const updated = { ...profile, name, description,
@@ -250,13 +498,13 @@ const server = http.createServer(async (req, res) => {
         projects: validTags(payload.projects ?? [], '项目'),
         states: validTags(payload.states ?? [], '状态'),
         updated_at: new Date().toISOString() };
-      writeJson(profileFile(id), updated);
-      return send(200, { profile: profileSummary(updated) });
+      checkVersionOwner(id, updated.hosts, updated.projects);
+      return send(200, { profile: saveProfile(updated, revision) });
     }
     if (p === '/api/profiles/apply' && req.method === 'POST') {
       const profile = loadProfile(payload.id), cur = state();
       if (payload.revision && cur.revision !== payload.revision) return send(409, { error: 'CONFLICT: 当前配置已被其他窗口修改，请重新加载后再套用方案' });
-      return send(200, commit(profile.config));
+      return send(200, commit(profile.config, { browserProfile: profile.id }));
     }
     if (p === '/api/profiles/export-preview' && req.method === 'POST') {
       const profile = loadProfile(String(payload.id ?? '')), target = exportTarget(payload.project);
@@ -281,7 +529,7 @@ const server = http.createServer(async (req, res) => {
       fs.unlinkSync(file); return send(200, { ok: true });
     }
     return send(404, { error: '没有此操作：' + p });
-  } catch (error) { send(400, { error: error.message || String(error) }); }
+  } catch (error) { send(error.status === 409 ? 409 : 400, { error: error.message || String(error) }); }
 });
 const port = Number(process.env.PORT || 51922);
-server.listen(port, '127.0.0.1', () => console.log('devflow-client-tauri REST API on http://127.0.0.1:' + port));
+server.listen(port, '127.0.0.1', () => console.log('devflow-client-tauri REST API on http://127.0.0.1:' + server.address().port));

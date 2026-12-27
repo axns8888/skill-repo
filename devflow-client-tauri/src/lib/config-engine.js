@@ -246,7 +246,7 @@ export function removeModel(doc, id) {
   delete next.models[id];
   for (const preset of Object.values(next.presets)) {
     if (preset.default.tier === id) throw Error('模型 ' + id + ' 仍被预设默认分配使用，请先改派');
-    for (const [scene, selection] of Object.entries(preset.scenarios ?? {})) if (selection.tier === id) delete preset.scenarios[scene];
+    for (const [scene, selection] of Object.entries(preset.scenarios ?? {})) if (selection.tier === id) throw Error('场景 ' + scene + ' 仍引用该模型，请先改派');
   }
   if (next.dsh) next.dsh.native_reasoning_models = (next.dsh.native_reasoning_models ?? []).filter(item => item !== id);
   return validate(next);
@@ -319,6 +319,39 @@ export function setStageScenario(doc, stage, scenario) {
   else next.stage_scenarios[stage] = scenario;
   return validate(next);
 }
+export const STANDARD_LEVELS = ['low', 'medium', 'high', 'xhigh'];
+export function reasoningChoices(model) {
+  return [...new Set(model.supported_reasoning ?? [...STANDARD_LEVELS, ...(model.reasoning ? [model.reasoning] : [])])];
+}
+export function capabilitySelection(model) {
+  return [...(model.strengths ?? []), ...(model.supports_vision ? ['vision'] : [])];
+}
+export function withCapabilities(model, selected) {
+  return { ...model, strengths: MODEL_CAPABILITIES.filter(key => selected.includes(key)),
+    supports_vision: selected.includes('vision') };
+}
+
+// A missing tier follows future default changes; never pin the current model as a copy.
+export function changeScenarioModel(doc, presetId, ids, tier) {
+  const next = clone(doc), preset = next.presets[presetId];
+  if (!preset) throw Error('方案不存在');
+  const target = next.models[tier || preset.default.tier];
+  if (!target) throw Error('模型不存在');
+  const cleared = [];
+  for (const id of ids) {
+    if (!has(next.scenarios, id)) throw Error('场景不存在：' + id);
+    const selection = preset.scenarios?.[id] ?? {};
+    if (selection.team && target.executor !== 'dsh') throw Error(`「${next.scenarios[id].label}」有独立团队策略，请先选择 DSH 模型或调整该策略。`);
+    if (tier) selection.tier = tier; else delete selection.tier;
+    if (selection.reasoning && target.supported_reasoning && !target.supported_reasoning.includes(selection.reasoning)) {
+      delete selection.reasoning; cleared.push(id);
+    }
+    if (Object.keys(selection).length) (preset.scenarios ??= {})[id] = selection;
+    else if (preset.scenarios) delete preset.scenarios[id];
+  }
+  return { doc:validate(next), cleared };
+}
+
 export function setScenarioSelection(doc, presetId, scenarioId, selection) {
   const next = clone(doc);
   if (!has(next.presets, presetId)) throw Error('预设不存在：' + presetId);

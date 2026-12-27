@@ -37,7 +37,42 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T;
 }
 
+export interface BrowserPreset { id: string; name: string; width: number; height: number }
+export type BrowserScope = 'host' | 'project' | 'profile' | 'scene';
+export interface BrowserSettings {
+  version: 1;
+  enabled: boolean;
+  defaultPreset: string;
+  presets: BrowserPreset[];
+  matrix: string[];
+  overrides: { scope: BrowserScope; key: string; preset: string }[];
+}
+export interface BrowserSettingsState {
+  revision: string;
+  file: string;
+  host: string;
+  project: string;
+  profile: string;
+  settings: BrowserSettings;
+  defaults?: BrowserSettings;
+  calibrationUrl?: string;
+  effective: { source: string; preset: BrowserPreset };
+}
+
+export interface ProviderRecord {
+  host: string;
+  id: string; label: string; description: string; executors: string[]; enabled: boolean;
+}
+export interface RoutingResources {
+  hostname: string;
+  revision: string; file: string; providers: ProviderRecord[]; tools: {id:string;available:boolean}[];
+}
 export const configApi = {
+  routingResources: () => request<RoutingResources>('GET', '/api/routing-resources'),
+  saveResources: (revision: string, providers: ProviderRecord[]) => request<RoutingResources>('PUT', '/api/routing-resources', {revision,providers}),
+  browserSettings: () => request<BrowserSettingsState>('GET', '/api/browser-settings'),
+  saveBrowserSettings: (revision: string, settings: BrowserSettings) =>
+    request<BrowserSettingsState>('PUT', '/api/browser-settings', { revision, settings }),
   executionCenter: () => request<ExecutionCenter>('GET', '/api/execution-center'),
   health: () => request<{ status: string; revision: string }>('GET', '/health'),
   load: () => request<ConfigState>('GET', '/api/config'),
@@ -53,11 +88,13 @@ export const configApi = {
   restoreBackup: (name: string) => request<ConfigState>('POST', '/api/backups/restore', { name }),
   resetBaseline: () => request<ConfigState>('POST', '/api/config/reset'),
   liveSnapshot: (url: string, liveToken: string) =>
-    request<ConfigState>('POST', '/api/live-snapshot', { url, token: liveToken })
- ,dshSettings: () => request<DshSettings>('GET', '/api/dsh-settings')
-  ,saveDshSettings: (desiredRevision: string, expected: Record<string, number | boolean>) => request<DshSettings>('PUT', '/api/dsh-settings', { desiredRevision, expected })
-  ,checkDshEnv: () => request<DshSettings & { changes: DshEnvChange[] }>('GET', '/api/dsh-env-check')
-  ,applyDshEnv: (patchRevision?: string) => request<DshSettings & { changes: DshEnvChange[] }>('POST', '/api/dsh-env-apply', patchRevision ? { patchRevision } : {})
+    request<ConfigState>('POST', '/api/live-snapshot', { url, token: liveToken }),
+  dshSettings: () => request<DshSettings>('GET', '/api/dsh-settings'),
+  saveDshSettings: (desiredRevision: string, expected: Record<string, number | boolean>) => request<DshSettings>('PUT', '/api/dsh-settings', { desiredRevision, expected }),
+  checkDshEnv: () => request<DshSettings & { changes: DshEnvChange[] }>('GET', '/api/dsh-env-check'),
+  applyDshEnv: (patchRevision: string, desiredRevision: string) =>
+    request<DshSettings & { changes: DshEnvChange[]; status: 'updated' | 'unchanged' }>(
+      'POST', '/api/dsh-env-apply', { confirm: true, patchRevision, desiredRevision })
 };
 
 export const catalogApi = {
@@ -69,17 +106,20 @@ export const catalogApi = {
 };
 
 export const profileApi = {
+  location: (id: string | null, action: 'open' | 'reveal' | 'folder') => invoke<void>('profile_location', { id, action }),
   list: (filters?: { host?: string; project?: string; state?: string }) => {
     const q = new URLSearchParams();
     if (filters?.host) q.set('host', filters.host);
     if (filters?.project) q.set('project', filters.project);
     if (filters?.state) q.set('state', filters.state);
     const text = q.toString();
-    return request<{ profiles: ProfileSummary[]; hosts: string[]; projects: string[]; states: string[] }>('GET', '/api/profiles' + (text ? '?' + text : ''));
+    return request<{ directory: string; profiles: ProfileSummary[]; hosts: string[]; projects: string[]; states: string[] }>('GET', '/api/profiles' + (text ? '?' + text : ''));
   },
-  get: (id: string) => request<{ profile: ProfileEntry }>('POST', '/api/profiles/get', { name: id }),
-  save: (id: string, name: string, description: string, hosts: string[], projects: string[], states: string[], config?: ModelConfig) =>
-    request<{ profile: ProfileSummary }>('PUT', '/api/profiles/save', { id, name, description, hosts, projects, states, config }),
+  get: (id: string) => request<{ profile: ProfileEntry; file: string; revision: string }>('POST', '/api/profiles/get', { name: id }),
+  save: (id: string, name: string, description: string, hosts: string[], projects: string[], states: string[], config?: ModelConfig, revision?: string) =>
+    request<{ profile: ProfileSummary }>('PUT', '/api/profiles/save', { id, name, description, hosts, projects, states, config, revision }),
+  version: (host:string,project:string,name:string,description:string,states:string[],config:ModelConfig) =>
+    request<{ profile: ProfileSummary }>('PUT', '/api/profiles/save', { id:'version',name,description,hosts:[host],projects:[project],states,config,revision:'missing',versionHost:host,versionProject:project }),
   updateMeta: (id: string, name: string, description: string, hosts: string[], projects: string[], states: string[]) =>
     request<{ profile: ProfileSummary }>('PUT', '/api/profiles/meta', { id, name, description, hosts, projects, states }),
   apply: (id: string, revision: string) =>

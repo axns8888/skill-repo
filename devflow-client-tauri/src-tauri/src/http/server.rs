@@ -1,5 +1,8 @@
 use crate::domain::{ProjectSavePayload, SavePayload};
 use crate::repo;
+use crate::service::browser_service;
+use crate::service::routing_resources;
+use crate::service::dsh_service::{run, Operation};
 use crate::repo::file_repo::{data_dir, list_backups};
 use crate::service::{catalog_service, config_service, profile_service, project_service, template_service};
 use axum::extract::{Request, State};
@@ -117,7 +120,12 @@ async fn live_snapshot(State(_state): State<HttpState>, Json(payload): Json<crat
 
 #[derive(Debug, Deserialize)]
 struct ProfileSaveRequest {
+  #[serde(default)]
   id: String,
+  #[serde(default, rename = "versionHost")]
+  version_host: Option<String>,
+  #[serde(default, rename = "versionProject")]
+  version_project: Option<String>,
   name: String,
   #[serde(default)]
   description: String,
@@ -129,6 +137,8 @@ struct ProfileSaveRequest {
   states: Vec<String>,
   #[serde(default)]
   config: Option<Value>,
+  #[serde(default)]
+  revision: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -198,7 +208,8 @@ async fn get_profile(State(state): State<HttpState>, Json(payload): Json<NameReq
 }
 
 async fn put_profile(State(state): State<HttpState>, Json(payload): Json<ProfileSaveRequest>) -> Response {
-  to_response(profile_service::profile_save(state.app, payload.id, payload.name, payload.description, payload.hosts, payload.projects, payload.states, payload.config))
+  to_response(profile_service::profile_save(state.app, payload.id, payload.name, payload.description, payload.hosts,
+    payload.projects, payload.states, payload.config, payload.revision, payload.version_host, payload.version_project))
 }
 
 async fn put_profile_meta(State(state): State<HttpState>, Json(payload): Json<ProfileMetaRequest>) -> Response {
@@ -238,6 +249,20 @@ pub fn router(state: HttpState) -> Router {
     .merge(Router::new()
     .route("/shutdown", post(shutdown))
     .route("/api/config", get(get_config).put(put_config))
+    .route("/api/routing-resources", get(|State(state): State<HttpState>| async {
+      to_response(routing_resources::run(state.app, None).await)
+    }).put(|State(state): State<HttpState>, Json(body): Json<Value>| async {
+      to_response(routing_resources::run(state.app, Some(body)).await)
+    }).layer(axum::extract::DefaultBodyLimit::max(routing_resources::LIMIT)))
+    .route("/api/browser-settings", get(|State(state): State<HttpState>| async {
+      to_response(browser_service::run(state.app, None).await)
+    }).put(|State(state): State<HttpState>, Json(body): Json<Value>| async {
+      to_response(browser_service::run(state.app, Some(body)).await)
+    }).layer(axum::extract::DefaultBodyLimit::max(12 * 1024)))
+    .route("/api/dsh-settings", get(|| async { to_response(run(Operation::Read).await) })
+      .put(|Json(body): Json<Value>| async { to_response(run(Operation::Save(body)).await) }))
+    .route("/api/dsh-env-check", get(|| async { to_response(run(Operation::Check).await) }))
+    .route("/api/dsh-env-apply", post(|Json(body): Json<Value>| async { to_response(run(Operation::Apply(body)).await) }))
     .route("/api/execution-center", get(execution_center))
     .route("/api/config/reset", post(reset_baseline))
     .route("/api/project-settings", put(put_project_settings))

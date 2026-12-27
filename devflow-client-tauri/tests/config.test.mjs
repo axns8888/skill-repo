@@ -106,3 +106,30 @@ test('scenario reasoning depth overrides model default and rejects unsupported l
   assert.equal(E.preview(doc, doc.active_preset, 'planning').route.reasoning, 'low');
   assert.throws(() => E.setScenarioSelection(doc, doc.active_preset, 'review', { tier, reasoning: 'xhigh' }), /可选推理深度/);
 });
+test('model options keep custom levels, honor declared choices and store vision separately', () => {
+  assert.deepEqual(E.reasoningChoices({supported_reasoning:['medium','custom']}), ['medium','custom']);
+  assert.deepEqual(E.reasoningChoices({supported_reasoning:[]}), []);
+  assert.ok(E.reasoningChoices({reasoning:'legacy'}).includes('legacy'));
+  const model = E.withCapabilities({label:'Sample'}, ['coding','vision']);
+  assert.deepEqual(model.strengths,['coding']); assert.equal(model.supports_vision,true);
+  assert.deepEqual(E.capabilitySelection(model),['coding','vision']);
+  assert.equal(E.withCapabilities(model,['coding']).supports_vision,false);
+});
+
+test('all scenes follow future default changes without altering other presets or losing teams', () => {
+  const input=E.parse(baseline), key=input.active_preset, current=input.presets[key];
+  const first=current.default.tier; input.models[first].supported_reasoning=['low','medium','high'];
+  current.scenarios.planning={tier:'plan_astra',reasoning:'medium',team:{enabled:true,mode:'subagent'}};
+  current.scenarios.implementation={tier:'codex_main',reasoning:'xhigh'};
+  const result=E.changeScenarioModel(input,key,Object.keys(input.scenarios),'');
+  assert.deepEqual(result.cleared,['implementation']);
+  assert.equal(input.presets[key].scenarios.planning.tier,'plan_astra');
+  assert.deepEqual(result.doc.presets[key].scenarios.planning,{reasoning:'medium',team:{enabled:true,mode:'subagent'}});
+  assert.deepEqual(result.doc.presets.codex_only,input.presets.codex_only);
+  const doc=E.setDefaultSelection(result.doc,key,{tier:'plan_astra'});
+  for (const id of Object.keys(doc.scenarios)) {
+    assert.equal(doc.presets[key].scenarios?.[id]?.tier,undefined);
+    assert.equal(E.scenarioSelection(doc,doc.presets[key],id).tier,'plan_astra');
+  }
+  assert.throws(()=>E.changeScenarioModel(input,key,['planning'],'codex_main'),/团队策略/);
+});

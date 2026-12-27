@@ -1,108 +1,319 @@
 <script setup lang="ts">
-import { VideoPlay, Edit, Download, Promotion, Delete } from '@element-plus/icons-vue';
+import { Check, Delete, Download, Edit, Plus, Promotion, Search, Upload } from '@element-plus/icons-vue';
+import { ElMessageBox } from 'element-plus';
 import { computed, onMounted, ref, watch } from 'vue';
+import type { ProfileSummary } from '@/types/config';
 import { useConfigStore } from '@/stores/config';
+import { useJsonEditor } from '@/stores/editor';
+import SaveProfileDialog from '@/components/SaveProfileDialog.vue';
+import ProfileLocation from '@/components/ProfileLocation.vue';
+import { useRouter } from 'vue-router';
 import { profileApi } from '@/api/client';
+
 const store = useConfigStore();
-const form = ref({ id: '', name: '', description: '', hosts: '', projects: '', states: '' });
-const fileInput = ref<HTMLInputElement | null>(null);
-const exportDialog = ref(false), exportId = ref(''), exportProject = ref('');
-const exportPreview = ref<{ target: string; exists: boolean; revision: string } | null>(null);
-const editDialog = ref(false), editId = ref('');
-const editForm = ref({ name: '', description: '', hosts: '', projects: '', states: '' });
-const hostSelect = ref(''), projectSelect = ref(''), stateSelect = ref(''), keyword = ref('');
-function splitTags(text: string): string[] { return text.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean); }
-const joinTags = (tags?: string[]) => (tags ?? []).join(', ');
+const selected = ref('');
+const editor = useJsonEditor(), router = useRouter();
+const saver = ref<InstanceType<typeof SaveProfileDialog>>();
+const lastSaved = ref<ProfileSummary | null>(null);
+function saved(row: ProfileSummary) {
+  lastSaved.value = row; selected.value = row.id;
+  if (!filtered.value.some(p => p.id === row.id)) resetFilters();
+}
+async function editJson(row: ProfileSummary) {
+  if (row.id.includes('+') && !store.scope) {
+    if ((store.dirty || editor.unsaved) && !await confirmAction('切换版本范围？','切换将丢弃未保存的编辑，是否继续？','切换并打开')) return;
+    const [host,project] = row.id.split('+');
+    try { await store.switchScope({host,project}); editor.clear(); await store.openVersion(row.id); }
+    catch(e) { store.toast((e as Error).message,'error');return; }
+  }
+  const scope = store.scope;
+  if (editor.unsaved && !await confirmAction('替换编辑器内容？','尚未保存的 JSON 将被替换。需要保留时请先保存为方案。','继续打开')) return;
+  try {
+    const {profile, file, revision} = await profileApi.get(row.id);
+    if (scope !== store.scope) return;
+    if (!revision || !file) throw Error('缺少方案路径或修订号，请更新客户端并刷新');
+    editor.bind({...row, name:profile.name, description:profile.description, hosts:profile.hosts, projects:profile.projects, states:profile.states, file,revision}, JSON.stringify(profile.config,null,2));
+    await router.push('/advanced');
+  } catch (e) { store.toast('读取方案失败：'+(e as Error).message,'error'); }
+}
+const keyword = ref('');
+const filters = ref({ hosts: '', projects: '' });
+const dimensions = computed(() => [
+  { key: 'hosts', label: '主机', values: store.knownHosts },
+  { key: 'projects', label: '项目', values: store.knownProjects },
+] as const);
 function formatTime(v?: string) { if (!v) return ''; const d = new Date(v); if (Number.isNaN(d.getTime())) return String(v).slice(0, 16); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+const isVersion = (row: ProfileSummary) => row.id.includes('+');
+const filterFields = computed(() => store.scope ? [] : dimensions.value);
+const library = computed(() => {
+  const scope = store.scope;
+  if (!scope) return store.profiles;
+  const { host, project } = scope;
+  const versions: ProfileSummary[] = [], legacy: ProfileSummary[] = [];
+  for (const row of store.profiles) {
+    if (isVersion(row)) {
+      if (row.id.startsWith(`${host}+${project}+`) && row.hosts?.includes(host) && row.projects?.includes(project)) versions.push(row);
+    } else if ((!row.hosts?.length || row.hosts.includes(host)) && (!row.projects?.length || row.projects.includes(project))) {
+      legacy.push(row);
+    }
+  }
+  versions.sort((a,b) => b.id.localeCompare(a.id));
+  return [...versions, ...legacy];
+});
+const latest = computed(() => store.scope ? library.value.find(isVersion)?.id : undefined);
 const filtered = computed(() => {
   const q = keyword.value.trim().toLowerCase();
-  return store.profiles.filter(p => (!q || [p.id, p.name, p.description, p.active_preset, ...(p.hosts ?? []), ...(p.projects ?? []), ...(p.states ?? [])].some(v => String(v ?? '').toLowerCase().includes(q)))
-    && (!hostSelect.value || hostSelect.value === '__generic__' ? (hostSelect.value === '__generic__' ? !(p.hosts ?? []).length : true) : !(p.hosts ?? []).length || (p.hosts ?? []).includes(hostSelect.value))
-    && (!projectSelect.value || projectSelect.value === '__generic__' ? (projectSelect.value === '__generic__' ? !(p.projects ?? []).length : true) : !(p.projects ?? []).length || (p.projects ?? []).includes(projectSelect.value))
-    && (!stateSelect.value || stateSelect.value === '__generic__' ? (stateSelect.value === '__generic__' ? !(p.states ?? []).length : true) : !(p.states ?? []).length || (p.states ?? []).includes(stateSelect.value)));
+  return library.value.filter(row => {
+    const values = [row.id, row.name, row.file, row.description, row.active_preset, ...dimensions.value.flatMap(d => row[d.key] ?? [])];
+    if (q && !values.some(value => value?.toLowerCase().includes(q))) return false;
+    return filterFields.value.every(({ key }) => {
+      const value = filters.value[key];
+      const tags = row[key] ?? [];
+      return !value || !tags.length || (value !== '__generic__' && tags.includes(value));
+    });
+  });
 });
-function triggerImport() { fileInput.value?.click(); }
-function openEdit(row: any) {
-  editId.value = row.id;
-  editForm.value = { name: row.name ?? '', description: row.description ?? '', hosts: joinTags(row.hosts), projects: joinTags(row.projects), states: joinTags(row.states) };
-  editDialog.value = true;
+function resetFilters() {
+  keyword.value = '';
+  filters.value = { hosts: '', projects: '' };
 }
-async function saveEdit() {
-  const f = editForm.value;
-  if (!f.name.trim()) { store.toast('请填写方案名称', 'error'); return; }
-  const ok = await store.updateProfileMeta(editId.value, f.name.trim(), f.description.trim(), splitTags(f.hosts), splitTags(f.projects), splitTags(f.states));
-  if (ok) editDialog.value = false;
+async function confirmAction(title: string, message: string, confirmButtonText: string) {
+  return ElMessageBox.confirm(message, title, { type: 'warning', confirmButtonText, cancelButtonText: '取消' }).then(() => true, () => false);
 }
-function openExport(id: string) { exportId.value = id; exportProject.value = store.state?.project ?? ''; exportPreview.value = null; exportDialog.value = true; }
-async function previewExport() { try { exportPreview.value = await profileApi.exportPreview(exportId.value, exportProject.value.trim()); } catch (e) { exportPreview.value = null; store.toast('目标项目预览失败：' + (e as Error).message, 'error'); } }
-async function confirmExport() { if (!exportPreview.value) return; const ok = await store.exportToProject(exportId.value, exportProject.value.trim(), exportPreview.value.revision); if (ok) exportDialog.value = false; }
-async function saveCurrent() {
-  const f = form.value;
-  if (!/^[a-z][a-z0-9_-]{0,63}$/.test(f.id)) { store.toast('方案编号需要以小写字母开头，仅含小写字母、数字、下划线或连字符', 'error'); return; }
-  if (!f.name.trim()) { store.toast('请填写方案名称', 'error'); return; }
-  await store.saveProfile(f.id, f.name.trim(), f.description.trim(), splitTags(f.hosts), splitTags(f.projects), splitTags(f.states));
-  form.value = { id: '', name: '', description: '', hosts: '', projects: '', states: '' };
+async function loadDraft(row: ProfileSummary) {
+  const scope = store.scope;
+  if (!scope || store.busy) return;
+  if ((store.dirty || editor.unsaved) && !await confirmAction('替换草稿和编辑器内容？', `载入 ${row.id}.json 将丢弃未保存的模型草稿和编辑器修改，不会写入本机配置。`, '载入草稿')) return;
+  if (scope !== store.scope || store.busy) return;
+  try {
+    if (isVersion(row)) await store.openVersion(row.id);
+    else {
+      const { profile } = await profileApi.get(row.id);
+      if (scope !== store.scope || store.busy) return;
+      store.loadAsNew(profile.config);
+    }
+    if (scope !== store.scope) return;
+    editor.clear();
+    selected.value = row.id;
+  } catch (e) { store.toast('载入失败：' + (e as Error).message, 'error'); }
 }
+async function apply(row: ProfileSummary) {
+  if (store.scope) return;
+  const warning = store.dirty ? '未保存的草稿将丢失。' : '';
+  if (await confirmAction('应用配置方案', `应用「${row.name}」（${row.id}）会替换当前配置，原配置将自动备份。${warning}`, '确认应用')) {
+    if (!store.scope) await store.applyProfile(row.id);
+  }
+}
+const protectedRow = (row: ProfileSummary) => row.id === store.versionId || row.id === editor.profile?.id || (store.scope && row.id === latest.value);
+async function remove(row: ProfileSummary) {
+  const scope = store.scope;
+  if (protectedRow(row)) return;
+  if (await confirmAction('删除配置方案', `确定删除「${row.name}」（${row.id}）？此操作无法撤销。`, '删除') && scope === store.scope && !protectedRow(row)) await store.deleteProfile(row.id);
+}
+
+const fileInput = ref<HTMLInputElement | null>(null);
 async function onImport(event: Event) {
   const input = event.target as HTMLInputElement;
-  if (input.files?.[0]) await store.importProfileFile(input.files[0]);
+  const file = input.files?.[0];
   input.value = '';
+  if (!file || store.scope) return;
+  if (await confirmAction('导入方案', `将导入「${file.name}」。仅限普通方案，同编号普通方案会被覆盖，版本文件不可导入。`, '确认导入') && !store.scope) await store.importProfileFile(file);
 }
+const dialog = ref(false), saving = ref(false);
+function makeForm(row?: ProfileSummary) {
+  return {
+    id: row?.id ?? '', name: row?.name ?? '', description: row?.description ?? '',
+    hosts: [...(row?.hosts ?? [])], projects: [...(row?.projects ?? [])], states: [...(row?.states ?? [])]
+  };
+}
+const form = ref(makeForm());
+function normalizeTags(values: string[]) {
+  return [...new Set(values.flatMap(value => value.split(/[,，]+/).map(part => part.trim())).filter(Boolean))];
+}
+function openForm(row: ProfileSummary) {
+  if (store.scope || isVersion(row)) return;
+  form.value = makeForm(row);
+  dialog.value = true;
+}
+async function save() {
+  if (store.scope || saving.value) return;
+  const { id, name, description } = form.value;
+  const hosts = normalizeTags(form.value.hosts);
+  const projects = normalizeTags(form.value.projects);
+  const states = form.value.states;
+  if (!/^[a-z][a-z0-9_-]{0,63}$/.test(id)) return store.toast('编号需以小写字母开头，限 64 位小写字母、数字、下划线或连字符', 'error');
+  if (!name.trim()) return store.toast('请填写方案名称', 'error');
+  saving.value = true;
+  try {
+    if (!await store.updateProfileMeta(id, name.trim(), description.trim(), hosts, projects, states)) return;
+    dialog.value = false;
+    selected.value = id;
+    if (!filtered.value.some(row => row.id === id)) resetFilters();
+  } finally { saving.value = false; }
+}
+
+const exportDialog = ref(false), exportId = ref(''), exportProject = ref('');
+const exportPreview = ref<{ target: string; exists: boolean; revision: string } | null>(null);
+function openExport(id: string) { exportId.value = id; exportProject.value = store.state?.project ?? ''; exportPreview.value = null; exportDialog.value = true; }
+const previewing = ref(false);
+const exporting = ref(false);
+watch(exportProject, () => { exportPreview.value = null; });
+async function previewExport() {
+  if (previewing.value || !exportProject.value.trim() || exporting.value) return;
+  const project = exportProject.value.trim(), id = exportId.value;
+  exportPreview.value = null;
+  previewing.value = true;
+  try {
+    const preview = await profileApi.exportPreview(id, project);
+    if (id === exportId.value && project === exportProject.value.trim()) exportPreview.value = preview;
+  } catch (e) {
+    store.toast('目标项目预览失败：' + (e as Error).message, 'error');
+  } finally { previewing.value = false; }
+}
+async function confirmExport() {
+  if (store.scope || !exportPreview.value || exporting.value) return;
+  exporting.value = true;
+  try {
+    if (await store.exportToProject(exportId.value, exportProject.value.trim(), exportPreview.value.revision)) exportDialog.value = false;
+  } finally { exporting.value = false; }
+}
+watch(() => store.scope, () => {
+  resetFilters();
+  selected.value = ''; lastSaved.value = null;
+  dialog.value = false; exportDialog.value = false;
+});
 onMounted(() => { void store.loadCatalog(); });
-watch([hostSelect, projectSelect, stateSelect], () => { void store.loadProfiles({ host: hostSelect.value || undefined, project: projectSelect.value || undefined, state: stateSelect.value || undefined }); });
 </script>
+
 <template>
-  <el-card class="tk-card" shadow="never">
-    <template #header><div class="tk-card-title"><span>配置方案</span><span class="tk-note">一份方案可绑定多台主机、多个项目与状态；留空即通用</span></div></template>
-    <div class="tk-toolbar">
-      <el-select v-model="hostSelect" placeholder="按主机筛选" clearable style="width:190px"><el-option label="全部主机" value="" /><el-option label="通用（不限主机）" value="__generic__" /><el-option v-for="h in store.knownHosts" :key="h" :label="h" :value="h" /></el-select>
-      <el-select v-model="projectSelect" placeholder="按项目筛选" clearable style="width:190px"><el-option label="全部项目" value="" /><el-option label="通用（不限项目）" value="__generic__" /><el-option v-for="p in store.knownProjects" :key="p" :label="p" :value="p" /></el-select>
-      <el-select v-model="stateSelect" placeholder="按状态筛选" clearable style="width:190px"><el-option label="全部状态" value="" /><el-option label="通用（不限状态）" value="__generic__" /><el-option v-for="s in store.knownStates" :key="s" :label="s" :value="s" /></el-select>
-      <el-input v-model="keyword" placeholder="按编号、名称、说明筛选" clearable style="width:230px" />
-      <el-button size="small" @click="triggerImport">导入方案 JSON</el-button>
-      <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onImport" />
-      <span class="spacer" />
-      <span class="tk-note">共 {{ filtered.length }} / {{ store.profiles.length }} 份方案</span>
+  <section class="df-page profiles">
+    <header class="df-heading">
+      <div><h1>配置方案</h1><p v-if="store.scope">载入只替换草稿。可覆盖保存或另存为新版本，不改写本机配置。</p><p v-else>编辑 JSON 不会切换配置。只有确认应用方案后，才会替换当前配置。</p></div>
+      <div class="df-actions">
+        <el-button v-if="!store.scope" :icon="Upload" @click="fileInput?.click()">导入方案</el-button>
+        <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onImport" />
+        <el-button :type="editor.hasBuffer ? 'default' : 'primary'" :icon="Plus" :disabled="store.busy || !store.doc" @click="saver?.open('draft')">{{store.scope ? '保存草稿版本' : '保存模型草稿为方案'}}</el-button>
+        <el-button v-if="editor.hasBuffer" type="primary" icon="Document" @click="saver?.open('editor',editor.profile ?? undefined)">保存编辑器 JSON</el-button>
+      </div>
+    </header>
+    <SaveProfileDialog ref="saver" @saved="saved"/>
+    <div class="df-panel directory-card">
+      <div class="library-heading"><strong>方案文件夹</strong><el-button text icon="Refresh" @click="store.loadProfiles()">刷新文件</el-button></div>
+      <ProfileLocation :path="store.profileDir"/>
+      <div v-if="editor.hasBuffer" class="draft-line"><span>{{editor.unsaved?'尚未落盘的 JSON 已保留':('编辑器：'+editor.profile?.name)}}</span><el-button link type="primary" @click="router.push('/advanced')">返回编辑器</el-button></div>
+      <template v-if="lastSaved && store.profiles.some(p=>p.id===lastSaved?.id)"><strong>刚刚保存 · {{lastSaved.name}}</strong><ProfileLocation :path="lastSaved.file || ''" :id="lastSaved.id"/></template>
     </div>
-    <el-table class="tk-data-table" :data="filtered" border size="small" row-key="id">
-      <el-table-column label="方案编号" width="160"><template #default="{ row }"><code>{{ row.id }}</code></template></el-table-column>
-      <el-table-column label="名称与说明" min-width="230"><template #default="{ row }"><div class="tk-stack-cell"><strong>{{ row.name }}</strong><small>{{ row.description }}</small></div></template></el-table-column>
-      <el-table-column label="适用主机 / 项目 / 状态" width="270"><template #default="{ row }"><div class="tk-tag-row"><el-tag v-for="h in (row.hosts ?? [])" :key="'h' + h" size="small" type="primary" plain>{{ h }}</el-tag><el-tag v-for="p in (row.projects ?? [])" :key="'p' + p" size="small" type="success" plain>{{ p }}</el-tag><el-tag v-for="s in (row.states ?? [])" :key="'s' + s" size="small" type="warning" plain>{{ s }}</el-tag><span v-if="!(row.hosts ?? []).length && !(row.projects ?? []).length && !(row.states ?? []).length" class="tk-note">通用（不限）</span></div></template></el-table-column>
-      <el-table-column label="活动方案" width="130"><template #default="{ row }"><code>{{ row.active_preset }}</code></template></el-table-column>
-      <el-table-column label="规模" width="125"><template #default="{ row }">{{ row.models_count }} / {{ row.scenarios_count }}</template></el-table-column>
-      <el-table-column label="更新时间" width="165"><template #default="{ row }">{{ formatTime(row.updated_at) }}</template></el-table-column>
-      <el-table-column label="操作" width="220" class-name="tk-action-column" label-class-name="tk-action-column"><template #default="{ row }"><div class="tk-table-actions"><el-tooltip content="套用方案" placement="top"><el-button class="tk-table-action--run" :icon="VideoPlay" :disabled="store.busy" @click="store.applyProfile(row.id)" /></el-tooltip><el-tooltip content="编辑" placement="top"><el-button class="tk-table-action--edit" :icon="Edit" @click="openEdit(row)" /></el-tooltip><el-tooltip content="导出 JSON" placement="top"><el-button class="tk-table-action--view" :icon="Download" @click="store.exportProfile(row.id)" /></el-tooltip><el-tooltip content="导出到项目" placement="top"><el-button class="tk-table-action--ops" :icon="Promotion" @click="openExport(row.id)" /></el-tooltip><el-popconfirm title="删除该配置方案？" @confirm="store.deleteProfile(row.id)"><template #reference><el-tooltip content="删除" placement="top"><el-button class="tk-table-action--del" :icon="Delete" /></el-tooltip></template></el-popconfirm></div></template></el-table-column>
-    </el-table>
-    <div class="tk-add" style="border-top:0">
-      <span>另存当前草稿为方案</span>
-      <el-input v-model="form.id" placeholder="方案编号" style="width:150px" />
-      <el-input v-model="form.name" placeholder="方案名称" style="width:150px" />
-      <el-select multiple filterable allow-create default-first-option :model-value="splitTags(form.hosts)" @change="v => form.hosts = v.join(', ')" placeholder="主机标签" style="width:165px"><el-option v-for="h in store.knownHosts" :key="h" :label="h" :value="h" /></el-select>
-      <el-select multiple filterable allow-create default-first-option :model-value="splitTags(form.projects)" @change="v => form.projects = v.join(', ')" placeholder="项目标签" style="width:165px"><el-option v-for="p in store.knownProjects" :key="p" :label="p" :value="p" /></el-select>
-      <el-select multiple filterable allow-create default-first-option :model-value="splitTags(form.states)" @change="v => form.states = v.join(', ')" placeholder="状态标签" style="width:150px"><el-option v-for="s in store.knownStates" :key="s" :label="s" :value="s" /></el-select>
-      <el-input v-model="form.description" placeholder="用途说明" style="width:180px" />
-      <el-button type="primary" :disabled="store.busy || !store.doc" @click="saveCurrent">保存方案</el-button>
+    <div class="df-panel filters" :class="{ scoped: store.scope }">
+      <el-input v-model="keyword" clearable :prefix-icon="Search" aria-label="搜索方案" placeholder="搜索名称、文件名、路径或标签" />
+      <el-select v-for="d in filterFields" :key="d.key" v-model="filters[d.key]" filterable clearable :aria-label="`筛选${d.label}`" :placeholder="`全部${d.label}`">
+        <el-option :label="`不限${d.label}的方案`" value="__generic__" />
+        <el-option v-for="value in d.values" :key="value" :label="value" :value="value" />
+      </el-select>
+      <el-button text @click="resetFilters">重置</el-button>
     </div>
-  </el-card>
-  <el-dialog v-model="editDialog" title="编辑方案名称与标签" width="640px">
-    <p class="tk-note">仅更新名称、说明与适用标签；配置内容保持不变。</p>
-    <div class="tk-form-grid">
-      <label class="tk-form-item"><span>方案名称</span><el-input v-model="editForm.name" maxlength="128" /></label>
-      <label class="tk-form-item"><span>说明</span><el-input v-model="editForm.description" maxlength="500" /></label>
-      <label class="tk-form-item"><span>主机标签（逗号分隔）</span><el-select multiple filterable allow-create default-first-option :model-value="splitTags(editForm.hosts)" @change="v => editForm.hosts = v.join(', ')" placeholder="主机标签，可多选或新建" style="width:100%"><el-option v-for="h in store.knownHosts" :key="h" :label="h" :value="h" /></el-select></label>
-      <label class="tk-form-item"><span>项目标签（逗号分隔）</span><el-select multiple filterable allow-create default-first-option :model-value="splitTags(editForm.projects)" @change="v => editForm.projects = v.join(', ')" placeholder="项目标签，可多选或新建" style="width:100%"><el-option v-for="p in store.knownProjects" :key="p" :label="p" :value="p" /></el-select></label>
-      <label class="tk-form-item wide"><span>状态标签（逗号分隔）</span><el-select multiple filterable allow-create default-first-option :model-value="splitTags(editForm.states)" @change="v => editForm.states = v.join(', ')" placeholder="状态标签，可多选或新建" style="width:100%"><el-option v-for="s in store.knownStates" :key="s" :label="s" :value="s" /></el-select></label>
+    <div class="library-heading"><strong>方案库 · {{ filtered.length }} / {{ library.length }}</strong><span>筛选结果包含通用方案</span></div>
+    <div v-if="filtered.length" class="library">
+      <article v-for="row in filtered" :key="row.id" class="df-panel profile" :class="{ selected: row.id === selected }">
+        <button type="button" class="pick" :aria-pressed="row.id === selected" @click="selected = row.id === selected ? '' : row.id">
+          <span class="title"><span class="badge" aria-hidden="true">{{ row.name.slice(0,1) }}</span><strong>{{ row.name }}</strong><span class="indicator"><el-icon v-if="row.id === selected"><Check /></el-icon>{{ row.id === selected ? '已选中' : '选择' }}</span></span>
+          <span v-if="isVersion(row)" class="version-info">
+            <el-tag size="small" :type="row.id === latest ? 'success' : 'info'">{{row.id === latest ? '最新版本' : store.scope ? '历史版本' : '版本'}}</el-tag>
+            <el-tag v-if="row.id === store.versionId" size="small">当前版本</el-tag>
+            <span v-if="!store.scope">请切换到对应主机和项目后再保存</span>
+          </span>
+          <span v-else-if="store.scope" class="version-info">普通方案 · 载入后仅可另存为新版本</span>
+          <code :title="row.id">{{ row.id }}</code>
+          <span class="description">{{ row.description || '暂无说明' }}</span>
+          <span class="stats"><span>模型 <b>{{ row.models_count }}</b></span><span>场景 <b>{{ row.scenarios_count }}</b></span><span>预设 <b>{{ row.presets_count }}</b></span></span>
+          <span class="attribute"><span>活动预设</span><span>{{ row.active_preset || '未指定' }}</span></span>
+          <span v-if="dimensions.every(d => !row[d.key]?.length)" class="attribute"><span>适用范围</span><span>通用方案</span></span>
+          <span v-for="d in dimensions.filter(dim => row[dim.key]?.length)" :key="d.key" class="attribute"><span>{{ d.label }}</span><span>{{ row[d.key]?.join('、') || '不限' }}</span></span>
+        </button>
+        <ProfileLocation :path="row.file || ''" :id="row.id" :compact="selected !== row.id"/>
+        <div class="footer">
+          <span v-if="row.updated_at">更新于 {{ formatTime(row.updated_at) }}</span>
+          <div class="df-actions">
+            <el-button v-if="store.scope" type="primary" :plain="selected !== row.id" :disabled="store.busy" @click="loadDraft(row)">载入草稿</el-button>
+            <el-button v-else type="primary" :plain="selected !== row.id" :disabled="store.busy" @click="apply(row)">应用方案</el-button>
+            <el-button :icon="Edit" :disabled="store.busy" @click="editJson(row)">编辑 JSON</el-button>
+            <el-dropdown trigger="click" placement="bottom-end">
+              <el-button>更多<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item v-if="!store.scope && !isVersion(row)" :icon="Edit" @click="openForm(row)">编辑名称与标签</el-dropdown-item>
+                  <el-dropdown-item v-if="!store.scope && !isVersion(row) && editor.hasBuffer" icon="Document" @click="saver?.open('editor', row)">用编辑器 JSON 更新本方案</el-dropdown-item>
+                  <el-dropdown-item :icon="Download" @click="store.exportProfile(row.id)">导出文件（JSON）</el-dropdown-item>
+                  <el-dropdown-item v-if="!store.scope" :icon="Promotion" @click="openExport(row.id)">导出到项目</el-dropdown-item>
+                  <el-dropdown-item v-if="!protectedRow(row)" divided :icon="Delete" style="color: var(--el-color-danger)" @click="remove(row)">删除方案</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </div>
+        </div>
+      </article>
     </div>
-    <template #footer><el-button @click="editDialog = false">取消</el-button><el-button type="primary" @click="saveEdit">保存修改</el-button></template>
-  </el-dialog>
-  <el-dialog v-model="exportDialog" title="导出配置方案到指定项目" width="620px">
-    <p class="tk-note">输入目标项目的绝对路径；客户端按项目现有模型表规则定位目标文件，仅写入该路径，覆盖前自动备份旧表。</p>
-    <el-input v-model="exportProject" placeholder="目标项目根目录绝对路径" style="margin-bottom:12px" />
-    <el-button size="small" @click="previewExport">预览目标文件</el-button>
-    <div v-if="exportPreview" style="margin-top:12px">
-      <p><strong>目标文件：</strong><code>{{ exportPreview.target }}</code></p>
-      <p class="tk-note">{{ exportPreview.exists ? '目标模型表已存在，覆盖前将自动备份到客户端备份目录。' : '目标项目尚无模型表，将新建该文件。' }}</p>
-    </div>
-    <template #footer><el-button @click="exportDialog = false">取消</el-button><el-button type="primary" :disabled="!exportPreview" @click="confirmExport">确认写入</el-button></template>
-  </el-dialog>
+    <el-empty v-else class="df-panel" :description="library.length ? '未找到匹配的方案' : store.scope ? '当前范围暂无方案，可保存草稿为首个版本' : `还没有配置方案，可导入文件或另存当前草稿`">
+      <el-button v-if="library.length" @click="resetFilters">清空筛选</el-button>
+    </el-empty>
+    <el-dialog v-model="dialog" title="编辑方案信息" width="560px" top="5vh" :close-on-click-modal="false">
+      <p class="hint">只修改名称和标签，不改变配置内容。</p>
+      <el-form label-position="top" :disabled="saving" @submit.prevent="save">
+        <el-form-item label="方案编号" required><el-input v-model="form.id" maxlength="64" placeholder="以小写字母开头，例如 office-dev" disabled /></el-form-item>
+        <el-form-item label="方案名称" required><el-input v-model="form.name" maxlength="128" /></el-form-item>
+        <el-form-item label="用途说明"><el-input v-model="form.description" type="textarea" :rows="2" maxlength="500" /></el-form-item>
+        <el-form-item v-for="d in dimensions" :key="d.key" :label="`适用${d.label}`">
+          <el-select v-model="form[d.key]" multiple filterable allow-create default-first-option placeholder="可多选或输入新标签，留空不限">
+            <el-option v-for="value in d.values" :key="value" :label="value" :value="value" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer><el-button @click="dialog = false">取消</el-button><el-button type="primary" :loading="saving" :disabled="store.busy" @click="save">保存修改</el-button></template>
+    </el-dialog>
+    <el-dialog v-model="exportDialog" title="导出方案到项目" width="580px">
+      <p class="hint">输入目标项目的根目录绝对路径，预览后确认写入。已有模型表会在覆盖前自动备份。</p>
+      <el-input v-model="exportProject" aria-label="目标项目根目录" placeholder="目标项目根目录绝对路径" :disabled="exporting" @keyup.enter="previewExport" />
+      <div v-if="exportPreview" class="target">
+        <strong>{{ exportPreview.exists ? '将备份并覆盖' : '将新建' }}</strong><code>{{ exportPreview.target }}</code>
+      </div>
+      <template #footer>
+        <el-button @click="exportDialog = false">取消</el-button>
+        <el-button :loading="previewing" :disabled="!exportProject.trim() || exporting" @click="previewExport">预览目标文件</el-button>
+        <el-button type="primary" :loading="exporting" :disabled="!exportPreview" @click="confirmExport">确认写入</el-button>
+      </template>
+    </el-dialog>
+  </section>
 </template>
+
+<style scoped>
+.filters.scoped { grid-template-columns: minmax(0, 1fr) auto; }
+.version-info { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; color:var(--df-muted); font-size:13px; }
+.directory-card{display:grid;gap:10px;padding:12px 18px;grid-template-columns:minmax(0,1fr)}.directory-card .library-heading,.draft-line{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0}.draft-line{font-size:13px;color:var(--df-accent)}.profile :deep(.location:not(.compact)){margin:0 14px 12px;flex-wrap:wrap;}.profile :deep(.location:not(.compact) code){flex-basis:80%}
+.profiles { color: var(--df-ink); container-type: inline-size; }
+.filters { display: grid; grid-template-columns: minmax(210px, 1.65fr) repeat(2, minmax(0, 1fr)) auto; align-items: center; gap: 10px; padding: 16px; }
+.library-heading, .title, .indicator, .stats, .footer { display: flex; align-items: center; gap: 10px; }
+.library-heading { margin-bottom: -6px; }
+.library-heading strong { font-size: 16px; color: var(--df-ink); }
+.library { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 304px), 1fr)); gap: 16px; align-items: stretch; }
+.profile {display:flex;flex-direction:column;min-width: 0; transition: border-color .15s; }
+.profile:hover { border-color: var(--df-accent); }
+.profile.selected { border-color: var(--df-accent); box-shadow: 0 0 0 1px var(--df-accent); }
+.pick { display: block; width: 100%; padding: 16px 18px; color: inherit; text-align: left; cursor: pointer; background: transparent; border: 0; border-radius: inherit; font: inherit; overflow-wrap: anywhere; }
+.pick:focus-visible { outline: 2px solid var(--df-accent); outline-offset: -3px; }
+.title { justify-content: space-between; margin-bottom: 5px; }
+.badge {display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--df-tint);color:var(--df-accent);font-weight:700;flex:none;} .profile:nth-child(3n+2) .badge {background:var(--df-good-bg);color:var(--df-good);} .profile:nth-child(3n) .badge{background:var(--df-violet-bg);color:var(--df-violet);} .title strong {flex:1;min-width:0;font-size: 17px; line-height: 24px; }
+.library-heading, .indicator, .stats, .attribute, code, .footer, .hint { font-size: 13px; color: var(--df-muted); }
+.indicator { flex-shrink: 0; gap: 4px; padding: 4px 9px; border-radius: 6px; background: var(--df-soft); }
+.selected .indicator { background: var(--df-tint); color: var(--df-accent); }
+.pick code, .description { display: block; }
+.description { margin: 9px 0 12px; line-height: 22px; color: var(--df-muted); white-space: pre-wrap; }
+.stats { padding: 12px 14px; border-radius: 8px; background: var(--df-soft); justify-content: space-between; margin-bottom: 14px; }
+.selected .stats{background:var(--df-surface)}.stats b { margin-left: 3px; font-size: 16px; color: var(--df-ink); }
+.attribute { display: grid; grid-template-columns: 68px minmax(0, 1fr); line-height: 24px; }
+.attribute span:last-child { color: var(--df-ink); }
+.profile:not(.selected) :is(.title strong, .pick code, .description, .attribute span:last-child) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.footer {margin-top:auto; flex-wrap: wrap; justify-content: space-between; border-top: 1px solid var(--df-line); padding: 12px 14px; }
+.footer .df-actions { margin-left: auto; }
+.footer .el-button { margin: 0; padding-inline: 12px; }
+.hint { margin: 0 0 20px; line-height: 1.6; }
+.target { display: grid; gap: 8px; padding: 16px; margin-top: 16px; background: var(--df-soft); border-radius: 8px; overflow-wrap: anywhere; }
+</style>

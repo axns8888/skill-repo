@@ -47,7 +47,8 @@ test('initialization applies only the local DSH Team default; dry runs and repla
   const original="# local configuration\r\n- id: model-settings\r\n  config:\r\n    provider: local\r\n\r\n- id: agent-team\r\n  config:\r\n    maxTasks: 42\r\n    defaultEnabled: false # local\r\n";
   fs.writeFileSync(patch,original);
   const model=path.join(project,'model-routing.json');fs.copyFileSync(path.join(skill,'assets/model-routing.json'),model);const modelBefore=fs.readFileSync(model);
-  const env={...process.env,DSH_PROFILE_DIR:dir,DSH_INSTALL_DIR:install};
+  // Isolate the legacy default test from the real desktop parameter table.
+  const env={...process.env,DSH_PROFILE_DIR:dir,DSH_INSTALL_DIR:install,DEVFLOW_DSH_DESIRED_FILE:path.join(root,'desired.json')};
   const run=(...args)=>runWithEnv(env,skill,'--project-root',project,...args);
   const preview=run('--dry-run');assert.equal(preview.status,0,preview.stderr);assert.match(preview.stdout,/将开启/);assert.equal(fs.readFileSync(patch,'utf8'),original);assert.equal(fs.readdirSync(dir).length,1);
   const first=run();assert.equal(first.status,0,first.stderr);assert.match(first.stdout,/默认值：已开启；备份/);assert.equal(fs.readFileSync(patch,'utf8'),original.replace('defaultEnabled: false','defaultEnabled: true'));
