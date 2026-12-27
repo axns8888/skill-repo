@@ -77,7 +77,7 @@ for (const name of skills) {
     const projectName = '项目 $& 示例';
     const result = run(skill, '--project-root', root, '--project-name', projectName);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, new RegExp(`先进入项目目录 "${root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"，再运行 node .*model-page\\.cjs`));
+    assert.ok(result.stdout.includes(`便携客户端 → 项目部署，选择目录「${root}」`));
     assert.doesNotMatch(result.stdout, /model-page\.cjs"? --project-root/);
     assert.deepEqual(fs.readdirSync(root).sort(), ['_doc', '_plan']);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, '_plan/model-routing.json'), 'utf8')),

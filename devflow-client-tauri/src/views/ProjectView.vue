@@ -6,8 +6,8 @@ import ProjectPanel from '@/components/ProjectPanel.vue';
 const store = useConfigStore();
 </script>
 <template>
-  <section v-if="store.scope && store.doc" class="df-page">
-    <el-alert type="info" :closable="false" title="档案模式：仅选择此版本的模型方案。工作区和自动派发请返回本机副本配置。"/>
+  <section v-if="store.portableDraft && store.doc" class="df-page">
+    <el-alert type="info" :closable="false" title="在此选择模型方案，工作区和自动派发请在项目接入中配置。"/>
     <ProjectPresetCards :doc="store.doc" :busy="store.busy" @choose="id=>store.mutate(d=>setActivePreset(d,id))"/>
   </section>
   <ProjectPanel v-else-if="store.doc" :doc="store.doc" :project-state="store.state"

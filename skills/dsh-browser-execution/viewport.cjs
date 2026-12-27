@@ -109,12 +109,24 @@ function settings(opts = {}) {
   return { revision:raw.revision, file, host, project, profile, settings:s, defaults:defaults(),
     effective:resolve(s,{...opts,host,project,profile,scene}) };
 }
+function projectBrowser(project) {
+  if (!project) return null;
+  const root=path.resolve(project), folder=path.join(root,'.devflow');
+  const stat=fs.lstatSync(folder,{throwIfNoEntry:false});
+  if (!stat) return null;
+  check(stat.isDirectory() && !stat.isSymbolicLink(), '项目环境目录异常');
+  if (!fs.lstatSync(path.join(folder,'environment.json'),{throwIfNoEntry:false})) return null;
+  const {readEnvironment} = require('../axns-devflow/scripts/lib/portable-environment.cjs');
+  return readEnvironment(root).environment.browser ?? null;
+}
 function plan(opts = {}) {
-  const r = settings(opts), s = r.settings;
+  const projectSettings=projectBrowser(opts.project);
+  const r=projectSettings ? {settings:projectSettings,effective:resolve(projectSettings,{...opts,scene:opts.scene||'browser_operation'})} : settings(opts);
+  const s=r.settings;
   const explicit = r.effective.source === 'task';
   const targets = opts.matrix ? s.matrix.map(id => s.presets.find(p => p.id === id)) : [r.effective.preset];
   check(targets.length, '尚未选择多尺寸验收组合');
-  return { enabled: s.enabled || explicit || !!opts.matrix, source:opts.matrix?'matrix':r.effective.source, targets,
+  return { enabled: s.enabled || explicit || !!opts.matrix, source:opts.matrix?'matrix':projectSettings && r.effective.source==='default'?'project':r.effective.source, targets,
     strategy:'new_isolated_window', measured:false, screenshot_max_width:0, zoom:'observe_only', device_scale:'observe_only' };
 }
 function main(argv) {

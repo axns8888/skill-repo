@@ -16,6 +16,9 @@ pub fn ensure_dir(path: PathBuf) -> Result<PathBuf, String> {
   Ok(path)
 }
 pub fn data_dir(_app: &AppHandle) -> Result<PathBuf, String> {
+  if let Some(root) = crate::portable::root()? {
+    return ensure_dir(crate::portable::data_path(&root)?);
+  }
   if let Ok(dir) = std::env::var("DEVFLOW_CLIENT_DATA_DIR") {
     if !dir.trim().is_empty() { return ensure_dir(PathBuf::from(dir)); }
   }

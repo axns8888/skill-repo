@@ -18,7 +18,7 @@ import { parse as parseDoc, inspect as inspectDoc } from '../lib/config-engine.j
 const props = defineProps({ doc: Object, state: Object, dirty: Boolean, loading: Boolean, api: Object, notify: Function });
 const emit = defineEmits(['replace', 'loaded']);
 const store = useConfigStore();
-const snapshot = computed(() => !store.scope && snapshots.has(toRaw(props.state)));
+const snapshot = computed(() => !store.portableDraft && snapshots.has(toRaw(props.state)));
 const source = computed(() => JSON.stringify(props.doc, null, 2));
 const editor = useJsonEditor();
 const version = computed(() => editor.profile?.id.includes('+'));
@@ -34,7 +34,7 @@ const liveOpen = ref(false);
 const url = ref('http://127.0.0.1:19321/');
 const token = ref('');
 const liveError = ref('');
-watch(() => store.scope, () => { liveOpen.value = false; token.value = ''; });
+watch(() => store.portableDraft, () => { liveOpen.value = false; token.value = ''; });
 const backups = computed(() => props.state?.backups ?? []);
 const size = computed(() => (new TextEncoder().encode(raw.value).length / 1024).toFixed(1));
 
@@ -63,10 +63,10 @@ async function discard() {
 }
 
 async function applyRaw() {
-  const scope = store.scope;
+  const scope = store.portableDraft;
   if (!check.value.doc || disabled.value) return;
   if (stale.value && !await confirmChange('草稿已更新', '继续应用会覆盖其他操作刚刚载入的草稿。', '覆盖草稿')) return;
-  if (scope !== store.scope) return;
+  if (scope !== store.portableDraft) return;
   emit('replace', check.value.doc);
   editor.clear();
   props.notify(scope ? '已应用到草稿，尚未保存版本。' : '已应用到草稿，请在顶栏保存配置。', 'success');
@@ -81,23 +81,23 @@ function exportDraft() {
 }
 
 function loadState(next) {
-  if (store.scope) return;
+  if (store.portableDraft) return;
   editor.clear();
   emit('loaded', next);
 }
 
 async function writeConfig(action, origin, write) {
-  if (store.scope || disabled.value || snapshot.value || (action === '恢复备份' && origin.startsWith('project-'))) return;
+  if (store.portableDraft || disabled.value || snapshot.value || (action === '恢复备份' && origin.startsWith('project-'))) return;
   const loss = edited.value || props.dirty ? '未保存的草稿和编辑内容会丢失。' : '';
   const message = `来源：${origin}。将直接覆盖本机配置 ${props.state.file}，旧文件会自动备份。${loss}`;
-  if (!await confirmChange(action + '？', message, '确认覆盖') || store.scope || disabled.value) return;
+  if (!await confirmChange(action + '？', message, '确认覆盖') || store.portableDraft || disabled.value) return;
   pending.value = action;
   let written = false;
   try {
     await write();
     written = true;
     // 桌面端写入只返回精简状态，需重新读取项目和校验详情。
-    if (store.scope) return;
+    if (store.portableDraft) return;
     loadState(await props.api.load());
     props.notify(action + '成功，旧配置已备份。', 'success');
   } catch (error) {
@@ -108,7 +108,7 @@ async function writeConfig(action, origin, write) {
 async function importFile(event) {
   const file = event.target.files?.[0];
   event.target.value = '';
-  if (store.scope || !file || disabled.value) return;
+  if (store.portableDraft || !file || disabled.value) return;
   const revision = props.state.revision;
   try {
     if (file.size > 128 * 1024) throw Error('文件大小不能超过 128 KiB');
@@ -120,12 +120,12 @@ async function importFile(event) {
 }
 
 async function copySnapshot() {
-  if (store.scope || disabled.value || !snapshot.value) return;
+  if (store.portableDraft || disabled.value || !snapshot.value) return;
   const doc = check.value.doc;
   pending.value = '复制快照';
   try {
     const local = await props.api.load();
-    if (store.scope) return;
+    if (store.portableDraft) return;
     emit('loaded', local);
     emit('replace', doc);
     props.notify('已返回本机项目，快照中的模型表已复制到草稿，尚未保存。', 'success');
@@ -134,17 +134,17 @@ async function copySnapshot() {
 }
 
 async function fetchLive() {
-  if (store.scope || disabled.value) return;
+  if (store.portableDraft || disabled.value) return;
   liveError.value = '';
   try {
     const address = new URL(url.value.trim());
     if (address.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(address.hostname)) throw Error('仅支持本机回环地址。');
     if (!token.value.trim()) throw Error('请输入配置页令牌。');
     if ((edited.value || props.dirty) && !await confirmChange('用快照替换当前草稿？', '未保存的草稿和编辑内容会丢失。本机文件与原配置页均不会被修改。', '读取并替换')) return;
-    if (store.scope || !liveOpen.value) return;
+    if (store.portableDraft || !liveOpen.value) return;
     pending.value = '读取快照';
     const next = await props.api.liveSnapshot(address.href, token.value.trim());
-    if (store.scope || !liveOpen.value) return;
+    if (store.portableDraft || !liveOpen.value) return;
     snapshots.add(next);
     loadState(next);
     liveOpen.value = false;
@@ -160,20 +160,20 @@ useLocalDraft(computed(() => editor.unsaved), { name: '配置编辑器', save: s
     <div class="df-heading">
       <div>
         <h1>导入与编辑</h1>
-        <p v-if="store.scope">可编辑源码并保存版本。导入、快照和恢复仅限本机工作副本。</p>
+        <p v-if="store.portableDraft">可编辑源码并保存版本。导入、快照和恢复仅限本机工作副本。</p>
         <p v-else>直接保存编辑器中的 JSON 为独立方案，不必选文件。导入模型表则会替换本机配置。</p>
       </div>
       <div class="df-actions">
-        <el-button v-if="!store.scope" icon="Connection" :disabled="disabled" @click="liveOpen = true">读取配置页</el-button>
-        <el-button v-if="!store.scope" icon="Upload" :disabled="disabled || snapshot" @click="fileInput.click()">导入模型表</el-button>
-        <el-button type="primary" icon="FolderAdd" :disabled="disabled || !!check.error" @click="saveJson">{{ store.scope ? '保存项目版本' : version ? '保存版本' : editor.profile ? '保存到方案' : '保存为方案' }}</el-button>
+        <el-button icon="Promotion" :disabled="disabled || edited" @click="$router.push('/deploy')">项目接入</el-button>
+        <el-button v-if="!store.portableDraft" icon="Upload" :disabled="disabled || snapshot" @click="fileInput.click()">导入模型表</el-button>
+        <el-button type="primary" icon="FolderAdd" :disabled="disabled || !!check.error" @click="saveJson">{{ store.portableDraft ? '保存项目版本' : version ? '保存版本' : editor.profile ? '保存到方案' : '保存为方案' }}</el-button>
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile" />
       </div>
     </div>
     <SaveProfileDialog ref="saver"/>
     <section v-if="editor.profile" class="df-panel bound-profile">
-      <div class="row"><strong>{{ editor.profile.name }} · {{ editor.unsaved?'有修改未保存':'已保存为方案' }}</strong><div class="df-actions"><el-button v-if="!store.scope && !version" @click="saver.open('editor')" :disabled="disabled || !!check.error" icon="CopyDocument">另存新方案</el-button><el-button @click="$router.push('/profiles')">查看方案库</el-button></div></div>
-      <el-alert v-if="version && !store.scope" type="info" :closable="false" title="请先切换到对应主机和项目，再打开该版本编辑并保存。"/>
+      <div class="row"><strong>{{ editor.profile.name }} · {{ editor.unsaved?'有修改未保存':'已保存为方案' }}</strong><div class="df-actions"><el-button v-if="!store.portableDraft && !version" @click="saver.open('editor')" :disabled="disabled || !!check.error" icon="CopyDocument">另存新方案</el-button><el-button @click="$router.push('/profiles')">查看方案库</el-button></div></div>
+      <el-alert v-if="version && !store.portableDraft" type="info" :closable="false" title="请先切换到对应主机和项目，再打开该版本编辑并保存。"/>
       <ProfileLocation :id="editor.profile.id" :path="editor.profile.file"/>
     </section>
     <el-alert v-if="snapshot" type="warning" title="正在查看配置页快照。顶栏重新加载后可返回本机配置，继续导入或恢复。" :closable="false" show-icon />
@@ -211,7 +211,7 @@ useLocalDraft(computed(() => editor.unsaved), { name: '配置编辑器', save: s
         </div>
         <div class="apply">
           <p v-if="stale" class="changed">草稿已更新，请核对后再应用。</p>
-          <p v-else-if="store.scope">保存后，模型草稿将更新为左侧源码。</p>
+          <p v-else-if="store.portableDraft">保存后，模型草稿将更新为左侧源码。</p>
           <p v-else>“保存为方案”使用左侧原文；下方操作针对模型草稿。</p>
           <el-button v-if="snapshot" type="primary" icon="CopyDocument" :disabled="disabled || !!check.error" @click="copySnapshot">复制到本机草稿</el-button>
           <el-button v-else type="primary" icon="Check" :disabled="!edited || !!check.error || disabled" @click="applyRaw">应用到草稿</el-button>
@@ -219,7 +219,7 @@ useLocalDraft(computed(() => editor.unsaved), { name: '配置编辑器', save: s
         </div>
       </aside>
     </div>
-    <section v-if="!store.scope && !snapshot" class="df-panel history">
+    <section v-if="!store.portableDraft && !snapshot" class="df-panel history">
       <div class="row">
         <h2>备份与恢复 <span class="count">{{ backups.length }}</span></h2>
         <span class="revision">当前版本 <code :title="state.revision">{{ state.revision?.slice(0, 12) }}</code></span>

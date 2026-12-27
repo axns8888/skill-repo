@@ -7,3 +7,6 @@ data/profiles/
 data/routing-resources.json
 data/browser-settings.json
 data/profile-*.json
+data/deployments/
+portable-dist/
+data/project-binding-*.json

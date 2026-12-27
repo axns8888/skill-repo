@@ -4,12 +4,16 @@ use std::path::Path;
 use std::process::Stdio;
 use tokio::{process::Command, time::{timeout, Duration}};
 
-pub async fn overview(app: tauri::AppHandle) -> Result<Value, String> {
-  let state = project_load(app)?;
-  let project = state["project"].as_str().unwrap_or("").trim();
-  let script = std::env::home_dir().ok_or("无法定位用户目录")?
-    .join(".agents/skills/axns-devflow-ext-autopilot/scripts/runner.cjs");
-  read_overview(project, &script).await
+pub async fn overview(app: tauri::AppHandle, scope: &str) -> Result<Value, String> {
+  let project=match crate::bindings::bound(&app,scope)? {
+    Some(project)=>project,
+    None if scope=="@local" && crate::portable::root()?.is_none()=>project_load(app)?["project"].as_str().unwrap_or("").trim().to_owned(),
+    None=>String::new(),
+  };
+  let script = crate::portable::skill("axns-devflow-ext-autopilot/scripts/runner.cjs")?;
+  let mut data=read_overview(&project, &script).await?;
+  data["boundProject"]=json!(project);
+  Ok(data)
 }
 
 async fn read_overview(project: &str, script: &Path) -> Result<Value, String> {
@@ -21,9 +25,7 @@ async fn read_overview(project: &str, script: &Path) -> Result<Value, String> {
   let root = Path::new(project);
   if !root.is_absolute() || !root.is_dir() { return Err("项目目录不可用，请检查项目关联".into()); }
   if !script.is_file() { return Err("未找到已安装的自驱调度技能".into()); }
-  let mut cmd = Command::new("node");
-  #[cfg(windows)]
-  cmd.creation_flags(0x08000000); // 不弹出控制台
+  let mut cmd = Command::from(crate::portable::node()?);
   cmd.arg(script).args(["overview", "--project"]).arg(root)
     .stdin(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
   let output = timeout(Duration::from_secs(15), cmd.output()).await

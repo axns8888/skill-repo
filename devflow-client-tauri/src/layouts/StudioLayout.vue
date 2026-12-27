@@ -20,7 +20,7 @@ const { isFullscreen, toggle } = useFullscreen();
 const compact = useMediaQuery('(max-width: 1040px)');
 const drawer = ref(false), collapsed = computed(() => compact.value ? !drawer.value : prefs.isCollapse);
 function toggleRail() { if (compact.value) drawer.value = !drawer.value; else prefs.setCollapse(!prefs.isCollapse); }
-const groups = [{ title: '工作空间', pages: [0, 1, 3] }, { title: '模型编排', pages: [2, 11, 4, 5, 7] }, { title: '资源与工具', pages: [6, 8, 9, 10] }];
+const groups = [{ title: '工作空间', pages: [0, 1, 3, 12] }, { title: '模型编排', pages: [2, 11, 4, 5, 7] }, { title: '资源与工具', pages: [6, 8, 9, 10] }];
 const sectionOrder = groups.map(group => ({ title:group.title,
   order:useDisplayOrder('menu:'+group.pages.map(i=>menuItems[i].path).sort().join(','),()=>group.pages.map(i=>menuItems[i]), page=>page.path)
  }));
@@ -57,11 +57,12 @@ function jump(index: number) { const target = choices.value[index]; if (target) 
 async function overwriteCurrent() {
   const id=store.versionId;
   if (!id || !store.scope || store.busy || localEditor.value || editor.unsaved) return;
-  try { await ElMessageBox.confirm(`将更新 ${id}.json，文件名和流水号保持不变。如需保留原内容，请另存为新版本。`, '覆盖当前配置？', {type:'warning',confirmButtonText:'覆盖保存',cancelButtonText:'取消'}); } catch {return;}
+  try { await ElMessageBox.confirm(`将更新 ${id}.json，包含模型与方案环境，文件名和流水号保持不变。如需保留原内容，请另存为新版本。`, '覆盖当前版本？', {type:'warning',confirmButtonText:'覆盖保存',cancelButtonText:'取消'}); } catch {return;}
   if (store.versionId===id) await store.save(true,true);
 }
 function save() {
   if (store.busy || !store.dirty || store.conflict) return;
+  if(store.projectOrigin && !store.scope) return router.push('/deploy');
   if(store.scope && store.versionId) return overwriteCurrent();
   return store.save();
 }
@@ -116,8 +117,8 @@ function download() {
       <header class="desk-bar">
         <div class="crumbs"><el-icon v-if="selected" class="crumb-symbol"><component :is="selected.icon"/></el-icon><span>{{ category }}</span><el-icon><ArrowRight/></el-icon><strong>{{ selected?.title }}</strong></div>
         <ScopePicker/>
-        <div class="sync-mark" :class="{pending:store.dirty || !!localEditor || editor.unsaved,bad:store.conflict || !store.doc}"><i/>{{ store.conflict ? '版本冲突' : store.busy ? '处理中' : !store.doc ? '未加载' : localEditor ? '本页有修改' : editor.unsaved ? 'JSON 未存为方案' : store.dirty ? '草稿未保存' : '已保存' }}</div>
-        <el-button v-if="!store.scope && store.dirty && !localEditor && route.path !== '/project'" type="primary" icon="Check" :disabled="store.busy || store.conflict" title="保存模型草稿 Ctrl S" @click="save">{{store.scope?'保存新版本':'保存模型草稿'}}</el-button>
+        <div class="sync-mark" :class="{pending:store.dirty || !!localEditor || editor.unsaved,bad:store.conflict || !store.doc}"><i/>{{ store.conflict ? '版本冲突' : store.busy ? '处理中' : !store.doc ? '未加载' : localEditor ? '本页有修改' : editor.unsaved ? 'JSON 未存为方案' : store.dirty ? '草稿待处理' : store.projectOrigin ? '项目已回读' : '已保存' }}</div>
+        <el-button v-if="!store.portableDraft && store.dirty && !localEditor && route.path !== '/project'" type="primary" icon="Check" :disabled="store.busy || store.conflict" title="保存模型草稿 Ctrl S" @click="save">{{store.scope?'保存新版本':'保存模型草稿'}}</el-button>
         <div class="desk-tools">
           <button :title="prefs.isDark?'切换浅色':'切换深色'" @click="prefs.setGlobalState('isDark', !prefs.isDark)"><el-icon><Sunny v-if="prefs.isDark"/><Moon v-else/></el-icon></button>
           <button :title="isFullscreen?'退出全屏':'进入全屏'" @click="toggle()"><el-icon><FullScreen/></el-icon></button>
@@ -131,9 +132,14 @@ function download() {
         </div>
       </header>
       <main class="desk-scroll" ref="content"><div class="desk-body">
+        <section v-if="store.projectOrigin && !store.scope" class="scope-status">
+          <div><strong>项目草稿</strong><small>{{store.projectOrigin.project}}</small></div>
+          <div class="df-actions"><el-button @click="router.push('/profiles')">另存到方案库</el-button><el-button v-if="route.path!=='/deploy'" type="primary" :disabled="store.busy || !!localEditor || editor.unsaved" @click="router.push('/deploy')">应用并验证</el-button></div>
+        </section>
         <section v-if="store.scope" class="scope-status">
           <div><strong>{{store.scope.host}} / {{store.scope.project}}</strong><small>{{ store.versionId ? `来源：${store.versionId}.json` : '尚无版本 · 来源为本机副本' }}</small></div>
           <div class="df-actions">
+            <el-button v-if="route.path!=='/deploy'" :disabled="store.busy || !!localEditor || editor.unsaved" icon="Promotion" @click="router.push('/deploy')">应用并验证</el-button>
             <el-button v-if="store.versionId" icon="Check" :disabled="!store.dirty || store.busy || !!localEditor || editor.unsaved" @click="overwriteCurrent">覆盖保存</el-button>
             <el-button type="primary" icon="FolderAdd" :disabled="store.busy || !!localEditor || editor.unsaved" @click="store.save(true)">{{store.versionId ? '另存为新版本' : '保存首个版本'}}</el-button>
           </div>
@@ -141,7 +147,6 @@ function download() {
         <el-alert v-if="store.conflict" title="配置已在别处更新。请先导出草稿，再重新加载。" type="warning" :closable="false" show-icon />
         <div v-if="!store.doc && store.busy" class="df-panel boot"><el-skeleton :rows="7" animated/></div>
         <el-result v-else-if="!store.doc && store.status.kind==='error'" icon="error" title="配置未能加载" :sub-title="store.status.text"><template #extra><el-button type="primary" @click="reload">重新加载</el-button></template></el-result>
-        <el-result v-else-if="store.scope && ['/execution-center','/dsh','/browser-settings'].includes(route.path)" icon="info" title="此功能只操作当前电脑" sub-title="档案不是远程连接。请使用顶栏切换到本机工作副本后操作，以免改错环境。"/>
         <router-view v-else :key="store.scope ? store.scope.host+'+'+store.scope.project : '@local'"/>
       </div></main>
     </div>

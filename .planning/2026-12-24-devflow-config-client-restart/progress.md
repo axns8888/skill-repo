@@ -68,3 +68,11 @@
 |-------|------------|
 | 初版计划误以已废弃 `devflow-config-client` 为目标 | 用户纠正后全量重写计划与 WBS，旧树退役，目标改为 `devflow-client-tauri`。 |
 | `memory__memory_search` 简写未定义、全仓 glob 截断 | 改用完整工具键名与分层定向检索。 |
+
+## 2026-12-27 · V0.2.2 验收
+
+- npm run validate：退出 0，377/377；隔离客户端 node --test --test-concurrency=1 tests/*.test.mjs：退出 0，66/66；cargo test --offline --locked --manifest-path src-tauri/Cargo.toml --lib -- --include-ignored：退出 0，24/24。
+- npm run type:check 与 tauri build --no-bundle：退出 0；解压产物内部版本 0.2.2，140 项摘要一致。
+- native-webview-check.cjs：隐藏真实桌面测试窗口，19 步通过。real-project-flow.mjs：独立项目进度 0 / 33 / 67 / 100，测试合入、归档和工作区释放。
+- real-model-order.cjs：明确实际验收后对随机合成订单执行一次真实 P2 调用，得到 5 件 623 分，模型和强度与请求、响应、接管及完成回执一致。无真实头时不标通过。
+- 证据：便携输出目录中 DevFlow-0.2.2-验收记录.md 和脱敏证据。未提交或推送。

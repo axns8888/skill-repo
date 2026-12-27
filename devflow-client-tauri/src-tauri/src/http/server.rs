@@ -118,6 +118,11 @@ async fn live_snapshot(State(_state): State<HttpState>, Json(payload): Json<crat
   to_response(config_service::config_live_snapshot(payload.url, payload.token))
 }
 
+// 显式 null 也要交给环境校验，不能误作未提交。
+fn present_environment<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Value>, D::Error> {
+  Value::deserialize(d).map(Some)
+}
+
 #[derive(Debug, Deserialize)]
 struct ProfileSaveRequest {
   #[serde(default)]
@@ -137,6 +142,8 @@ struct ProfileSaveRequest {
   states: Vec<String>,
   #[serde(default)]
   config: Option<Value>,
+  #[serde(default, deserialize_with = "present_environment")]
+  environment: Option<Value>,
   #[serde(default)]
   revision: Option<String>,
 }
@@ -166,6 +173,10 @@ struct ProfileMetaRequest {
 struct ProfileExportRequest {
   id: String,
   project: String,
+  #[serde(default, rename = "environmentRevision")]
+  environment_revision: Option<String>,
+  #[serde(default, rename = "profileRevision")]
+  profile_revision: Option<String>,
   #[serde(default)]
   revision: String,
   #[serde(default)]
@@ -209,7 +220,7 @@ async fn get_profile(State(state): State<HttpState>, Json(payload): Json<NameReq
 
 async fn put_profile(State(state): State<HttpState>, Json(payload): Json<ProfileSaveRequest>) -> Response {
   to_response(profile_service::profile_save(state.app, payload.id, payload.name, payload.description, payload.hosts,
-    payload.projects, payload.states, payload.config, payload.revision, payload.version_host, payload.version_project))
+    payload.projects, payload.states, payload.config, payload.revision, payload.version_host, payload.version_project, payload.environment))
 }
 
 async fn put_profile_meta(State(state): State<HttpState>, Json(payload): Json<ProfileMetaRequest>) -> Response {
@@ -229,11 +240,13 @@ async fn profile_export_preview(State(state): State<HttpState>, Json(payload): J
 }
 
 async fn profile_export_to_project(State(state): State<HttpState>, Json(payload): Json<ProfileExportRequest>) -> Response {
-  to_response(profile_service::profile_export_to_project(state.app, payload.id, payload.project, payload.revision, payload.confirm))
+  to_response(profile_service::profile_export_to_project(state.app, payload.id, payload.project, payload.revision, payload.confirm,
+    payload.environment_revision, payload.profile_revision))
 }
 
-async fn execution_center(State(state): State<HttpState>) -> Response {
-  to_response(crate::service::execution_service::overview(state.app).await)
+async fn execution_center(State(state): State<HttpState>, axum::extract::Query(query): axum::extract::Query<HashMap<String,String>>) -> Response {
+  let scope=query.get("scope").map(String::as_str).unwrap_or("@local");
+  to_response(crate::service::execution_service::overview(state.app, scope).await)
 }
 
 async fn shutdown(State(state): State<HttpState>) -> Response {

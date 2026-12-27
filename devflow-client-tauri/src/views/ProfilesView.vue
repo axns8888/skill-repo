@@ -27,12 +27,20 @@ async function editJson(row: ProfileSummary) {
     catch(e) { store.toast((e as Error).message,'error');return; }
   }
   const scope = store.scope;
+  if (store.scope && row.id !== store.versionId) {
+    if (store.dirty || editor.unsaved) { if (!await confirmAction('切换方案？','将载入方案中的模型和环境设置，丢弃未保存修改。','确认切换')) return; }
+    try {
+      if (row.id.includes('+')) await store.openVersion(row.id);
+      else { const {profile}=await profileApi.get(row.id);store.loadAsNew(profile.config,profile.environment); }
+      editor.clear();
+    } catch(e) { store.toast((e as Error).message,'error');return; }
+  }
   if (editor.unsaved && !await confirmAction('替换编辑器内容？','尚未保存的 JSON 将被替换。需要保留时请先保存为方案。','继续打开')) return;
   try {
     const {profile, file, revision} = await profileApi.get(row.id);
     if (scope !== store.scope) return;
     if (!revision || !file) throw Error('缺少方案路径或修订号，请更新客户端并刷新');
-    editor.bind({...row, name:profile.name, description:profile.description, hosts:profile.hosts, projects:profile.projects, states:profile.states, file,revision}, JSON.stringify(profile.config,null,2));
+    editor.bind({...row, environment:profile.environment, name:profile.name, description:profile.description, hosts:profile.hosts, projects:profile.projects, states:profile.states, file,revision}, JSON.stringify(profile.config,null,2));
     await router.push('/advanced');
   } catch (e) { store.toast('读取方案失败：'+(e as Error).message,'error'); }
 }
@@ -90,7 +98,7 @@ async function loadDraft(row: ProfileSummary) {
     else {
       const { profile } = await profileApi.get(row.id);
       if (scope !== store.scope || store.busy) return;
-      store.loadAsNew(profile.config);
+      store.loadAsNew(profile.config,profile.environment);
     }
     if (scope !== store.scope) return;
     editor.clear();
@@ -100,7 +108,7 @@ async function loadDraft(row: ProfileSummary) {
 async function apply(row: ProfileSummary) {
   if (store.scope) return;
   const warning = store.dirty ? '未保存的草稿将丢失。' : '';
-  if (await confirmAction('应用配置方案', `应用「${row.name}」（${row.id}）会替换当前配置，原配置将自动备份。${warning}`, '确认应用')) {
+  if (await confirmAction('应用配置方案', `应用「${row.name}」（${row.id}）只替换本机模型表并自动备份。环境参数请走“项目接入”。${warning}`, '确认应用')) {
     if (!store.scope) await store.applyProfile(row.id);
   }
 }
@@ -153,7 +161,7 @@ async function save() {
 }
 
 const exportDialog = ref(false), exportId = ref(''), exportProject = ref('');
-const exportPreview = ref<{ target: string; exists: boolean; revision: string } | null>(null);
+const exportPreview = ref<Awaited<ReturnType<typeof profileApi.exportPreview>> | null>(null);
 function openExport(id: string) { exportId.value = id; exportProject.value = store.state?.project ?? ''; exportPreview.value = null; exportDialog.value = true; }
 const previewing = ref(false);
 const exporting = ref(false);
@@ -174,7 +182,7 @@ async function confirmExport() {
   if (store.scope || !exportPreview.value || exporting.value) return;
   exporting.value = true;
   try {
-    if (await store.exportToProject(exportId.value, exportProject.value.trim(), exportPreview.value.revision)) exportDialog.value = false;
+    if (await store.exportToProject(exportId.value, exportProject.value.trim(), exportPreview.value.revision,exportPreview.value.environmentRevision,exportPreview.value.profile.revision)) exportDialog.value = false;
   } finally { exporting.value = false; }
 }
 watch(() => store.scope, () => {
@@ -223,6 +231,7 @@ onMounted(() => { void store.loadCatalog(); });
           </span>
           <span v-else-if="store.scope" class="version-info">普通方案 · 载入后仅可另存为新版本</span>
           <code :title="row.id">{{ row.id }}</code>
+          <span class="version-info" v-if="row.hasDsh || row.hasBrowser"><el-tag v-if="row.hasDsh" size="small">DSH 期望值</el-tag> <el-tag v-if="row.hasBrowser" type="success" size="small">浏览器设置</el-tag></span>
           <span class="description">{{ row.description || '暂无说明' }}</span>
           <span class="stats"><span>模型 <b>{{ row.models_count }}</b></span><span>场景 <b>{{ row.scenarios_count }}</b></span><span>预设 <b>{{ row.presets_count }}</b></span></span>
           <span class="attribute"><span>活动预设</span><span>{{ row.active_preset || '未指定' }}</span></span>
@@ -240,10 +249,11 @@ onMounted(() => { void store.loadCatalog(); });
               <el-button>更多<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
               <template #dropdown>
                 <el-dropdown-menu>
+                  <el-dropdown-item icon="Promotion" @click="router.push({path:'/deploy',query:{profile:row.id}})">项目接入</el-dropdown-item>
                   <el-dropdown-item v-if="!store.scope && !isVersion(row)" :icon="Edit" @click="openForm(row)">编辑名称与标签</el-dropdown-item>
                   <el-dropdown-item v-if="!store.scope && !isVersion(row) && editor.hasBuffer" icon="Document" @click="saver?.open('editor', row)">用编辑器 JSON 更新本方案</el-dropdown-item>
                   <el-dropdown-item :icon="Download" @click="store.exportProfile(row.id)">导出文件（JSON）</el-dropdown-item>
-                  <el-dropdown-item v-if="!store.scope" :icon="Promotion" @click="openExport(row.id)">导出到项目</el-dropdown-item>
+                  <el-dropdown-item v-if="!store.scope" :icon="Promotion" @click="openExport(row.id)">仅导出配置文件</el-dropdown-item>
                   <el-dropdown-item v-if="!protectedRow(row)" divided :icon="Delete" style="color: var(--el-color-danger)" @click="remove(row)">删除方案</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
@@ -270,10 +280,11 @@ onMounted(() => { void store.loadCatalog(); });
       <template #footer><el-button @click="dialog = false">取消</el-button><el-button type="primary" :loading="saving" :disabled="store.busy" @click="save">保存修改</el-button></template>
     </el-dialog>
     <el-dialog v-model="exportDialog" title="导出方案到项目" width="580px">
-      <p class="hint">输入目标项目的根目录绝对路径，预览后确认写入。已有模型表会在覆盖前自动备份。</p>
+      <p class="hint">只导出模型表与附带的环境文件，不建立项目关联。完整初始化或更新请用“项目接入”。</p>
       <el-input v-model="exportProject" aria-label="目标项目根目录" placeholder="目标项目根目录绝对路径" :disabled="exporting" @keyup.enter="previewExport" />
       <div v-if="exportPreview" class="target">
         <strong>{{ exportPreview.exists ? '将备份并覆盖' : '将新建' }}</strong><code>{{ exportPreview.target }}</code>
+        <template v-if="exportPreview.environmentTarget"><strong>{{exportPreview.environmentExists?'将备份并覆盖项目环境':'将新建项目环境'}}</strong><code>{{exportPreview.environmentTarget}}</code></template>
       </div>
       <template #footer>
         <el-button @click="exportDialog = false">取消</el-button>

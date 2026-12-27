@@ -72,3 +72,16 @@ test('profile binding accepts versioned host/project names, not invalid dates or
   assert.equal(read('settings','--project',project).profile,key);
   for(const bad of ['office+demo+20260230+0001','office+demo+20261227+0000','../a+b+20261227+0001']) assert.equal(cli('bind','--project',project,'--profile',bad).status,1);
 });
+test('project portable settings are effective for plans, not copied into local settings', t=>{
+  const {project,read,file,cli}=fixture(t);
+  const {saveEnvironment}=require('../skills/axns-devflow/scripts/lib/portable-environment.cjs');
+  const browser={...lib.defaults(),defaultPreset:'office',matrix:['phone'],overrides:[{scope:'scene',key:'review',preset:'laptop'}]};
+  saveEnvironment(project,{version:1,browser,dsh:{defaultEnabled:false}},'missing');
+  const plan=(...args)=>read('plan','--project',project,...args);
+  assert.equal(plan().source,'project'); assert.equal(plan().targets[0].width,1440);
+  assert.equal(plan('--scene','review').targets[0].width,1366);assert.equal(plan('--matrix').targets[0].width,390);
+  assert.equal(plan('--preset','desktop').targets[0].width,1920);
+  assert.equal(read('settings','--project',project).settings.defaultPreset,'desktop');assert.equal(fs.existsSync(file),false);
+  fs.writeFileSync(path.join(project,'.devflow','environment.json'),'{"version":1,"dsh":{"token":true}}');
+  assert.notEqual(cli('plan','--project',project).status,0);
+});

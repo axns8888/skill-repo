@@ -15,7 +15,8 @@ export const menuItems: MenuItem[] = [
   { path: '/dsh', title: 'DSH 设置', icon: 'SetUp' },
   { path: '/browser-settings', title: '浏览器设置', icon: 'Platform' },
   { path: '/advanced', title: '导入 / JSON', icon: 'Document' },
-  { path: '/resources', title: '供应商与执行工具', icon: 'Connection' }
+  { path: '/resources', title: '供应商与执行工具', icon: 'Connection' },
+  { path: '/deploy', title: '项目接入', icon: 'Promotion' }
 ];
 
 const router = createRouter({
@@ -23,6 +24,7 @@ const router = createRouter({
   routes: [{
     path: '/', component: VerticalLayout, redirect: '/diagnostics',
     children: [
+      { path:'deploy', component:()=>import('@/views/DeployView.vue'), meta:{title:'项目接入'} },
       { path: 'diagnostics', component: () => import('@/views/DiagnosticsView.vue'), meta: { title: '项目状态' } },
       { path: 'execution-center', component: () => import('@/views/ExecutionCenterView.vue'), meta: { title: '项目执行中心' } },
       { path: 'resources', component: () => import('@/views/RoutingResourcesView.vue'), meta: {title: '供应商与执行工具'} },

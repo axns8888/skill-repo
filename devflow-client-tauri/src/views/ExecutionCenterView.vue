@@ -5,6 +5,7 @@ import { useConfigStore } from '@/stores/config';
 import type { ExecutionCenter, ExecutionNode, ExecutionStatus } from '@/types/execution';
 
 const store = useConfigStore();
+const directory=ref('');
 const data = shallowRef<ExecutionCenter>();
 const loading = ref(false);
 const error = ref('');
@@ -85,7 +86,8 @@ async function refresh() {
   loading.value = true;
   error.value = '';
   try {
-    const next = await configApi.executionCenter();
+    const next = await configApi.executionCenter(store.scopeId);
+    directory.value=next.boundProject ?? store.state?.project ?? '';
     if (next.version !== 1 || !next.summary || !Array.isArray(next.tree) || !Array.isArray(next.tasks) || !Array.isArray(next.warnings)) {
       throw Error('执行总览格式不兼容，请检查调度器版本。');
     }
@@ -110,9 +112,10 @@ onMounted(refresh);
     <header class="df-heading">
       <div>
         <h1>项目执行中心</h1>
-        <p>{{ store.state?.project || '当前项目' }} · 只读查看，不会恢复或派发任务</p>
+        <p>{{ directory || '尚未绑定目录' }} · 只读查看，不会恢复或派发任务</p>
       </div>
       <div class="df-actions">
+        <el-button icon="FolderOpened" @click="$router.push('/deploy')">项目接入</el-button>
         <el-button type="primary" icon="Refresh" :loading="loading" @click="refresh">{{ error ? '重新读取' : '刷新清单' }}</el-button>
       </div>
     </header>
@@ -191,6 +194,7 @@ onMounted(refresh);
               <div>
                 <div class="row"><span class="df-kicker">工单详情 · {{ task.task_id }}</span><el-tag type="info">{{ sources[task.source] }}</el-tag></div>
                 <h2>{{ task.title }}</h2>
+                <el-button v-if="task.source==='active'" link type="primary" @click="$router.push({path:'/deploy',query:{task:task.task_id}})">核对实际路由与回执</el-button>
                 <p class="muted">{{ task.stage || '阶段未知' }} · 更新于 {{ time(task.updated_at) }}</p>
               </div>
               <div class="meta"><span>工单进度　<b>{{ task.summary.progress_text }}</b></span><span>执行窗口　<b>{{ task.owner || '未记录' }}</b></span></div>

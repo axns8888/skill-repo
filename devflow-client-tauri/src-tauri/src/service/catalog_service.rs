@@ -10,7 +10,7 @@ const KINDS: [&str; 3] = ["hosts", "projects", "states"];
 
 fn catalog_file(dir: &Path) -> PathBuf { dir.join("catalog.json") }
 
-pub(super) fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
   let bytes = id.as_bytes();
   !bytes.is_empty() && bytes.len() <= 64 && bytes[0].is_ascii_lowercase()
     && bytes.iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'_' || *b == b'-')

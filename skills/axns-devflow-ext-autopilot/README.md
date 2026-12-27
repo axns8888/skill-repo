@@ -1,6 +1,6 @@
 # axns-devflow 的可选自驱调度扩展
 
-当前版本：`1.0.0-rc.26`（预发布）。版本来源为 [SKILL.md](SKILL.md) 的 `metadata.version`。
+当前版本：`1.0.0-rc.27`（预发布）。版本来源为 [SKILL.md](SKILL.md) 的 `metadata.version`。
 
 自动短工单统一使用 [controller.cjs](scripts/controller.cjs)，核心只支持随附直接 DSH 桥（`dsh-bridge.cjs`）；核心门禁拒绝 Orca 路线。CLI 指 Bash/PowerShell 等终端执行方式；Multica 与 DSH 同为可选工具，尚无随附 Multica 自动派发桥。
 
@@ -169,6 +169,7 @@ node "<扩展目录>/scripts/runner.cjs" progress --project "<项目>" --id "<ta
 
 | 版本 | 日期 | 变更记录 | 验证与状态 |
 | --- | --- | --- | --- |
+| `1.0.0-rc.27` | 2026-12-27 | 项目配置改为便携客户端优先，保留旧网页兼容。 | 便携客户端联调与隔离测试。 |
 | `1.0.0-rc.26` | 2026-12-26 | [项目执行中心](references/execution-center.md)：自动刷新、多级项目总览、脱敏检查点、离线归档、防循环、旧清单诊断与受控回滚。桌面入口需客户端 0.1.20。 | 两个真实桌面根会话在同机隔离目录完成导出、证据差异复核与接续交权；网页只读刷新验证通过。未在第二台物理设备实测。 |
 | `1.0.0-rc.25` | 2026-12-26 | 纠正第24候选版仅提示暂停却仍可领取、旧回执代验、缺证据与缺清单误报。业务证据改为当前短单接管后提交，旧无指纹业务记录需复核；视图不再允许自选写入路径。 | 进度和中断专项 16 项通过。两个桌面根会话在隔离项目交接并读回 1/4 和证据原文；本地进程写入后超时验证通过，保留占位、仅查询原派发；详见[执行说明](references/execution.md)。此前测试结果不代表真实业务通过。 |
 | `1.0.0-rc.24` | 2026-12-26 | 按移交单实施跨会话执行清单与进度恢复 A→D：显式 `execution.require_progress_manifest` 与登记即建稳定清单项；`brief`/`progress`/`decide` 一致健康度、只读恢复草案与明确阻断；交付层验收项与匹配证据、人工决定分层；固定 `view` 展示页与版本防覆盖；反馈文档快照变更显示具体路径与受控选项。新增命令 `progress-policy`、`blocker`、`evidence`、`view`、`recovery-draft`、`human-decision`。 | `tests/progress-recovery.test.cjs` 8/8 与四个既有核心回归文件 79/79 通过；脚本模拟与独立上下文跨会话恢复通过，真实 DSH 平台多会话与真实中断复验待补，需求单标为「已实施待复验」。 |
@@ -200,7 +201,7 @@ node "<扩展目录>/scripts/runner.cjs" progress --project "<项目>" --id "<ta
 核心仅提供 DSH / session 路线，单文件成员场景配置、原生推理强度限制与运行期上下文计量见 [DSH 原生调度](references/dsh-native.md)。直接 DSH 创建后台 headless 新会话，当前不自动替换 Desktop 可见标签；程序验证与真实模型业务推理分别记录。Orca 承载已拆至独立可选附加项 `axns-devflow-ext-orca-bridge`，默认门禁拒绝，需用户显式启用后才可使用。
 
 
-项目配置页：先进入目标项目目录，再运行 `node <扩展目录>/scripts/model-page.cjs`。GPUI 客户端源码位于仓库根目录 `devflow-config-client/`；当前仍为开发中，服务暂时依赖本扩展，尚无已验证的随技能安装产物。页面和客户端都以明确项目目录识别配置，不使用 `--project-root` 注入页面路径。打开页面只读；可显式保存项目声明、单工作区/worktree 选项、autopilot execution 配置和可选的工作区模式-模型预设关联。项目设置与模型表统一保存；关联预设在各分区同步，保存后用于新会话。启用 execution 需单独勾选并二次确认；保存不会创建任务或派发。适配器状态不代表账号或真实平台已验证。项目模型表初始化由宿主Devflow提供。
+项目配置统一使用 DevFlow 便携客户端「项目部署」。选择本机项目目录和配置方案，先预览再确认，部署历史可预览回滚。旧版项目网页仅保留兼容用途，不是必需入口。
 
 
 ## 使用端跟进技能与模板更新

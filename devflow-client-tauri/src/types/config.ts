@@ -8,7 +8,15 @@ export interface CatalogItem { id: string; name: string; description: string; up
 export interface Catalog { hosts: CatalogItem[]; projects: CatalogItem[]; states: CatalogItem[]; }
 export type CatalogKind = 'hosts' | 'projects' | 'states';
 
+export interface PortableEnvironment {
+  version: 1;
+  dsh?: Record<string,number|boolean>;
+  browser?: import('@/api/client').BrowserSettings;
+}
 export interface ProfileSummary {
+  hasDsh?: boolean;
+  hasBrowser?: boolean;
+  environment?: PortableEnvironment;
   file?: string;
   revision?: string;
   id: string;

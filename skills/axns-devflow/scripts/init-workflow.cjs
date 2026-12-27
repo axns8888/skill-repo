@@ -12,6 +12,7 @@ function options(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--help' || arg === '-h') result.help = true;
+    else if (arg === '--no-host-settings') result.noHostSettings = true;
     else if (arg === '--dry-run') result.dryRun = true;
     else if (arg === '--project-root' || arg === '--project-name' || arg === '--models-from') {
       const value = argv[++i];
@@ -86,8 +87,10 @@ function initialize(opts) {
   });
 
   const modelPlan = models.prepare(root, opts.modelsFrom ?? models.PERSONAL_TEMPLATE);
-  if (modelPlan.created) plan.push({ target: modelPlan.file, relative: path.relative(root, modelPlan.file), content: modelPlan.content });
-  else console.log('复用模型配置：' + modelPlan.file + (modelPlan.missing.length ? '；配置页会补齐必备场景：' + modelPlan.missing.join(', ') : ''));
+  if (!modelPlan.created) {
+    console.log('复用模型配置：' + modelPlan.file + (modelPlan.missing.length ? '；需补齐必备场景：' + modelPlan.missing.join(', ') : ''));
+    if (opts.modelsFrom) console.log(modelPlan.notice);
+  }
 
   // Preflight all paths before writing: an existing file is preserved, a type conflict is reported.
   const directories = new Set([root]);
@@ -109,6 +112,13 @@ function initialize(opts) {
   }
 
   let created = 0;
+  if (modelPlan.created) {
+    if (!opts.dryRun) models.commit(modelPlan);
+    for (const file of [modelPlan.file, modelPlan.environmentFile].filter(Boolean)) {
+      created += 1;
+      console.log(`${opts.dryRun ? '将创建' : '创建'} ${path.relative(root, file)}`);
+    }
+  }
   let skipped = 0;
   for (const { target, relative, content } of plan) {
     if (stat(target)) {
@@ -130,21 +140,19 @@ function initialize(opts) {
     console.log(`${opts.dryRun ? '将创建' : '创建'} ${relative}`);
   }
   console.log(`${opts.dryRun ? '预览' : '完成'}：${created} 个新文件，保留 ${skipped} 个已有文件。项目：${root}`);
-  reportDshTeamDefault(opts.dryRun);
+  if (opts.noHostSettings || opts.modelsFrom) console.log('跳过本机设置；项目环境不会自动应用到本机。');
+  else reportDshTeamDefault(opts.dryRun);
   console.log('下一步：核实 _plan/prompts/project.md，选择 _plan/prompts/stages.md 中的阶段指令。');
   console.log('执行接入：按 _plan/guides/execution-setup.md 填写能力分工，选择 _plan/templates 的 session/Orca 示例；默认不启用执行，DSH 非必选。');
-  console.log('更新技能后：使用 _plan/prompts/project-upgrade.md 执行项目增量升级，或在配置中心检查模板更新。');
-  const autopilotPage = path.resolve(__dirname, '../../axns-devflow-ext-autopilot/scripts/model-page.cjs');
-  console.log(fs.existsSync(autopilotPage)
-    ? `项目配置中心：先进入项目目录 "${root}"，再运行 node "${autopilotPage}"`
-    : `项目配置中心：未发现并列安装的 axns-devflow-ext-autopilot；进入项目目录 "${root}" 后，安装该扩展并运行 node "<扩展目录>/scripts/model-page.cjs"。`);
-  console.log('配置页分别维护项目开发模式与模型路由；worktree/autopilot 声明、execution.enabled 和可选模式-预设关联均需显式保存。打开页面不会写文件或启动调度。');
+  console.log('更新技能后：使用 _plan/prompts/project-upgrade.md 执行项目增量升级，或在便携客户端预览初始化补缺。');
+  console.log(`项目配置中心：请在目标主机打开 DevFlow 便携客户端 → 项目部署，选择目录「${root}」，预览并确认写入。`);
+  console.log('项目环境不会自动覆盖本机参数，启用自动派发需要另行确认。');
 }
 
 try {
   const opts = options(process.argv.slice(2));
   if (opts.help) {
-    console.log('用法：node init-workflow.cjs --project-root <项目路径> [--project-name <名称>] [--models-from <默认模型表>] [--dry-run]');
+    console.log('用法：node init-workflow.cjs --project-root <项目路径> [--project-name <名称>] [--models-from <模型表或方案>] [--no-host-settings] [--dry-run]');
     console.log('补齐 _doc 与 _plan 开发流程并匹配或创建项目模型表；已有文件始终保留。无需安装第三方依赖。');
   } else initialize(opts);
 } catch (error) {

@@ -51,3 +51,7 @@
 - 参照桌面实现：`D:\Coding\Demo\TK-Worker\apps\desktop\src-tauri\Cargo.toml`、`tauri.conf.json`、`src\lib.rs`
 - 现行功能契约：`D:\Coding\Axns8888\skill-repo\skills\axns-devflow-ext-autopilot\scripts\model-page.cjs`
 - 新项目章程：`D:\Coding\Axns8888\skill-repo\devflow-client-tauri\README.md`
+
+## 2026-12-27 · 项目接入判据
+
+磁盘回读、运行时选模和模型调用是三组证据。未启用调度或未关联项目模型时，写入成功也不得展示路由已加载。短单优先级高于阶段；旧会话不因改表自动换模。实测有活动工单时切换工作区与回滚需停止，保留此门禁。

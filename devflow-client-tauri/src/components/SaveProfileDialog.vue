@@ -3,12 +3,26 @@ import { computed, ref, watch } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { useConfigStore } from '@/stores/config';
 import { useJsonEditor } from '@/stores/editor';
-import { profileApi } from '@/api/client';
-import type { ProfileSummary } from '@/types/config';
+import { configApi, profileApi } from '@/api/client';
+import { portableBrowser, portableDsh, describeEnvironment } from '@/lib/portable-settings.js';
+import type { PortableEnvironment, ProfileSummary } from '@/types/config';
 import { parse } from '@/lib/config-engine.js';
 const emit = defineEmits<{ saved: [profile: ProfileSummary] }>();
 const store = useConfigStore(), editor = useJsonEditor();
 const visible = ref(false), saving = ref(false), error = ref('');
+const includeDsh=ref(false), includeBrowser=ref(false);
+async function captureEnvironment():Promise<PortableEnvironment | undefined> {
+  if (store.projectOrigin && (source.value==='draft' || !editor.profile)) return JSON.parse(JSON.stringify(store.environment));
+  const inherited = target.value?.id ?? (source.value==='editor' ? editor.profile?.id : null);
+  const env:PortableEnvironment = inherited ? (await profileApi.get(inherited)).profile.environment ?? {version:1} : {version:1};
+  if (includeDsh.value) {
+    const dsh=portableDsh((await configApi.dshSettings()).expected);
+    if (!Object.keys(dsh).length) throw Error('请先在 DSH 设置中保存期望值，或取消附带。');
+    env.dsh=dsh;
+  }
+  if (includeBrowser.value) env.browser=portableBrowser((await configApi.browserSettings()).settings);
+  return env.browser || env.dsh ? env : undefined;
+}
 const source = ref<'editor' | 'draft'>('editor');
 const input = computed(() => source.value === 'editor' ? editor.raw : JSON.stringify(store.doc, null, 2));
 const checked = computed(() => {
@@ -54,6 +68,7 @@ function open(from: 'editor' | 'draft', row?: ProfileSummary) {
     store.toast(`请切换到版本对应的主机和项目再保存：${editor.profile.id}`, 'warning');
     return;
   }
+  includeDsh.value=false; includeBrowser.value=false;
   source.value = from;
   opened.value = null;
   if (store.scope) {
@@ -121,7 +136,9 @@ async function save() {
       try { await ElMessageBox.confirm(`将替换「${existing.name}」的方案内容及标签，不会应用到当前项目。`, '确认更新方案？', {type:'warning',confirmButtonText:'更新方案',cancelButtonText:'取消'}); } catch { return; }
     }
     if (!visible.value || store.scope) return;
-    const {profile} = await profileApi.save(id,name.trim(),description.trim(),tags(hosts),tags(projects),states,doc,existing?.revision ?? 'missing');
+    const env=await captureEnvironment();
+    if (!visible.value || store.scope) return;
+    const {profile} = await profileApi.save(id,name.trim(),description.trim(),tags(hosts),tags(projects),states,doc,existing?.revision ?? 'missing',env);
     if (store.scope) return;
     if (source.value === 'editor' && editor.raw === text) editor.bind(profile, text);
     visible.value = false;
@@ -136,6 +153,11 @@ async function save() {
       <div class="from-json">
         <el-icon><Document/></el-icon><strong>{{source === 'editor'?'编辑器源码':'模型草稿'}}</strong>
         <span v-if="checked.doc">{{Object.keys(checked.doc.models).length}} 个模型 · {{Object.keys(checked.doc.scenarios).length}} 个场景</span>
+      </div>
+      <div class="environment-box" v-if="store.scope || (store.projectOrigin && (source==='draft' || !editor.profile))">随方案保存：{{describeEnvironment(store.environment)}}</div>
+      <div class="environment-box" v-else>
+        <strong>从本机附带设置</strong><div><el-checkbox v-model="includeDsh">DSH 期望值</el-checkbox><el-checkbox v-model="includeBrowser">浏览器设置</el-checkbox></div>
+        <small>不含账号、密钥和本机路径。覆盖原方案时，未勾选的设置保持不变。</small>
       </div>
       <el-alert v-if="checked.message" :title="checked.message" type="error" :closable="false"/>
       <template v-if="store.scope">
@@ -160,6 +182,7 @@ async function save() {
   </el-dialog>
 </template>
 <style scoped>
+.environment-box{padding:10px 14px;margin-top:10px;background:var(--df-soft);border-radius:9px;color:var(--df-muted);font-size:13px}.environment-box small{font-size:12px}
 .version-note{overflow-wrap:anywhere;color:var(--df-muted);line-height:1.6}
 .from-json,.save-path{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;background:var(--df-tint);color:var(--df-accent)}.from-json span{margin-left:auto;font-size:13px;}.save-mode{margin:16px 0}.tags{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tags>*{min-width:0}.save-path{margin:12px 0;background:var(--df-soft);color:var(--df-muted);font-size:13px}.save-path span{flex:none}.save-path code{overflow-wrap:anywhere;user-select:text}summary{font-size:13px;color:var(--df-accent);cursor:pointer;margin-bottom:8px}
 </style>

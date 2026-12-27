@@ -22,15 +22,12 @@ fn payload(body: Value) -> Result<String, String> {
 }
 
 pub async fn run(app: AppHandle, body: Option<Value>) -> Result<Value, String> {
-  let script = std::env::home_dir().ok_or("无法定位用户目录")?
-    .join(".agents/skills/dsh-browser-execution/viewport.cjs");
+  let script = crate::portable::skill("dsh-browser-execution/viewport.cjs")?;
   if !script.is_absolute() || !script.is_file() { return Err("未找到浏览器尺寸设置脚本，请更新通用技能".into()); }
   let state = read_json(&project_file(&data_dir(&app)?))?;
   let project = state["project"].as_str().unwrap_or_default().trim();
   let profile = state["browserProfile"].as_str().unwrap_or_default().trim();
-  let mut cmd = Command::new("node");
-  #[cfg(windows)]
-  cmd.creation_flags(0x08000000);
+  let mut cmd = Command::from(crate::portable::node()?);
   cmd.arg(script).arg(if body.is_some() { "save" } else { "settings" });
   if !project.is_empty() {
     if !Path::new(project).is_absolute() { return Err("项目目录必须是绝对路径".into()); }

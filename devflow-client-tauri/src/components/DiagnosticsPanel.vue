@@ -7,7 +7,7 @@ import { useConfigStore } from '@/stores/config';
 const store = useConfigStore();
 const state = computed(() => store.state);
 const dev = computed(() => state.value?.autopilot || {});
-const project = computed(() => state.value?.project?.split(/[\\/]/).filter(Boolean).pop() || '本地工作空间');
+const project = computed(() => store.projectOrigin?.project?.split(/[\\/]/).filter(Boolean).pop() || state.value?.project?.split(/[\\/]/).filter(Boolean).pop() || '本地工作空间');
 const preset = computed(() => store.doc?.presets[store.activePreset]);
 const browser = computed(() => store.doc?.scenarios.browser_operation?.browser);
 const {rows:routes} = useDisplayOrder('stages',()=>Object.entries(store.doc?.stage_scenarios || {}).map(([stage,scene]) => {
@@ -48,14 +48,16 @@ async function copy(text: string) {try {await navigator.clipboard.writeText(text
         <div class="project-caption"><span><el-icon><Monitor/></el-icon>{{hostName}}</span><b>版本工作区</b></div>
         <h1 :title="scopeName">{{scopeName}}</h1>
         <div class="project-path"><span>{{store.versionId ? store.versionId+'.json' : '尚无版本 · 来源为本机副本'}}</span></div>
-        <div class="df-actions"><router-link to="/profiles" class="open-work">查看版本档案<el-icon><Right/></el-icon></router-link><router-link to="/resources"><el-icon><Connection/></el-icon>管理供应商</router-link></div>
+        <div class="df-actions"><router-link to="/deploy" class="open-work">项目接入<el-icon><Right/></el-icon></router-link><router-link to="/profiles"><el-icon><Files/></el-icon>版本档案</router-link></div>
       </template>
       <template v-else>
-      <div class="project-caption"><span><el-icon><FolderOpened/></el-icon>当前项目</span><b>{{ dev.taskWorkspace==='worktree'?'独立工作区':'单工作区' }}</b></div>
+      <div class="project-caption"><span><el-icon><FolderOpened/></el-icon>{{store.projectOrigin?'项目草稿':'当前项目'}}</span><b>{{ dev.taskWorkspace==='worktree'?'独立工作区':'单工作区' }}</b></div>
       <h1 :title="state.project">{{ project }}</h1>
-      <div class="project-path"><span :title="state.project">{{ state.project || '暂未关联目录' }}</span><button v-if="state.project" title="复制项目路径" @click="copy(state.project)"><el-icon><CopyDocument/></el-icon></button></div>
+      <div class="project-path" v-if="store.projectOrigin"><span>{{store.projectOrigin.project}}</span></div>
+      <div v-else class="project-path"><span :title="state.project">{{ state.project || '选择本机项目目录，预览后写入配置' }}</span><button v-if="state.project" title="复制项目路径" @click="copy(state.project)"><el-icon><CopyDocument/></el-icon></button></div>
       <div class="df-actions">
-        <router-link to="/execution-center" class="open-work">查看执行进度<el-icon><Right/></el-icon></router-link>
+        <router-link to="/deploy" class="open-work">项目接入<el-icon><Right/></el-icon></router-link>
+        <router-link v-if="state.project" to="/execution-center">查看执行进度</router-link>
         <router-link to="/project"><el-icon><Setting/></el-icon>开发配置</router-link>
       </div>
       </template>
@@ -71,6 +73,7 @@ async function copy(text: string) {try {await navigator.clipboard.writeText(text
         <el-empty v-if="!versions.length" description="保存首个版本后在这里查看" :image-size="72"/>
         <p>仅展示档案内容，不代表远端运行状态。</p>
       </section>
+      <section v-else-if="store.projectOrigin" class="df-panel overview-group"><div class="overview-label"><h2>项目草稿</h2><router-link to="/deploy">核对实际状态 →</router-link></div><p>当前内容从项目读取。编辑草稿不会写回目录，请预览并确认应用。</p></section>
       <section v-else class="df-panel overview-group">
         <div class="overview-label"><h2>项目环境</h2><router-link to="/project">调整配置 <el-icon><ArrowRight/></el-icon></router-link></div>
         <div class="check-list"><div v-for="[key,value,icon] in checks" :key="key"><el-icon><component :is="icon"/></el-icon><span>{{key}}</span><strong>{{value}}</strong></div></div>
@@ -83,7 +86,7 @@ async function copy(text: string) {try {await navigator.clipboard.writeText(text
         <p v-if="!routes.length">暂无阶段映射，请先设置模型方案。</p>
       </section>
     </div>
-    <details v-if="!scope" class="df-panel source-details"><summary>配置来源与文件路径</summary>
+    <details v-if="!scope && !store.projectOrigin" class="df-panel source-details"><summary>配置来源与文件路径</summary>
       <p>模型表 · {{state.shared?'共享配置':'项目配置'}} · {{state.source}}</p><code>{{state.file}}</code>
       <p>自驱调度配置</p><code>{{dev.configPath||'未登记'}}</code>
     </details>

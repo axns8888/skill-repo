@@ -3,7 +3,7 @@
 const models = require('./lib/model-project.cjs');
 function options(argv) {
   const command = argv.shift();
-  if (!['show', 'init'].includes(command)) throw Error('用法：project-models.cjs show|init --project-root <项目> [--from <已有默认表> | --personal] [--dry-run]');
+  if (!['show', 'init'].includes(command)) throw Error('用法：project-models.cjs show|init --project-root <项目> [--from <模型表或方案> | --personal] [--dry-run]');
   const result = { command };
   while (argv.length) {
     const flag = argv.shift();

@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use tauri::AppHandle;
 
 static PROFILE_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+const PROFILE_MAX: usize = 192 * 1024;
 const CONFLICT: &str = "CONFLICT: 方案档案已变化，请重新加载后再保存";
 
 pub(super) fn linked(meta: &fs::Metadata) -> bool {
@@ -57,7 +58,7 @@ fn single_link(file: &fs::File) -> Result<bool, String> {
   Ok(info.links == 1)
 }
 
-pub(super) fn regular_file(path: &Path) -> Result<Option<fs::File>, String> {
+pub(crate) fn regular_file(path: &Path) -> Result<Option<fs::File>, String> {
   let meta = match fs::symlink_metadata(path) {
     Ok(meta) => meta,
     Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -86,8 +87,8 @@ pub(super) fn regular_file(path: &Path) -> Result<Option<fs::File>, String> {
 fn profile_bytes(file: &Path) -> Result<Option<Vec<u8>>, String> {
   let Some(handle) = regular_file(file)? else { return Ok(None) };
   let mut bytes = Vec::new();
-  handle.take(MAX_BYTES as u64 + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
-  if bytes.len() > MAX_BYTES { return Err("方案档案超过128 KiB".into()); }
+  handle.take(PROFILE_MAX as u64 + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+  if bytes.len() > PROFILE_MAX { return Err("方案档案超过192 KiB".into()); }
   Ok(Some(bytes))
 }
 
@@ -133,9 +134,18 @@ fn store_profile(file: &Path, profile: &Value, expected: Option<&str>) -> Result
   store_locked(file, profile, expected)
 }
 
+fn validate_profile(profile: &Value) -> Result<(), String> {
+  let config = profile.get("config").ok_or("方案档案缺少 config")?;
+  validate_doc(config)?;
+  if canonical_text(config)?.len() > MAX_BYTES { return Err("模型配置文件超过128 KiB".into()); }
+  if let Some(env) = profile.get("environment") { super::environment_service::validate(env)?; }
+  Ok(())
+}
+
 fn store_locked(file: &Path, profile: &Value, expected: Option<&str>) -> Result<String, String> {
+  validate_profile(profile)?;
   let text = serde_json::to_string_pretty(profile).map_err(|e| e.to_string())? + "\n";
-  if text.len() > MAX_BYTES { return Err("方案档案超过128 KiB".into()); }
+  if text.len() > PROFILE_MAX { return Err("方案档案超过192 KiB".into()); }
   // 独占创建临时文件，写完再检查修订；替换失败时保留原文件。
   let tmp = file.with_extension(format!("{}.tmp", std::process::id()));
   let mut out = fs::File::create_new(&tmp).map_err(|e| format!("创建方案临时文件失败: {}", e))?;
@@ -150,7 +160,17 @@ fn store_locked(file: &Path, profile: &Value, expected: Option<&str>) -> Result<
     if let Some(bytes) = current {
       let existing: Value = serde_json::from_slice(&bytes).map_err(|_| "不能覆盖无效方案档案")?;
       if existing.get("id") != profile.get("id") { return Err("方案档案编号与文件名不一致".into()); }
-      fs::rename(&tmp, file).map_err(|e| format!("替换方案失败: {}", e))
+      for attempt in 0..=4 {
+        match fs::rename(&tmp, file) {
+          Ok(()) => return Ok(()),
+          Err(e) if cfg!(windows) && matches!(e.raw_os_error(),Some(32 | 33)) && attempt<4 => {
+            std::thread::sleep(std::time::Duration::from_millis(15*(attempt+1)));
+            if profile_bytes(file)?.as_deref()!=Some(bytes.as_slice()) {return Err(CONFLICT.into());}
+          }
+          Err(e) => return Err(format!("替换方案失败: {}",e)),
+        }
+      }
+      Err(CONFLICT.into())
     } else {
       // 原子新增，不覆盖并发创建的同名方案。
       publish_new(&tmp, file).map_err(|e| if e.kind() == std::io::ErrorKind::AlreadyExists { CONFLICT.into() } else { e.to_string() })
@@ -255,7 +275,7 @@ fn load_profile_file(file: &Path, id: &str) -> Result<(Value, String), String> {
   let text = profile_bytes(file)?.ok_or("方案档案不存在")?;
   let profile: Value = serde_json::from_slice(&text).map_err(|e| format!("方案档案 JSON 无效: {}", e))?;
   if profile.get("id").and_then(Value::as_str) != Some(id) { return Err("方案档案编号与文件名不一致".into()); }
-  validate_doc(profile.get("config").ok_or("方案档案缺少 config")?)?;
+  validate_profile(&profile)?;
   Ok((profile, sha256_hex(&text)))
 }
 
@@ -265,6 +285,8 @@ fn summary(profile: &Value, file: &Path, revision: &str) -> Value {
     "file": file, "revision": revision,
     "id": profile.get("id"), "name": profile.get("name"), "description": profile.get("description"),
     "hosts": profile.get("hosts"), "projects": profile.get("projects"), "states": profile.get("states"), "updated_at": profile.get("updated_at"),
+    "hasDsh": profile["environment"].get("dsh").is_some(),
+    "hasBrowser": profile["environment"].get("browser").is_some(),
     "active_preset": config.get("active_preset"),
     "models_count": config.get("models").and_then(Value::as_object).map(|m| m.len()).unwrap_or(0),
     "scenarios_count": config.get("scenarios").and_then(Value::as_object).map(|m| m.len()).unwrap_or(0),
@@ -363,7 +385,7 @@ fn create_version(dir: &Path, host: &str, project: &str, mut profile: Value) -> 
   Err("该主机和项目今日的方案流水号已用尽".into())
 }
 
-pub fn profile_save(app: AppHandle, id: String, name: String, description: String, hosts: Vec<String>, projects: Vec<String>, states: Vec<String>, config: Option<Value>, revision: Option<String>, version_host: Option<String>, version_project: Option<String>) -> Result<Value, String> {
+pub fn profile_save(app: AppHandle, id: String, name: String, description: String, hosts: Vec<String>, projects: Vec<String>, states: Vec<String>, config: Option<Value>, revision: Option<String>, version_host: Option<String>, version_project: Option<String>, environment: Option<Value>) -> Result<Value, String> {
   let dir = data_dir(&app)?;
   migrate_hosts(&dir)?;
   let version = match (version_host, version_project) {
@@ -382,14 +404,29 @@ pub fn profile_save(app: AppHandle, id: String, name: String, description: Strin
   valid_tags(&states, "状态")?;
   let config = match config { Some(value) => value, None => loaded_state(&dir)?.doc };
   validate_doc(&config)?;
-  let profile = json!({
+  let mut profile = json!({
     "id": id, "name": name, "description": description, "hosts": hosts, "projects": projects, "states": states,
     "updated_at": Local::now().to_rfc3339(), "config": config
   });
   let _guard = PROFILE_WRITES.lock().map_err(|_| "方案写入锁异常")?;
+  if let Some(value) = environment { profile["environment"] = value; }
   if let Some((host, project)) = version { return create_version(&dir, &host, &project, profile); }
   let file = profile_path(&dir, &id)?;
-  let revision = store_profile(&file, &profile, revision.as_deref())?;
+  save_existing_or_new(&file, profile, revision.as_deref())
+}
+
+fn save_existing_or_new(file: &Path, mut profile: Value, expected: Option<&str>) -> Result<Value, String> {
+  // 旧客户端不提交环境时，继承原值并以原摘要防止读写间丢失更新。
+  let id = profile["id"].as_str().ok_or("缺少方案编号")?;
+  let legacy = version_parts(id).is_none();
+  let mut previous = "missing".to_owned();
+  let inherit = profile.get("environment").is_none();
+  if inherit && regular_file(file)?.is_some() {
+    let (old, digest) = load_profile_file(file, id)?;
+    if let Some(value) = old.get("environment") { profile["environment"] = value.clone(); }
+    previous = digest;
+  }
+  let revision = store_profile(file, &profile, expected.or((legacy && inherit).then_some(previous.as_str())))?;
   Ok(json!({ "profile": summary(&profile, &file, &revision) }))
 }
 
@@ -443,10 +480,8 @@ fn bind_browser_profile(dir: &Path, id: &str) -> Result<(), String> {
   }
   if project.is_empty() { return Ok(()); }
   if !Path::new(&project).is_absolute() { return Err("请关联绝对项目路径".into()); }
-  let script = std::env::home_dir().ok_or("无法定位用户目录")?.join(".agents/skills/dsh-browser-execution/viewport.cjs");
-  let mut cmd = std::process::Command::new("node");
-  #[cfg(windows)]
-  { use std::os::windows::process::CommandExt; cmd.creation_flags(0x08000000); }
+  let script = crate::portable::skill("dsh-browser-execution/viewport.cjs")?;
+  let mut cmd = crate::portable::node()?;
   use std::process::Stdio;
   let status = cmd.arg(script).args(["bind", "--project", &project, "--profile", id])
     .env_remove("NODE_OPTIONS").env_remove("DEVFLOW_VIEWPORT_FILE")
@@ -471,74 +506,196 @@ pub fn profile_apply(app: AppHandle, id: String, revision: String) -> Result<Val
   Ok(result)
 }
 
-fn export_target(project: &str) -> Result<PathBuf, String> {
+fn project_root(project: &str) -> Result<PathBuf, String> {
   let raw = Path::new(project);
-  if !raw.is_dir() { return Err("目标项目目录不存在".into()); }
-  if fs::symlink_metadata(raw).map_err(|e| e.to_string())?.file_type().is_symlink() { return Err("目标项目目录不能是符号链接".into()); }
-  let root = fs::canonicalize(raw).map_err(|e| format!("无法解析目标项目目录: {}", e))?;
+  let meta = fs::symlink_metadata(raw).map_err(|_| "目标项目目录不存在")?;
+  if !meta.is_dir() || linked(&meta) { return Err("目标项目目录无效或为链接".into()); }
+  fs::canonicalize(raw).map_err(|e| format!("无法解析目标项目目录: {}", e))
+}
+
+// 逐层检查，包括尚未创建的目录和悬空链接。
+fn safe_target(root: &Path, target: &Path) -> Result<(), String> {
+  let meta = fs::symlink_metadata(root).map_err(|e| e.to_string())?;
+  if linked(&meta) || !meta.is_dir() { return Err("目标项目已变化".into()); }
+  let relative = target.strip_prefix(root).map_err(|_| "不能访问项目外的配置文件")?;
+  let mut path = root.to_owned();
+  for part in relative.components() {
+    let std::path::Component::Normal(name) = part else { return Err("项目路径越界".into()); };
+    if name.to_string_lossy().contains(':') { return Err("项目路径无效".into()); }
+    path.push(name);
+    match fs::symlink_metadata(&path) {
+      Ok(meta) if linked(&meta) => return Err("项目配置路径不能含链接".into()),
+      Ok(_) => (),
+      Err(err) if err.kind() == std::io::ErrorKind::NotFound => (),
+      Err(err) => return Err(err.to_string()),
+    }
+  }
+  Ok(())
+}
+
+fn configured_path(root: &Path, name: &str) -> Result<PathBuf, String> {
+  let path = Path::new(name);
+  let target = root.join(path);
+  // Windows canonicalize 使用扩展路径前缀，允许同一项目的普通绝对路径。
+  #[cfg(windows)]
+  let target = if path.is_absolute() && !path.starts_with(root) {
+    let plain = root.to_str().and_then(|s| s.strip_prefix(r"\\?\")).ok_or("配置文件路径无效")?;
+    root.join(path.strip_prefix(plain).map_err(|_| "不能访问项目外的配置文件")?)
+  } else { target };
+  safe_target(root, &target)?;
+  Ok(target)
+}
+
+fn export_target(root: &Path) -> Result<PathBuf, String> {
   let agents = root.join("AGENTS.md");
-  if agents.is_file() {
+  safe_target(root, &agents)?;
+  if regular_file(&agents)?.is_some() {
     let text = fs::read_to_string(&agents).map_err(|e| e.to_string())?;
     if let Some(line) = text.lines().find_map(|line| line.trim_start().strip_prefix("autopilot_config:")) {
       let name = line.trim().trim_matches(|c| c == '\'' || c == '"');
-      let cfg = if Path::new(name).is_absolute() { PathBuf::from(name) } else { root.join(name) };
-      if cfg.is_file() {
+      let cfg = configured_path(root, name)?;
+      if regular_file(&cfg)?.is_some() {
         let raw_cfg: Value = serde_json::from_str(&fs::read_to_string(&cfg).map_err(|e| e.to_string())?).map_err(|e| format!("autopilot 配置不是有效 JSON: {}", e))?;
         if let Some(file) = raw_cfg.get("model_config_file").and_then(Value::as_str) {
-          let target = if Path::new(file).is_absolute() { PathBuf::from(file) } else { root.join(file) };
-          let parent = fs::canonicalize(target.parent().ok_or("目标模型表缺少父目录")?).map_err(|_| "目标模型表父目录不存在".to_string())?;
-          if !parent.starts_with(&root) { return Err("目标项目使用项目外共享模型表；客户端不写入共享或项目外文件".into()); }
-          return Ok(parent.join(target.file_name().ok_or("目标模型表文件名无效")?));
+          let target = configured_path(root, file)?;
+          if !target.parent().is_some_and(Path::is_dir) { return Err("目标模型表父目录不存在".into()); }
+          return Ok(target);
         }
       }
     }
   }
-  let candidates = [root.join("_plan/model-routing.json"), root.join("model-routing.json")];
-  let existing: Vec<&PathBuf> = candidates.iter().filter(|p| p.is_file()).collect();
-  if existing.len() > 1 { return Err("目标项目存在两份模型表，请先明确指定".into()); }
-  if let Some(target) = existing.first() { return Ok((*target).clone()); }
-  Ok(root.join("_plan/model-routing.json"))
+  let plan = root.join("_plan/model-routing.json");
+  let flat = root.join("model-routing.json");
+  safe_target(root, &plan)?;
+  safe_target(root, &flat)?;
+  if flat.is_file() && plan.is_file() { return Err("目标项目存在两份模型表，请先明确指定".into()); }
+  Ok(if flat.is_file() { flat } else { plan })
 }
 
-fn target_revision(file: &Path) -> Result<String, String> {
-  if !file.is_file() { return Ok("missing".into()); }
-  Ok(sha256_hex(&fs::read(file).map_err(|e| format!("读取目标模型表失败: {}", e))?))
+struct Destination {
+  path: PathBuf,
+  before: Option<Vec<u8>>,
+  revision: String,
+}
+
+impl Destination {
+  fn inspect(root: &Path, path: PathBuf) -> Result<Self, String> {
+    safe_target(root, &path)?;
+    let before = profile_bytes(&path)?;
+    let revision = before.as_deref().map(sha256_hex).unwrap_or_else(|| "missing".into());
+    Ok(Self { path, before, revision })
+  }
+
+  fn backup(&self, dir: &Path, kind: &str) -> Result<Option<String>, String> {
+    let Some(bytes) = &self.before else { return Ok(None); };
+    let base = ensure_dir(backups_dir(dir))?;
+    if linked(&fs::symlink_metadata(&base).map_err(|e| e.to_string())?) { return Err("备份目录不能是链接".into()); }
+    let name = format!("project-{}-{}-{}.{}", kind, Local::now().format("%Y%m%d-%H%M%S-%f"),
+      &self.revision[..8], if kind == "model" { "json" } else { "bak" });
+    let mut out = fs::File::create_new(base.join(&name)).map_err(|e| format!("创建备份失败: {}", e))?;
+    out.write_all(bytes).and_then(|_| out.sync_all()).map_err(|e| format!("备份失败: {}", e))?;
+    Ok(Some(name))
+  }
+
+  fn publish(&self, root: &Path, content: &str) -> Result<(), String> {
+    safe_target(root, &self.path)?;
+    ensure_dir(self.path.parent().ok_or("目标缺少父目录")?.to_path_buf())?;
+    if Self::inspect(root, self.path.clone())?.revision != self.revision { return Err("CONFLICT: 项目文件已变化，请重新预览".into()); }
+    atomic_write(&self.path, content)
+  }
+
+  fn rollback(&self, root: &Path, written: &str) -> Result<(), String> {
+    if Self::inspect(root, self.path.clone())?.revision != sha256_hex(written.as_bytes()) {
+      return Err("回滚前文件已变化，停止覆盖".into());
+    }
+    let Some(bytes) = &self.before else { return fs::remove_file(&self.path).map_err(|e| e.to_string()); };
+    // 原始文件未必是合法 UTF-8，逐字节恢复。
+    let tmp = self.path.with_extension(format!("{}.rollback", std::process::id()));
+    let mut out = fs::File::create_new(&tmp).map_err(|e| e.to_string())?;
+    let result = out.write_all(bytes).and_then(|_| out.sync_all());
+    drop(out);
+    result.and_then(|_| fs::rename(&tmp, &self.path)).map_err(|e| { let _ = fs::remove_file(tmp); e.to_string() })
+  }
+}
+
+struct Export {
+  root: PathBuf,
+  model: Destination,
+  environment: Option<Destination>,
+  profile: Value,
+  digest: String,
+}
+
+impl Export {
+  fn prepare(file: &Path, id: &str, project: &str) -> Result<Self, String> {
+    let (profile, digest) = load_profile_file(file, id)?;
+    let root = project_root(project)?;
+    let model = Destination::inspect(&root, export_target(&root)?)?;
+    let path = root.join(".devflow/environment.json");
+    if path.to_string_lossy().eq_ignore_ascii_case(&model.path.to_string_lossy()) { return Err("模型表与环境设置路径冲突".into()); }
+    let environment = profile.get("environment").map(|_| Destination::inspect(&root, path)).transpose()?;
+    Ok(Self { root, model, environment, profile, digest })
+  }
+
+  fn preview(&self, file: &Path) -> Value {
+    let mut result = json!({ "target": self.model.path, "exists": self.model.before.is_some(), "revision": self.model.revision,
+      "profile": summary(&self.profile, file, &self.digest) });
+    if let Some(env) = &self.environment {
+      result["environmentTarget"] = json!(env.path);
+      result["environmentExists"] = json!(env.before.is_some());
+      result["environmentRevision"] = json!(self.environment_revision(env));
+    }
+    result
+  }
+
+  // 同内容、同为缺失也可能指向不同项目，预览令牌须同时绑定两个目标。
+  fn environment_revision(&self, env: &Destination) -> String {
+    sha256_hex(format!("{}\n{}\n{}", self.model.path.display(), env.path.display(), env.revision).as_bytes())
+  }
+
+  fn write(&self, dir: &Path, revision: &str, environment_revision: Option<&str>, profile_revision: Option<&str>) -> Result<Value, String> {
+    let changed = "CONFLICT: 方案或项目文件已变化，请重新预览后再导出";
+    if profile_revision.is_some_and(|r| r != self.digest) || (self.environment.is_some() || !revision.is_empty()) && self.model.revision != revision {
+      return Err(changed.into());
+    }
+    if let Some(env) = &self.environment {
+      if profile_revision.is_none() || environment_revision != Some(self.environment_revision(env).as_str()) { return Err(changed.into()); }
+    } else if environment_revision.is_some() { return Err(changed.into()); }
+    let text = canonical_text(&self.profile["config"])?;
+    let environment_text = self.profile.get("environment").map(serde_json::to_string).transpose().map_err(|e| e.to_string())?;
+    let backup = self.model.backup(dir, "model")?;
+    let env_backup = self.environment.as_ref().map(|env| env.backup(dir, "environment")).transpose()?.flatten();
+    if export_target(&self.root)? != self.model.path { return Err(changed.into()); }
+    self.model.publish(&self.root, &text)?;
+    let mut result = json!({ "target": self.model.path, "revision": sha256_hex(text.as_bytes()), "backed_up": backup });
+    if let (Some(env), Some(content)) = (&self.environment, environment_text) {
+      if let Err(err) = env.publish(&self.root, &content) {
+        self.model.rollback(&self.root, &text).map_err(|rollback| format!("环境导出失败：{}；模型回滚失败：{}，请检查备份", err, rollback))?;
+        return Err(format!("环境导出失败，已回滚模型表：{}", err));
+      }
+      result["environmentTarget"] = json!(env.path);
+      result["environmentBackedUp"] = json!(env_backup);
+    }
+    Ok(result)
+  }
 }
 
 pub fn profile_export_preview(app: AppHandle, id: String, project: String) -> Result<Value, String> {
   let dir = data_dir(&app)?;
   migrate_hosts(&dir)?;
   let file = profile_path(&dir, &id)?;
-  let (profile, profile_revision) = load_profile_file(&file, &id)?;
-  let target = export_target(&project)?;
-  let revision = target_revision(&target)?;
-  Ok(json!({ "target": target, "exists": target.is_file(), "revision": revision, "profile": summary(&profile, &file, &profile_revision) }))
+  Ok(Export::prepare(&file, &id, &project)?.preview(&file))
 }
 
-pub fn profile_export_to_project(app: AppHandle, id: String, project: String, expected_revision: String, confirm: bool) -> Result<Value, String> {
+pub fn profile_export_to_project(app: AppHandle, id: String, project: String, expected_revision: String, confirm: bool,
+  environment_revision: Option<String>, profile_revision: Option<String>) -> Result<Value, String> {
   if !confirm { return Err("导出到项目需要明确确认目标路径与覆盖操作".into()); }
   let dir = data_dir(&app)?;
   migrate_hosts(&dir)?;
+  let _guard = PROFILE_WRITES.lock().map_err(|_| "方案写入锁异常")?;
+  let _lock = catalog_lock(&dir)?;
   let file = profile_path(&dir, &id)?;
-  let (profile, _) = load_profile_file(&file, &id)?;
-  let config = profile.get("config").ok_or("方案档案缺少 config")?;
-  validate_doc(config)?;
-  let target = export_target(&project)?;
-  let current = target_revision(&target)?;
-  if !expected_revision.is_empty() && current != expected_revision {
-    return Err("CONFLICT: 目标项目模型表已变化，请重新预览后再导出".into());
-  }
-  let mut backed_up = None;
-  if target.is_file() {
-    let base = ensure_dir(backups_dir(&dir))?;
-    let name = format!("project-{}-{}.json", Local::now().format("%Y%m%d-%H%M%S"), &current[..8.min(current.len())]);
-    fs::write(base.join(&name), fs::read(&target).map_err(|e| format!("读取目标模型表失败: {}", e))?).map_err(|e| format!("备份目标模型表失败: {}", e))?;
-    backed_up = Some(name);
-  }
-  if let Some(parent) = target.parent() { ensure_dir(parent.to_path_buf())?; }
-  let text = canonical_text(config)?;
-  atomic_write(&target, &text)?;
-  Ok(json!({ "target": target, "revision": sha256_hex(&fs::read(&target).map_err(|e| e.to_string())?), "backed_up": backed_up }))
+  Export::prepare(&file, &id, &project)?.write(&dir, &expected_revision, environment_revision.as_deref(), profile_revision.as_deref())
 }
 
 #[cfg(test)]
@@ -559,6 +716,91 @@ mod tests {
     })
   }
 
+  fn sample_env() -> Value {
+    json!({"version":1,"dsh":{"defaultEnabled":false,"maxRounds":10000,"maxActiveSubagents":1000,
+      "defaultMaxGoalRounds":1,"maxTasks":100000,"blockedAfterConsecutiveRounds":1},
+      "browser":{"version":1,"enabled":true,"defaultPreset":"phone",
+        "presets":[{"id":"phone","name":"手机","width":390,"height":844}],
+        "matrix":["phone"],"overrides":[{"scope":"scene","key":"browser_operation","preset":"phone"}]}})
+  }
+
+  #[test]
+  fn portable_environment_is_strict() {
+    use crate::service::environment_service::validate;
+    validate(&json!({"version":1})).unwrap();
+    validate(&sample_env()).unwrap();
+    for (pointer, value) in [
+      ("/dsh/defaultEnabled", json!(1)), ("/dsh/maxRounds", json!(10001)), ("/dsh/maxTasks", json!(0)),
+      ("/browser/matrix", json!(["phone", "phone"])), ("/browser/defaultPreset", json!("unknown")),
+      ("/browser/presets/0/width", json!(319)), ("/browser/presets/0/name", json!("../local")),
+      ("/browser/presets/0/name", json!("Api_Key")), ("/browser/overrides/0/scope", json!("project")),
+      ("/browser/overrides/0/key", json!("../other")), ("/browser/overrides/0/preset", json!("missing")),
+      ("/dsh", json!({"expected":{}})), ("/browser", Value::Null),
+    ] {
+      let mut env = sample_env();
+      *env.pointer_mut(pointer).unwrap() = value;
+      assert!(validate(&env).is_err(), "{}", pointer);
+    }
+    let mut env = sample_env();
+    env["browser"]["revision"] = json!("private");
+    assert!(validate(&env).is_err());
+    env["browser"]["revision"] = json!("中".repeat(12000));
+    assert!(validate(&env).unwrap_err().contains("32 KiB"));
+  }
+
+  #[test]
+  fn environment_export_conflicts_backups_and_rollback() {
+    let dir = std::env::temp_dir().join(format!("devflow-env-{}-{}", std::process::id(), Local::now().timestamp_nanos_opt().unwrap()));
+    let project = dir.join("target");
+    fs::create_dir_all(project.join(".devflow")).unwrap();
+    let file = profile_path(&dir, "demo").unwrap();
+    let mut profile = sample_profile();
+    profile["environment"] = sample_env();
+    let digest = store_profile(&file, &profile, Some("missing")).unwrap();
+    let model = project.join("model-routing.json");
+    let env = project.join(".devflow/environment.json");
+    fs::write(&model, b"original").unwrap();
+    fs::write(&env, b"before").unwrap();
+    let prepare = || Export::prepare(&file, "demo", project.to_str().unwrap());
+    let link = dir.join("alias");
+    fs::hard_link(&env, &link).unwrap();
+    assert!(prepare().is_err());
+    fs::remove_file(link).unwrap();
+    let preview = prepare().unwrap().preview(&file);
+    let model_rev = preview["revision"].as_str().unwrap();
+    let env_rev = preview["environmentRevision"].as_str();
+    let source_rev = Some(digest.as_str());
+    let write = || prepare().unwrap().write(&dir, model_rev, env_rev, source_rev);
+    assert!(prepare().unwrap().write(&dir, model_rev, None, source_rev).is_err());
+    assert!(prepare().unwrap().write(&dir, model_rev, env_rev, None).is_err());
+    assert!(prepare().unwrap().write(&dir, "", env_rev, source_rev).is_err());
+    fs::write(&env, b"changed").unwrap();
+    assert!(write().unwrap_err().starts_with("CONFLICT"));
+    fs::write(&env, b"before").unwrap();
+    let blocker = env.with_extension(format!("{}.tmp", std::process::id()));
+    fs::write(&blocker, b"occupied").unwrap();
+    assert!(write().unwrap_err().contains("已回滚"));
+    assert_eq!(fs::read(&model).unwrap(), b"original");
+    assert_eq!(fs::read(&env).unwrap(), b"before");
+    fs::remove_file(blocker).unwrap();
+    let result = write().unwrap();
+    let backup = |key: &str| fs::read(backups_dir(&dir).join(result[key].as_str().unwrap())).unwrap();
+    assert_eq!(backup("backed_up"), b"original");
+    assert_eq!(backup("environmentBackedUp"), b"before");
+    assert_eq!(crate::repo::read_json(&env).unwrap(), sample_env());
+    assert_eq!(crate::repo::read_json(&model).unwrap(), profile["config"]);
+    store_profile(&file, &sample_profile(), source_rev).unwrap();
+    assert!(write().unwrap_err().starts_with("CONFLICT"));
+    fs::write(&env, b"unchanged").unwrap();
+    prepare().unwrap().write(&dir, "", None, None).unwrap();
+    assert_eq!(fs::read(&env).unwrap(), b"unchanged");
+    let invalid = json!({"version":1,"token":"denied"});
+    profile["environment"] = invalid;
+    fs::write(&file, profile.to_string()).unwrap();
+    assert!(load_profile_file(&file, "demo").is_err());
+    fs::remove_dir_all(dir).unwrap();
+  }
+
   #[test]
   fn versions_require_matching_revision_and_scope() {
     let dir = std::env::temp_dir().join(format!("devflow-versions-{}-{}", std::process::id(), Local::now().timestamp_nanos_opt().unwrap()));
@@ -567,6 +809,7 @@ mod tests {
     fs::write(dir.join("catalog.json"), catalog.to_string()).unwrap();
     let mut profile = sample_profile();
     profile["states"] = json!(["ready"]);
+    profile["environment"] = sample_env();
     assert!(create_version(&dir, "missing", "app", profile.clone()).is_err());
     assert!(create_version(&dir, "pc", "missing", profile.clone()).is_err());
     let first = create_version(&dir, "pc", "app", profile.clone()).unwrap();
@@ -582,7 +825,15 @@ mod tests {
     }
     assert_eq!(create_version(&dir, "pc", "app", profile.clone()).unwrap()["profile"]["id"], format!("{}0002", prefix));
     assert_eq!(load_profile_file(&path, id).unwrap(), original);
+    assert_eq!(first["profile"]["hasBrowser"], true);
+    assert_eq!(first["profile"]["hasDsh"], true);
+    assert_eq!(original.0["environment"], sample_env());
+    let mut legacy = original.0.clone();
+    legacy.as_object_mut().unwrap().remove("environment");
+    save_existing_or_new(&path, legacy, Some(&original.1)).unwrap();
+    assert_eq!(load_profile_file(&path, id).unwrap(), original);
     let mut updated = original.0.clone();
+    updated["environment"]["dsh"]["maxRounds"] = json!(12);
     updated["name"] = json!("已修改");
     assert!(store_profile(&path, &updated, None).is_err());
     assert!(store_profile(&path, &updated, Some("missing")).is_err());

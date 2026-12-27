@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { ExecutionCenter } from '@/types/execution';
-import type { Catalog, CatalogItem, CatalogKind, ConfigState, DshEnvChange, DshSettings, ProfileEntry, ProfileSummary, ModelConfig, ProjectSettings, TemplatePreview } from '@/types/config';
+import type { Catalog, CatalogItem, CatalogKind, ConfigState, DshEnvChange, DshSettings, ProfileEntry, ProfileSummary, PortableEnvironment, ModelConfig, ProjectSettings, TemplatePreview } from '@/types/config';
 
 let baseUrl = '';
 let token = '';
@@ -73,7 +73,7 @@ export const configApi = {
   browserSettings: () => request<BrowserSettingsState>('GET', '/api/browser-settings'),
   saveBrowserSettings: (revision: string, settings: BrowserSettings) =>
     request<BrowserSettingsState>('PUT', '/api/browser-settings', { revision, settings }),
-  executionCenter: () => request<ExecutionCenter>('GET', '/api/execution-center'),
+  executionCenter: (scope='@local') => request<ExecutionCenter & {boundProject?:string}>('GET','/api/execution-center?scope='+encodeURIComponent(scope)),
   health: () => request<{ status: string; revision: string }>('GET', '/health'),
   load: () => request<ConfigState>('GET', '/api/config'),
   save: (doc: ModelConfig, revision: string) => request<ConfigState>('PUT', '/api/config', { doc, revision }),
@@ -116,17 +116,17 @@ export const profileApi = {
     return request<{ directory: string; profiles: ProfileSummary[]; hosts: string[]; projects: string[]; states: string[] }>('GET', '/api/profiles' + (text ? '?' + text : ''));
   },
   get: (id: string) => request<{ profile: ProfileEntry; file: string; revision: string }>('POST', '/api/profiles/get', { name: id }),
-  save: (id: string, name: string, description: string, hosts: string[], projects: string[], states: string[], config?: ModelConfig, revision?: string) =>
-    request<{ profile: ProfileSummary }>('PUT', '/api/profiles/save', { id, name, description, hosts, projects, states, config, revision }),
-  version: (host:string,project:string,name:string,description:string,states:string[],config:ModelConfig) =>
-    request<{ profile: ProfileSummary }>('PUT', '/api/profiles/save', { id:'version',name,description,hosts:[host],projects:[project],states,config,revision:'missing',versionHost:host,versionProject:project }),
+  save: (id: string, name: string, description: string, hosts: string[], projects: string[], states: string[], config?: ModelConfig, revision?: string, environment?: PortableEnvironment) =>
+    request<{ profile: ProfileSummary }>('PUT', '/api/profiles/save', { id, name, description, hosts, projects, states, config, revision, environment }),
+  version: (host:string,project:string,name:string,description:string,states:string[],config:ModelConfig,environment?:PortableEnvironment) =>
+    request<{ profile: ProfileSummary }>('PUT', '/api/profiles/save', { id:'version',name,description,hosts:[host],projects:[project],states,config,revision:'missing',versionHost:host,versionProject:project, environment }),
   updateMeta: (id: string, name: string, description: string, hosts: string[], projects: string[], states: string[]) =>
     request<{ profile: ProfileSummary }>('PUT', '/api/profiles/meta', { id, name, description, hosts, projects, states }),
   apply: (id: string, revision: string) =>
     request<ConfigState>('POST', '/api/profiles/apply', { id, revision }),
   remove: (id: string) => request<{ ok: boolean }>('POST', '/api/profiles/delete', { name: id }),
   exportPreview: (id: string, project: string) =>
-    request<{ target: string; exists: boolean; revision: string; profile: ProfileSummary }>('POST', '/api/profiles/export-preview', { id, project }),
-  exportToProject: (id: string, project: string, revision: string, confirm: boolean) =>
-    request<{ target: string; revision: string; backed_up: string | null }>('POST', '/api/profiles/export-to-project', { id, project, revision, confirm })
+    request<{ target: string; exists: boolean; revision: string; profile: ProfileSummary; environmentTarget?:string; environmentExists?:boolean; environmentRevision?:string }>('POST', '/api/profiles/export-preview', { id, project }),
+  exportToProject: (id: string, project: string, revision: string, confirm: boolean, environmentRevision?:string,profileRevision?:string) =>
+    request<{ target: string; revision: string; backed_up: string | null }>('POST', '/api/profiles/export-to-project', { id, project, revision, confirm, environmentRevision,profileRevision })
 };

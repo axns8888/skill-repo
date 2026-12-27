@@ -1,19 +1,26 @@
 <script setup lang="ts">
 import { useLocalDraft } from '@/lib/local-draft';
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
+import { configApi } from '@/api/client';
+import { dshFields } from '@/lib/portable-settings.js';
 import { useConfigStore } from '@/stores/config';
 import type { DshSettingRow, DshSettings } from '@/types/config';
 
 const store = useConfigStore();
-const settings = computed(() => store.dshSettings);
+const settings = computed(() => store.portableDraft ? null : store.dshSettings);
 const expected = reactive<Record<string, number | boolean | undefined | null>>({});
 const checking = ref(false);
 const loading = ref(false);
 const preview = ref(false);
 const expanded = ref(false);
 const locked = computed(() => store.busy || checking.value || loading.value);
-const rows = computed(() => settings.value?.rows ?? []);
-const modified = (row: DshSettingRow) => (expected[row.key] ?? null) !== row.expected;
+type Field = Pick<DshSettingRow, 'key' | 'label' | 'type' | 'category' | 'hint' | 'min' | 'max' | 'default'>;
+type Row = Field & Partial<DshSettingRow>;
+const rows = computed<Row[]>(() => {
+  if (!store.portableDraft) return settings.value?.rows ?? [];
+  return dshFields.map((field: Field) => ({ ...field, expected: store.environment.dsh?.[field.key] ?? null }));
+});
+const modified = (row: Row) => (expected[row.key] ?? null) !== row.expected;
 const dirty = computed(() => rows.value.some(modified));
 const differences = computed(() => rows.value.filter(row => row.status === 'different').length);
 const labels = { matched: '一致', different: '有差异', unset_expected: '未设置' };
@@ -21,19 +28,39 @@ const format = (value: number | boolean) => typeof value === 'boolean' ? (value 
 function reset() {
   for (const row of rows.value) expected[row.key] = row.expected ?? undefined;
 }
-watch(settings, () => { preview.value = false; reset(); }, { immediate: true, flush: 'sync' });
+function fillDefaults() {
+  for (const row of rows.value) expected[row.key] = row.default;
+}
+function clearExpected() {
+  for (const row of rows.value) expected[row.key] = undefined;
+}
+watch(rows, () => { preview.value = false; reset(); }, { immediate: true, flush: 'sync' });
 async function load() {
   loading.value = true;
   try { await store.reloadDshSettings(); } finally { loading.value = false; }
 }
-onMounted(() => { if (!settings.value) load(); });
+watch(() => store.portableDraft, scope => { if (!scope && !settings.value) void load(); }, { immediate: true });
+async function importExpected() {
+  const scope = store.portableDraft, version = store.versionId;
+  loading.value = true;
+  try {
+    const local = await configApi.dshSettings();
+    if (scope !== store.portableDraft || version !== store.versionId) return;
+    const values = new Map(local.rows.map(row => [row.key, row.expected]));
+    if (!rows.value.some(row => values.get(row.key) != null)) return store.toast('本机暂无明确的期望值。', 'warning');
+    for (const row of rows.value) expected[row.key] = values.get(row.key) ?? undefined;
+  } catch { store.toast('无法读取本机期望值，仍可手动编辑。', 'warning'); }
+  finally { loading.value = false; }
+}
 async function save() {
   const payload: Record<string, number | boolean> = {};
   for (const row of rows.value) {
     const value = expected[row.key];
     if (value != null) payload[row.key] = value;
   }
-  await store.saveDshSettings(payload);
+  if (!store.portableDraft) return store.saveDshSettings(payload);
+  try { store.setEnvironmentPart('dsh', Object.keys(payload).length ? payload : undefined); }
+  catch (e) { store.toast((e as Error).message, 'error'); }
 }
 async function check() {
   if (locked.value || dirty.value) return;
@@ -50,7 +77,7 @@ async function apply() {
   checking.value = true;
   let latest: DshSettings | null;
   try { latest = await store.checkDshEnv(); } finally { checking.value = false; }
-  if (!latest) return;
+  if (!latest || store.portableDraft) return;
   if (before.revision !== latest.revision || before.desiredRevision !== latest.desiredRevision) {
     store.toast('配置已变化，请重新核对差异后确认。', 'warning');
     preview.value = true;
@@ -65,24 +92,33 @@ useLocalDraft(dirty, { name: '参数设置', save: () => { if (!locked.value) re
 <template>
   <div class="df-page dsh-page">
     <header class="df-heading">
-      <div><h1>DSH 参数设置</h1><p>保存期望值不会修改本机配置。检测差异并确认后，才会备份并应用。</p></div>
-      <div v-if="settings" class="df-actions">
+      <div><h1>DSH 参数设置</h1><p v-if="store.portableDraft">仅将明确的期望值写入方案，清空后不再携带。应用后请保存方案或部署到项目。</p><p v-else>保存期望值不会修改本机配置。检测差异并确认后，才会备份并应用。</p></div>
+      <div v-if="store.portableDraft" class="df-actions">
+        <el-button v-if="dirty" :disabled="locked" @click="reset">撤销编辑</el-button>
+        <el-button :disabled="locked || dirty" @click="importExpected">引用本机期望值</el-button>
+        <el-button :disabled="locked || dirty" @click="fillDefaults">填入默认值</el-button>
+        <el-button :disabled="locked || !rows.some(row => expected[row.key] != null)" @click="clearExpected">全部清空</el-button>
+        <el-button type="primary" icon="Check" :disabled="locked || !dirty" @click="save">应用到草稿</el-button>
+      </div>
+      <div v-else-if="settings" class="df-actions">
         <el-button v-if="dirty" :disabled="locked" @click="reset">撤销编辑</el-button>
         <el-button icon="Check" :type="dirty ? 'primary' : 'default'" :disabled="locked" @click="save">保存期望值</el-button>
         <el-button icon="Search" :type="dirty ? 'default' : 'primary'" :disabled="locked || dirty" :loading="checking" @click="check">检测差异</el-button>
       </div>
     </header>
-    <template v-if="settings">
+    <template v-if="store.portableDraft || settings">
+      <template v-if="settings">
       <el-alert v-for="warning in settings.warnings" :key="warning" :title="warning" type="warning" show-icon :closable="false" />
       <el-alert v-if="settings.backupFile" type="success" show-icon :closable="false" title="已备份并复检，请重启 DSH 使配置生效。" :description="settings.backupFile" />
+      </template>
       <section class="df-panel comparison">
-        <div class="comparison-head">
+        <div v-if="settings" class="comparison-head">
           <h2>本机参数对照</h2>
           <span role="status" class="summary">{{ dirty ? '有未保存的编辑，请先保存或撤销' : '共 ' + rows.length + ' 项 · ' + differences + ' 项差异' }}</span>
           <el-button text icon="Setting" :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? '隐藏' : '显示' }}配置键</el-button>
         </div>
         <table>
-          <thead><tr><th scope="col">参数与说明</th><th scope="col">当前值</th><th scope="col">期望值</th><th scope="col">状态</th></tr></thead>
+          <thead><tr><th scope="col">参数与说明</th><th scope="col">{{ store.portableDraft ? '默认值' : '当前值' }}</th><th scope="col">期望值</th><th scope="col">状态</th></tr></thead>
           <tbody>
             <tr v-for="row in rows" :key="row.key" :class="{ edited: modified(row) }">
               <th scope="row">
@@ -90,9 +126,10 @@ useLocalDraft(dirty, { name: '参数设置', save: () => { if (!locked.value) re
                 <small>{{ row.hint }}</small>
                 <code v-if="expanded">{{ row.component }} · {{ row.configKey }}</code>
               </th>
-              <td><strong>{{ format(row.current) }}</strong><small v-if="row.configured === null">默认值</small></td>
+              <td v-if="store.portableDraft">{{ format(row.default) }}</td>
+              <td v-else><strong>{{ format(row.current) }}</strong><small v-if="row.configured === null">默认值</small></td>
               <td>
-                <el-select v-if="row.type === 'boolean'" v-model="expected[row.key]" :aria-label="row.label + '期望值'"
+                <el-select v-if="row.type === 'boolean'" :model-value="expected[row.key]" @update:model-value="expected[row.key] = typeof $event === 'boolean' ? $event : undefined" :aria-label="row.label + '期望值'"
                   :disabled="locked" clearable placeholder="未设置">
                   <el-option label="开启" :value="true" /><el-option label="关闭" :value="false" />
                 </el-select>
@@ -100,18 +137,19 @@ useLocalDraft(dirty, { name: '参数设置', save: () => { if (!locked.value) re
                   :disabled="locked" :min="row.min ?? 1" :max="row.max ?? 10000" :precision="0" :step="1"
                   controls-position="right" placeholder="未设置" @update:model-value="expected[row.key] = $event" />
               </td>
-              <td><el-tag v-if="modified(row)" type="primary">待保存</el-tag>
+              <td><el-tag v-if="modified(row)" type="primary">{{ store.portableDraft ? '待应用' : '待保存' }}</el-tag>
+                <el-tag v-else-if="store.portableDraft" :type="row.expected == null ? 'info' : 'success'">{{ row.expected == null ? '未设置' : '已纳入' }}</el-tag>
                 <el-tag v-else :type="row.status === 'matched' ? 'success' : row.status === 'different' ? 'warning' : 'info'">{{ labels[row.status] }}</el-tag>
               </td>
             </tr>
           </tbody>
         </table>
-        <p class="footnote">清空期望值后，该项不再参与同步。已有目标的轮次上限需单独编辑。</p>
+        <p v-if="settings" class="footnote">清空期望值后，该项不再参与同步。已有目标的轮次上限需单独编辑。</p>
       </section>
-      <details class="df-panel paths"><summary>配置文件位置</summary>
+      <details v-if="settings" class="df-panel paths"><summary>配置文件位置</summary>
         <dl><dt>本机配置</dt><dd>{{ settings.patchFile }}</dd><dt>期望值</dt><dd>{{ settings.desiredFile }}</dd></dl>
       </details>
-      <el-dialog v-model="preview" title="差异预览" width="min(540px, 90vw)" :close-on-click-modal="false"
+      <el-dialog v-if="settings" v-model="preview" title="差异预览" width="min(540px, 90vw)" :close-on-click-modal="false"
         :show-close="!checking" :close-on-press-escape="!checking" append-to-body>
         <div class="preview-body">
           <template v-if="settings.changes?.length">

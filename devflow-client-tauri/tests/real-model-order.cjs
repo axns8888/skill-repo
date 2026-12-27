@@ -1,0 +1,42 @@
+'use strict';
+// Explicit cost-bearing acceptance only; never part of normal test discovery.
+const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
+const [folder,config,consent]=process.argv.slice(2);
+if(consent!=='--confirm-one-call') throw Error('必须明确同意一次原生模型调用');
+const bundle=fs.realpathSync(folder);
+const prepared=cp.execFileSync(process.execPath,[path.join(__dirname,'real-project-flow.mjs'),bundle,'--prepare-only','--model-file',path.resolve(config)],{encoding:'utf8',windowsHide:true});
+const data=JSON.parse(prepared); const {project,cwd,node,runner,taskId,recordDir,runnerSha256}=data;
+const home=path.dirname(project), env={...process.env,DEVFLOW_DEPLOY_HOME:data.deployHome,GIT_CONFIG_GLOBAL:path.join(home,'empty.gitconfig'),GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_COUNT:'1',GIT_CONFIG_KEY_0:'core.hooksPath',GIT_CONFIG_VALUE_0:path.join(home,'no-hooks')};
+const exec=(file,args,input)=>JSON.parse(cp.execFileSync(node,[file,...args],{cwd:home,encoding:'utf8',timeout:60000,windowsHide:true,env,input}));
+const run=(op,...args)=>exec(runner,[op,'--project',project,'--id',taskId,...args]);
+const report=()=>exec(path.join(bundle,'scripts/deploy.cjs'),[],JSON.stringify({project,taskId,action:'verifyProject'}));
+const read=file=>JSON.parse(fs.readFileSync(file,'utf8'));
+const routing=report(),p2=routing.routes.find(row=>row.stage==='P2');
+assert.equal(routing.state,'loaded');assert.equal(routing.task.status,'ready');assert.equal(p2.executor,'dsh');
+const {challenge,lines}=read(path.join(cwd,'order.json'));assert.deepEqual(lines,[{count:3,cents:175},{count:2,cents:49}]);
+const {orderProbe}=require(path.join(bundle,'scripts/lib/smoke.cjs'));
+async function main(){
+  const before=run('brief');assert.equal(before.decision.team,null);assert.deepEqual(before.decision.model,{executor:p2.executor,provider:p2.provider,model:p2.model,reasoning:p2.reasoning});
+  const {request}=run('claim','--executor',p2.executor,'--provider',p2.provider,'--model',p2.model,'--reasoning',p2.reasoning);
+  assert.equal(request.cwd,cwd);assert.equal(request.stage,'P2');assert.equal(request.runner_contract.runner_sha256,runnerSha256);
+  const identity=['--owner',request.owner,'--dispatch',request.dispatch_id,'--runner-sha256',runnerSha256];
+  let proof;const result=await orderProbe({action:'smoke',project,configHash:routing.configHash,stage:'P2',confirm:true},routing,challenge,value=>{proof=value});
+  if(result.status!=='verified'||!proof)throw Error(result.evidence);
+  assert.deepEqual(proof.route,before.decision.model);
+  const answer=JSON.parse(proof.reply);assert.deepEqual(answer,{challenge,units:5,cents:623});
+  const {route,sessionId}=proof; const sessionHash=createHash('sha256').update(sessionId).digest('hex');
+  const receiptPath=path.join(home,'verified-order.json');
+  const receipt={requestVerified:true,route,taskId,challenge,sessionHash,at:result.time,answer};
+  fs.writeFileSync(receiptPath,JSON.stringify(receipt),{flag:'wx'});
+  const takeover=run('takeover',...identity,'--session-id',sessionId,'--cwd',cwd,'--effective-route',JSON.stringify(route));
+  assert.equal(takeover.work_permitted,true);
+  const running=report();assert.equal(running.task.status,'running');assert(running.task.effective.includes(route.model));
+  fs.writeFileSync(path.join(cwd,'result.json'),JSON.stringify(answer)+'\n',{flag:'wx'});
+  fs.writeFileSync(path.join(recordDir,'calculation.json'),JSON.stringify(receipt)+'\n',{flag:'wx'});
+  const complete=run('complete',...identity,'--handoff','--evidence','calculation.json');
+  assert.equal(complete.receipt.session_id,sessionId);assert.equal(complete.receipt.route_status,'route_verified');assert.equal(complete.receipt.runner_contract_status,'verified');
+  const completed=report();assert.equal(completed.task.status,'completed');assert(completed.task.effective.includes(route.model));
+  const final={...receipt,program:data.version,task:completed.task,stage:'P2',outcome:complete.receipt.outcome,runnerContract:complete.receipt.runner_contract_status,routeStatus:complete.receipt.route_status,configHash:routing.configHash};
+  fs.writeFileSync(path.join(home,'verified-complete.json'),JSON.stringify(final,null,2),{flag:'wx'});console.log(JSON.stringify(final));
+}
+console.log('独立工单目录',home);main().catch(e=>{console.error(String(e.message).slice(0,310));process.exitCode=1});

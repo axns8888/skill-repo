@@ -1,5 +1,7 @@
+mod bindings;
 pub mod domain;
 pub mod http;
+mod portable;
 pub mod repo;
 pub mod service;
 
@@ -17,6 +19,34 @@ pub struct RuntimeState {
 
 #[tauri::command]
 fn service_info(state: tauri::State<'_, RuntimeState>) -> RuntimeState { state.inner().clone() }
+
+#[tauri::command]
+async fn pick_project(app: AppHandle) -> Result<Option<String>, String> {
+  use tauri_plugin_dialog::DialogExt;
+  let (tx, rx) = tokio::sync::oneshot::channel();
+  app.dialog().file().set_title("选择项目根目录").pick_folder(move |folder| {
+    let _ = tx.send(folder);
+  });
+  rx.await.map_err(|_| "无法选择项目目录")?.map(|folder| {
+    let path = folder.into_path().map_err(|_| "请选择本机目录")?;
+    path.into_os_string().into_string().map_err(|_| "项目目录编码无效".to_owned())
+  }).transpose()
+}
+
+#[tauri::command]
+async fn project_deployment(app: AppHandle, payload: Value) -> Result<Value, String> {
+  portable::deploy(&app, payload).await
+}
+
+#[tauri::command]
+fn bind_project_directory(app: AppHandle, scope: String, project: Option<String>) -> Result<Option<String>, String> {
+  bindings::bind(&app, &scope, project)
+}
+
+#[tauri::command]
+fn bound_project_directory(app: AppHandle, scope: String) -> Result<Option<String>, String> {
+  bindings::bound(&app, &scope)
+}
 
 #[tauri::command]
 fn profile_location(app: AppHandle, id: Option<String>, action: String) -> Result<(), String> {
@@ -73,7 +103,8 @@ pub fn run() {
     .invoke_handler(tauri::generate_handler![
       service_info, config_load, config_save, config_import, config_export, config_validate,
       config_reset_baseline, config_restore_backup, config_live_snapshot,
-      project_load, project_save, template_preview, template_apply, template_record, profile_location
+      project_load, project_save, template_preview, template_apply, template_record, profile_location,
+      pick_project, project_deployment, bind_project_directory, bound_project_directory
     ])
     .build(context)
     .expect("build tauri app");

@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { catalogApi, configApi, profileApi, ApiError } from '@/api/client';
 import { validate as validateDoc } from '@/lib/config-engine';
-import type { Catalog, CatalogKind, ConfigState, DshSettings, ProfileSummary, ModelConfig, TemplatePreview } from '@/types/config';
+import type { Catalog, CatalogKind, ConfigState, DshSettings, ProfileSummary, PortableEnvironment, ModelConfig, TemplatePreview } from '@/types/config';
 
 export const useConfigStore = defineStore('config', () => {
   const state = ref<ConfigState | null>(null);
@@ -14,6 +14,29 @@ export const useConfigStore = defineStore('config', () => {
   type Scope = {host:string;project:string};
   const scope = ref<Scope|null>(null);
   const versionId = ref(''), versionRevision = ref('');
+  const projectOrigin = ref<{project:string; projectRevision:string} | null>(null);
+  const portableDraft = computed(()=>!!scope.value || !!projectOrigin.value);
+  const scopeId = computed(()=>scope.value ? `${scope.value.host}+${scope.value.project}` : '@local');
+  function importProjectDraft(config:ModelConfig, env:PortableEnvironment|undefined, project:string, projectRevision:string) {
+    if (busy.value || !project || !/^[a-f0-9]{64}$/.test(projectRevision)) throw Error('项目读取已失效，请刷新');
+    validateDoc(config);
+    const snapshot=JSON.parse(JSON.stringify({config,env:env??{version:1}}));
+    doc.value=snapshot.config; environment.value=snapshot.env;
+    versionId.value=''; versionRevision.value=''; conflict.value=false; dirty.value=true;
+    projectOrigin.value={project,projectRevision};
+  }
+  function acknowledgeProject(project:string, projectRevision:string) {
+    if (projectOrigin.value?.project!==project || !/^[a-f0-9]{64}$/.test(projectRevision)) return;
+    projectOrigin.value={project,projectRevision}; dirty.value=false;
+  }
+  const environment=ref<PortableEnvironment>({version:1});
+  function setEnvironmentPart<K extends "dsh"|"browser">(key:K, value?:PortableEnvironment[K]) {
+    if (!portableDraft.value || busy.value) throw Error('请在版本或项目工作区编辑，或等待操作完成');
+    const next={...environment.value};
+    if (value===undefined) delete next[key]; else next[key]=JSON.parse(JSON.stringify(value));
+    if (new TextEncoder().encode(JSON.stringify(next)).length>32768) throw Error('环境设置超过32 KiB');
+    environment.value=next; dirty.value=true;
+  }
   const scopeKey = 'devflow.scope.v1';
   const profileDir = ref('');
   const profiles = ref<ProfileSummary[]>([]);
@@ -31,6 +54,7 @@ export const useConfigStore = defineStore('config', () => {
   const presets = computed(() => doc.value ? Object.entries(doc.value.presets) : []);
 
   function applyState(next: ConfigState) {
+    projectOrigin.value=null;
     state.value = next;
     doc.value = next.doc;
     revision.value = next.revision;
@@ -43,17 +67,17 @@ export const useConfigStore = defineStore('config', () => {
     busy.value = true;
     try {
       const local = await configApi.load();
-      let snapshot = local.doc, id = '', digest = '';
+      let snapshot = local.doc, id = '', digest = '', env:PortableEnvironment={version:1};
       if (next) {
         if (!catalog.value.hosts.some(h=>h.id===next.host) || !catalog.value.projects.some(p=>p.id===next.project)) throw Error('请先建立主机与项目档案');
         const list = await profileApi.list();
         const prefix = next.host + '+' + next.project + '+';
         const ids = list.profiles.map(p=>p.id).filter(k=>k.startsWith(prefix) && /^\d{8}\+\d{4}$/.test(k.slice(prefix.length))).sort();
         id = ids.at(-1) || '';
-        if (id) { const item = await profileApi.get(id); snapshot = item.profile.config; digest = item.revision; validateDoc(snapshot); }
+        if (id) { const item = await profileApi.get(id); snapshot = item.profile.config; env=item.profile.environment ?? {version:1}; digest = item.revision; validateDoc(snapshot); }
         profiles.value = list.profiles; profileDir.value = list.directory;
       }
-      applyState(local); doc.value = snapshot; versionId.value = id; versionRevision.value = digest;
+      applyState(local); environment.value=env; doc.value = snapshot; versionId.value = id; versionRevision.value = digest;
       scope.value = next ? {...next} : null;
       try { if(next) localStorage.setItem(scopeKey,JSON.stringify(next)); else localStorage.removeItem(scopeKey); }
       catch { toast('当前切换已生效，但无法记住选择', 'warning'); }
@@ -68,15 +92,18 @@ export const useConfigStore = defineStore('config', () => {
   function selectVersion(row:ProfileSummary, model:ModelConfig) {
     if (!scope.value || !row.id.startsWith(scope.value.host+'+'+scope.value.project+'+')) throw Error('版本与当前主机和项目不匹配');
     validateDoc(model); doc.value = model; dirty.value = false; conflict.value = false;
+    if (row.environment) environment.value=JSON.parse(JSON.stringify(row.environment));
     versionId.value = row.id; versionRevision.value = row.revision || '';
   }
-  function loadAsNew(model:ModelConfig) {
+  function loadAsNew(model:ModelConfig,env?:PortableEnvironment) {
+    projectOrigin.value=null;
+    environment.value=env ?? {version:1};
     validateDoc(model);versionId.value='';versionRevision.value='';replaceDraft(model);
   }
   async function openVersion(id:string) {
     if (busy.value) throw Error('正在操作，请稍后再试');
     busy.value=true;
-    try {const {profile,revision:hash} = await profileApi.get(id); selectVersion({...profile,revision:hash},profile.config);}
+    try {const {profile,revision:hash} = await profileApi.get(id); selectVersion({...profile,environment:profile.environment??{version:1},revision:hash},profile.config);projectOrigin.value=null;}
     finally {busy.value=false;}
   }
   async function overwriteVersion(model:ModelConfig,id:string,hash:string,name?:string,description?:string,states?:string[]) {
@@ -87,7 +114,7 @@ export const useConfigStore = defineStore('config', () => {
       const result=await profileApi.get(id);
       if (hash!==result.revision) throw Error('此文件已被其他窗口修改，请另存为新版本，或重新载入后再编辑');
       const old=result.profile;
-      const saved=await profileApi.save(id,name??old.name,description??old.description,[range.host],[range.project],states??old.states,model,hash);
+      const saved=await profileApi.save(id,name??old.name,description??old.description,[range.host],[range.project],states??old.states,model,hash,environment.value);
       await loadProfiles();return saved.profile;
     } finally { busy.value=false; }
   }
@@ -96,7 +123,7 @@ export const useConfigStore = defineStore('config', () => {
     if (!range || busy.value) throw Error('请先选择主机和项目，或等待操作完成');
     validateDoc(model); busy.value = true;
     try {
-      const result = await profileApi.version(range.host,range.project,name || `${range.host} · ${range.project}`.slice(0,96),description,states,model);
+      const result = await profileApi.version(range.host,range.project,name || `${range.host} · ${range.project}`.slice(0,96),description,states,model,environment.value);
       await loadProfiles();
       return result.profile;
     } finally { busy.value = false; }
@@ -134,6 +161,7 @@ export const useConfigStore = defineStore('config', () => {
   }
   async function save(force = false, overwrite = false) {
     if (busy.value || conflict.value || !doc.value || (!dirty.value && !force)) return;
+    if (projectOrigin.value && !scope.value) return toast('请在项目接入页应用，或另存为方案','warning');
     if (scope.value) {
       try {
         const snapshot=doc.value; const created=overwrite ? await overwriteVersion(snapshot,versionId.value,versionRevision.value) : await saveVersion(snapshot);
@@ -148,7 +176,7 @@ export const useConfigStore = defineStore('config', () => {
     finally { busy.value = false; }
   }
   async function saveProject(settings: Record<string, unknown>) {
-    if (scope.value) return toast('项目档案模式不写本机开发设置，请返回本机工作副本。','warning');
+    if (portableDraft.value) return toast('项目草稿不写本机开发设置，请前往项目接入。','warning');
     if (!doc.value) return;
     busy.value = true;
     try { await acceptSaved(await configApi.saveProject(settings, revision.value, doc.value), '开发配置与模型已保存到本机副本，未部署到项目'); }
@@ -248,29 +276,29 @@ export const useConfigStore = defineStore('config', () => {
     try { catalog.value = (await catalogApi.remove(kind, id)).catalog; await loadProfiles(); toast('已删除基础档案 ' + id, 'success'); }
     catch (e) { toast('删除基础档案失败：' + (e as Error).message, 'error'); }
   }
-  async function exportToProject(id: string, project: string, expectedRevision: string) {
+  async function exportToProject(id: string, project: string, expectedRevision: string,environmentRevision?:string,profileRevision?:string) {
     try {
-      const result = await profileApi.exportToProject(id, project, expectedRevision, true);
+      const result = await profileApi.exportToProject(id, project, expectedRevision, true,environmentRevision,profileRevision);
       toast('已导出到项目模型表：' + result.target + (result.backed_up ? '（旧表已备份）' : ''), 'success');
       return true;
     } catch (e) { toast('导出到项目失败：' + (e as Error).message, 'error'); return false; }
   }
   async function importProfileFile(file: File) {
     try {
-      if (file.size > 128 * 1024) throw Error('配置方案超过128 KiB');
+      if (file.size > 192 * 1024) throw Error('配置方案超过192 KiB');
       const profile = JSON.parse(await file.text());
       const id = String(profile?.id ?? ''), name = String(profile?.name ?? ''), description = String(profile?.description ?? '');
       const hosts = Array.isArray(profile?.hosts) ? profile.hosts.map((v: unknown) => String(v ?? '').trim()).filter(Boolean) : [];
       if (!/^[a-z][a-z0-9_-]{0,63}$/.test(id) || !name.trim() || !profile?.config) throw Error('配置方案缺少有效的编号、名称或配置');
       const projects = Array.isArray(profile?.projects) ? profile.projects.map((v: unknown) => String(v ?? '').trim()).filter(Boolean) : [];
       const states = Array.isArray(profile?.states) ? profile.states.map((v: unknown) => String(v ?? '').trim()).filter(Boolean) : [];
-      await profileApi.save(id, name.trim(), description, hosts, projects, states, profile.config);
+      await profileApi.save(id, name.trim(), description, hosts, projects, states, profile.config, undefined, profile.environment);
       await loadProfiles();
       toast('已导入配置方案 ' + name + '（' + id + '），点「套用」即可启用', 'success');
     } catch (e) { toast('导入配置方案失败：' + (e as Error).message, 'error'); }
   }
   function applyLive(next: ConfigState) { applyState(next); }
-  return { scope,loadAsNew,versionId,versionRevision,selectVersion,openVersion,overwriteVersion,switchScope,restoreScope,saveVersion,state, doc, revision, dirty, conflict, busy, status, toast, activePreset, models, scenarios, presets, profileDir, profiles, knownHosts, knownProjects, knownStates, catalog, dshSettings, loadProfiles, loadCatalog, saveCatalogItem, deleteCatalogItem, applyLive,
+  return { projectOrigin,portableDraft,scopeId,importProjectDraft,acknowledgeProject,environment,setEnvironmentPart,scope,loadAsNew,versionId,versionRevision,selectVersion,openVersion,overwriteVersion,switchScope,restoreScope,saveVersion,state, doc, revision, dirty, conflict, busy, status, toast, activePreset, models, scenarios, presets, profileDir, profiles, knownHosts, knownProjects, knownStates, catalog, dshSettings, loadProfiles, loadCatalog, saveCatalogItem, deleteCatalogItem, applyLive,
     load, mutate, replaceDraft, save, saveProject, reloadDshSettings, saveDshSettings, checkDshEnv, applyDshEnv, templatePreview, templateApply, templateRecord, restoreBackup, resetBaseline, liveSnapshot,
     updateProfileMeta, applyProfile, deleteProfile, exportProfile, exportToProject, importProfileFile };
 });

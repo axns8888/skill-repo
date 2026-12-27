@@ -1,6 +1,7 @@
 pub mod browser_service;
 pub mod config_service;
 pub mod dsh_service;
+pub(crate) mod environment_service;
 pub mod execution_service;
 pub mod catalog_service;
 pub mod profile_service;

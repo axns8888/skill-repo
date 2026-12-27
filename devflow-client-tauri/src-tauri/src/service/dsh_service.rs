@@ -5,8 +5,7 @@ use tokio::{process::Command, time::{timeout, Duration}};
 pub enum Operation { Read, Save(Value), Check, Apply(Value) }
 
 fn module() -> Result<PathBuf, String> {
-  let path = std::env::home_dir().ok_or("无法定位用户目录")?
-    .join(".agents/skills/axns-devflow-ext-autopilot/scripts/lib/dsh-profile.cjs");
+  let path = crate::portable::skill("axns-devflow-ext-autopilot/scripts/lib/dsh-profile.cjs")?;
   if !path.is_file() { return Err("未找到通用技能的 DSH 参数模块".into()); }
   Ok(path)
 }
@@ -90,9 +89,7 @@ async fn execute(operation: Operation, dir: &Path, script: &Path) -> Result<Valu
     file.try_lock().map_err(|_| "CONFLICT：设置正在修改，请重新检测")?;
     Some(file)
   } else { None };
-  let mut cmd = Command::new("node");
-  #[cfg(windows)]
-  cmd.creation_flags(0x08000000);
+  let mut cmd = Command::from(crate::portable::node()?);
   cmd.args(["-e", BRIDGE, "--"]).arg(script).arg(dir).arg(action).arg(input.to_string())
     .env_remove("NODE_OPTIONS").stdin(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
   let output = timeout(Duration::from_secs(15), cmd.output()).await
