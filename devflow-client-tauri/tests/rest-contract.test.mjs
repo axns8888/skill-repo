@@ -36,10 +36,11 @@ test('health and config contract match 19321 shape', async () => {
   const c = await api('GET', '/api/config');
   assert.equal(c.status, 200);
   assert.equal(c.data.doc.version, 1);
-  assert.equal(c.data.inspection.models_count, 10);
+  assert.equal(c.data.inspection.models_count, 4);
   assert.equal(c.data.inspection.scenarios_count, 19);
-  assert.equal(c.data.inspection.presets_count, 9);
+  assert.equal(c.data.inspection.presets_count, 4);
   assert.ok(c.data.autopilot && c.data.projectSettings && c.data.upgradePrompt);
+  assert.equal(typeof c.data.appliedProfile, 'string');
 });
 
 test('execution center rejects writes', async () => {
@@ -111,6 +112,13 @@ test('profiles support multiple hosts, generic schemes, export, apply and delete
   assert.equal(exported.data.profile.config.active_preset, current.data.doc.active_preset);
   const applied = await api('POST', '/api/profiles/apply', { id, revision: current.data.revision });
   assert.equal(applied.status, 200);
+  assert.equal(applied.data.appliedProfile, id);
+  const diverged = await api('PUT', '/api/config', { doc: { ...current.data.doc, description: '关联解除验证' }, revision: applied.data.revision });
+  assert.equal(diverged.status, 200);
+  assert.equal(diverged.data.appliedProfile, '', '本机配置偏离已应用方案后应解除关联');
+  const restored = await api('PUT', '/api/config', { doc: current.data.doc, revision: diverged.data.revision });
+  assert.equal(restored.status, 200);
+  assert.equal(restored.data.appliedProfile, id);
   const stale = await api('POST', '/api/profiles/apply', { id, revision: 'deadbeef' });
   assert.equal(stale.status, 409);
   assert.match(stale.data.error, /CONFLICT/);
@@ -132,6 +140,7 @@ test('profiles support multiple hosts, generic schemes, export, apply and delete
   }
   assert.equal((await api('POST', '/api/profiles/delete', { name: id })).status, 200);
   assert.equal((await api('POST', '/api/profiles/delete', { name: generic })).status, 200);
+  assert.equal((await api('GET', '/api/config')).data.appliedProfile, '');
 });
 
 test('backups endpoint lists local backups', async () => {

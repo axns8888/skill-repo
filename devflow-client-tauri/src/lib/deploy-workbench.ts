@@ -8,16 +8,16 @@ export type Inspection = Omit<Options, 'initialize'> & {
   projectRevision: string; initialized: boolean; hasModel: boolean; hasDsh: boolean; hasBrowser: boolean;
 };
 export type ProjectData = {
-  config: ModelConfig | null; environment?: PortableEnvironment; modelFile: string; projectRevision: string;
+  config: ModelConfig | null; environment?: PortableEnvironment; modelFile: string; modelHash:string; projectRevision: string;
 };
-export type RecordRow = { id: string; time: string; kind: 'apply' | 'rollback' };
+export type RecordRow = { id: string; time: string; kind: 'apply' | 'rollback'; operationId?:string };
 export const actions = { create: '新增', update: '更新', delete: '删除', unchanged: '不变' };
 export type FileChange = { path: string; action: keyof typeof actions };
 export type FieldChange = { field: string; before: string; after: string };
 export type Preview = {
   files: FileChange[]; revision: string; warnings: string[]; diff: FieldChange[]; summary?: string;
 };
-export type Receipt = { files: FileChange[]; verified: boolean; record: string };
+export type Receipt = { files: FileChange[]; verified: boolean; record: string; operationId?:string };
 
 // 这只是输入提示。是否在本机、目录是否存在及有无链接仍由原生层校验。
 export function isLocalPath(value: string) {
@@ -25,7 +25,7 @@ export function isLocalPath(value: string) {
     && !value.split(/[\\/]/).some(part => part === '.' || part === '..');
 }
 
-function directoryKey(path: string) {
+export function directoryKey(path: string) {
   if (/^[a-z]:/i.test(path)) return path.toLowerCase().replaceAll('\\', '/').replace(/\/+$/, '').replace(/\/+/g, '/');
   return path.replace(/\/+$/, '');
 }

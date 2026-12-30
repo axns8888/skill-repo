@@ -9,18 +9,20 @@ import { useConfigStore } from '@/stores/config';
 import useGlobalStore from '@tk/stores/modules/global';
 import { useJsonEditor } from '@/stores/editor';
 import ScopePicker from '@/components/ScopePicker.vue';
+import SaveProfileDialog from '@/components/SaveProfileDialog.vue';
 import { localEditor } from '@/lib/local-draft';
 import { menuItems } from '@/router';
 import { version } from '../../package.json';
 
 const editor = useJsonEditor();
 const store = useConfigStore(), prefs = useGlobalStore();
+const saver = ref<InstanceType<typeof SaveProfileDialog>>();
 const router = useRouter(), route = useRoute();
 const { isFullscreen, toggle } = useFullscreen();
 const compact = useMediaQuery('(max-width: 1040px)');
 const drawer = ref(false), collapsed = computed(() => compact.value ? !drawer.value : prefs.isCollapse);
 function toggleRail() { if (compact.value) drawer.value = !drawer.value; else prefs.setCollapse(!prefs.isCollapse); }
-const groups = [{ title: '工作空间', pages: [0, 1, 3, 12] }, { title: '模型编排', pages: [2, 11, 4, 5, 7] }, { title: '资源与工具', pages: [6, 8, 9, 10] }];
+const groups = [{ title: '工作空间', pages: [0, 1, 3, 12, 13] }, { title: '模型编排', pages: [2, 11, 4, 5, 7] }, { title: '资源与工具', pages: [6, 8, 9, 10] }];
 const sectionOrder = groups.map(group => ({ title:group.title,
   order:useDisplayOrder('menu:'+group.pages.map(i=>menuItems[i].path).sort().join(','),()=>group.pages.map(i=>menuItems[i]), page=>page.path)
  }));
@@ -64,7 +66,7 @@ function save() {
   if (store.busy || !store.dirty || store.conflict) return;
   if(store.projectOrigin && !store.scope) return router.push('/deploy');
   if(store.scope && store.versionId) return overwriteCurrent();
-  return store.save();
+  return store.updateCurrentProfile();
 }
 function shortcuts(e: KeyboardEvent) {
   if (e.key === 'Escape') drawer.value = false;
@@ -78,7 +80,7 @@ function shortcuts(e: KeyboardEvent) {
   else save();
 }
 function leave(e: BeforeUnloadEvent) { if (store.dirty || localEditor.value || editor.unsaved) { e.preventDefault(); e.returnValue = ''; } }
-onMounted(() => { window.addEventListener('keydown', shortcuts); window.addEventListener('beforeunload', leave); });
+onMounted(() => { window.addEventListener('keydown', shortcuts); window.addEventListener('beforeunload', leave); if (!store.profiles.length) void store.loadProfiles(); });
 onBeforeUnmount(() => { window.removeEventListener('keydown', shortcuts); window.removeEventListener('beforeunload', leave); });
 async function reload() {
   if (localEditor.value && !store.conflict) { ElMessage.warning('请先保存或撤销本页修改，再重新加载。'); return; }
@@ -117,8 +119,12 @@ function download() {
       <header class="desk-bar">
         <div class="crumbs"><el-icon v-if="selected" class="crumb-symbol"><component :is="selected.icon"/></el-icon><span>{{ category }}</span><el-icon><ArrowRight/></el-icon><strong>{{ selected?.title }}</strong></div>
         <ScopePicker/>
+        <div class="applied-profile" :class="{linked: !!store.currentProfile}" :title="store.currentProfile ? '当前配置关联方案：' + store.currentProfile.name + '（' + store.currentProfile.id + '）' : '当前配置未关联已保存的配置方案'">
+          <el-icon><Document /></el-icon><span>当前方案</span><strong>{{ store.currentProfile?.name || '未关联方案' }}</strong>
+          <small v-if="store.currentProfile && !store.currentProfile.exact">草稿</small>
+        </div>
         <div class="sync-mark" :class="{pending:store.dirty || !!localEditor || editor.unsaved,bad:store.conflict || !store.doc}"><i/>{{ store.conflict ? '版本冲突' : store.busy ? '处理中' : !store.doc ? '未加载' : localEditor ? '本页有修改' : editor.unsaved ? 'JSON 未存为方案' : store.dirty ? '草稿待处理' : store.projectOrigin ? '项目已回读' : '已保存' }}</div>
-        <el-button v-if="!store.portableDraft && store.dirty && !localEditor && route.path !== '/project'" type="primary" icon="Check" :disabled="store.busy || store.conflict" title="保存模型草稿 Ctrl S" @click="save">{{store.scope?'保存新版本':'保存模型草稿'}}</el-button>
+        <el-button v-if="!store.portableDraft && store.dirty && !localEditor && route.path !== '/project'" type="primary" icon="Check" :disabled="store.busy || store.conflict" title="保存配置方案 Ctrl S" @click="save">{{store.scope ? '保存新版本' : (store.currentProfile ? '更新方案' : '另存为方案')}}</el-button>
         <div class="desk-tools">
           <button :title="prefs.isDark?'切换浅色':'切换深色'" @click="prefs.setGlobalState('isDark', !prefs.isDark)"><el-icon><Sunny v-if="prefs.isDark"/><Moon v-else/></el-icon></button>
           <button :title="isFullscreen?'退出全屏':'进入全屏'" @click="toggle()"><el-icon><FullScreen/></el-icon></button>
@@ -134,7 +140,7 @@ function download() {
       <main class="desk-scroll" ref="content"><div class="desk-body">
         <section v-if="store.projectOrigin && !store.scope" class="scope-status">
           <div><strong>项目草稿</strong><small>{{store.projectOrigin.project}}</small></div>
-          <div class="df-actions"><el-button @click="router.push('/profiles')">另存到方案库</el-button><el-button v-if="route.path!=='/deploy'" type="primary" :disabled="store.busy || !!localEditor || editor.unsaved" @click="router.push('/deploy')">应用并验证</el-button></div>
+          <div class="df-actions"><el-button @click="saver?.open('draft')">另存到方案库</el-button><el-button v-if="route.path!=='/deploy'" type="primary" :disabled="store.busy || !!localEditor || editor.unsaved" @click="router.push('/deploy')">应用并验证</el-button></div>
         </section>
         <section v-if="store.scope" class="scope-status">
           <div><strong>{{store.scope.host}} / {{store.scope.project}}</strong><small>{{ store.versionId ? `来源：${store.versionId}.json` : '尚无版本 · 来源为本机副本' }}</small></div>
@@ -154,5 +160,6 @@ function download() {
       <input ref="search" v-model="query" class="jump-input" placeholder="输入页面名称，例如“模型”" aria-label="查找页面" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="jump(cursor)"/>
       <div class="jump-list"><button v-for="(p,i) in choices" :id="`go-${i}`" :key="p.path" :class="{highlight:i===cursor}" @mousemove="cursor=i" @click="jump(i)"><el-icon><component :is="p.icon"/></el-icon>{{ p.title }}<small v-if="p.path===route.path">当前</small></button><p v-if="!choices.length">没有匹配的页面</p></div>
     </el-dialog>
+    <SaveProfileDialog ref="saver" @saved="() => store.loadProfiles()" />
   </div>
 </template>

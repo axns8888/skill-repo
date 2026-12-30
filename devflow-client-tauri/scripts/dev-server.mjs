@@ -149,11 +149,13 @@ function saveProfile(profile, expected) {
       try { fs.linkSync(tmp, file); } catch (error) { if (error.code === 'EEXIST') throw conflict(); throw error; }
     } else {
       // 写入前再次核对编号、内容和版本，拒绝覆盖损坏或已变化的档案。
+      // Windows 索引器可能在刚发布后短暂占用文件。等待总量有界，每次仍先校验源修订。
+      const delays=[15,30,60,120,180,240,300];
       for (let attempt=0;;attempt++) {
         if (loadProfile(profile.id).revision !== current) throw conflict();
         try { fs.renameSync(tmp,file); break; } catch (e) {
-          if (process.platform!=='win32' || !['EPERM','EBUSY','EACCES'].includes(e.code) || attempt>=4) throw e;
-          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,15*(attempt+1));
+          if (process.platform!=='win32' || !['EPERM','EBUSY','EACCES'].includes(e.code) || attempt>=delays.length) throw e;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,delays[attempt]);
         }
       }
     }
@@ -298,7 +300,12 @@ const state = () => {
 };
 const configPayload = () => {
   const s = state(), p = s.projectState, report = inspectDoc(s.doc);
-  return { file: s.file, project: p.project ?? root, source: p.source ?? 'project', shared: !!p.shared,
+  let appliedProfile = '';
+  try {
+    const id = String(p.browserProfile ?? '').trim();
+    if (id && JSON.stringify(loadProfile(id).config) === JSON.stringify(s.doc)) appliedProfile = id;
+  } catch { /* 关联方案不存在或不一致时视为未关联 */ }
+  return { file: s.file, project: p.project ?? root, source: p.source ?? 'project', shared: !!p.shared, appliedProfile,
     doc: s.doc, revision: s.revision, added: [], required: REQUIRED, dataDir, backups: listBackups(), baselineRevision: hash(fs.readFileSync(baseline, 'utf8')), inspection: { active_preset: report.active_preset, ready: report.ready, ready_presets: report.presets.filter(p => p.ready).map(p => p.id), warnings: report.presets.filter(p => !p.ready).map(p => p.label + "：" + p.reason), models_count: report.models.length, scenarios_count: report.scenarios.length, presets_count: report.presets.length },
     autopilot: p.autopilot ?? {}, projectSettings: p.projectSettings ?? { version: 1, model_association: null },
     projectSettingsRevision: p.projectSettingsRevision ?? 'missing', templateSync: p.templateSync ?? {},
@@ -313,10 +320,16 @@ const commit = (doc, projectPatch = null) => {
   if (projectPatch) writeJson(projectFile, { ...readJson(projectFile, {}), ...projectPatch });
   return configPayload();
 };
+function templateVersion() {
+  try {const value=JSON.parse(fs.readFileSync(path.join(templateDir,'version.json'),'utf8'));
+    if(typeof value==='string' && /^[a-z0-9.+-]{1,64}$/i.test(value))return value;
+  }catch { /* 旧项目可以没有模板来源标记 */ }
+  return '未标记';
+}
 const templateDoc = source => JSON.parse(fs.readFileSync(path.join(templateDir, source === 'generic' ? 'generic.json' : 'personal.json'), 'utf8'));
 const templatePreview = (doc, source = 'personal') => {
   const project = readJson(projectFile, {});
-  const meta = { version: '1.0.0-rc.13', revision: hash(JSON.stringify(templateDoc(source))), stateRevision: 'missing', lastSync: null };
+  const meta = { version: templateVersion(), revision: hash(JSON.stringify(templateDoc(source))), stateRevision: 'missing', lastSync: null };
   const sync = project.templateSync ?? {};
   if (sync.source === source) {
     meta.lastSync = { source: sync.source, revision: sync.adopted_revision, updated_at: sync.updated_at };
@@ -373,20 +386,6 @@ function loadRouting() {
   validateProviders(data.providers);
   return { revision: hash(bytes), providers: data.providers };
 }
-function protectRoutingReferences(current, providers) {
-  const local = p => p.host === '@local';
-  const next = new Map(providers.filter(local).map(p => [p.id, p]));
-  const removed = current.filter(local).filter(p => p.executors.some(e => !next.get(p.id)?.executors.includes(e)));
-  if (!removed.length) return;
-  const models = JSON.parse(routingRead(working, 128 * 1024))?.models;
-  if (!models || typeof models !== 'object' || Array.isArray(models)) throw Error('无法核对当前模型引用，请检查工作配置');
-  for (const model of Object.values(models)) {
-    if (typeof model?.executor !== 'string') throw Error('无法核对当前模型引用，请检查工作配置');
-    const old = removed.find(p => p.id === model.provider);
-    if (old && (!next.has(old.id) || (old.executors.includes(model.executor) && !next.get(old.id).executors.includes(model.executor))))
-      throw Error('已保存的模型仍引用该供应商或执行工具，请先调整模型（含停用模型）');
-  }
-}
 function saveRouting(payload) {
   if (!routingFields(payload, ['revision', 'providers']) || typeof payload.revision !== 'string') throw Error(routingInvalid);
   const { revision, providers } = payload;
@@ -399,7 +398,6 @@ function saveRouting(payload) {
   try {
     const current = loadRouting();
     if (current.revision !== revision) throw routingConflict();
-    protectRoutingReferences(current.providers, providers);
     fs.writeFileSync(fd, text); fs.fsyncSync(fd); fs.closeSync(fd); fd = undefined;
     fs.renameSync(tmp, routingFile);
   } catch (e) {
@@ -422,50 +420,6 @@ function commandFound(id) {
   });
 }
 
-const viewportLimit = 12 * 1024;
-function viewportPayload(value) {
-  const fields = (v, keys) => v && typeof v === 'object' && !Array.isArray(v) &&
-    Object.keys(v).length === keys.length && keys.every(key => Object.hasOwn(v, key));
-  const s = value?.settings;
-  if (!fields(value, ['revision', 'settings']) || typeof value.revision !== 'string' ||
-      !fields(s, ['version', 'enabled', 'defaultPreset', 'presets', 'matrix', 'overrides']) ||
-      !Array.isArray(s.presets) || !s.presets.every(p => fields(p, ['id', 'name', 'width', 'height'])) ||
-      !Array.isArray(s.overrides) || !s.overrides.every(r => fields(r, ['scope', 'key', 'preset']))) {
-    throw Error('请核对浏览器尺寸设置字段和修订号');
-  }
-  const text = JSON.stringify(value);
-  if (Buffer.byteLength(text) > viewportLimit) throw Error('浏览器尺寸设置超过 12 KiB');
-  return text;
-}
-
-async function browserSettings(method, payload) {
-  const local = path.resolve(root, '../skills/dsh-browser-execution/viewport.cjs');
-  const script = fs.existsSync(local) ? local : path.join(homedir(), '.agents/skills/dsh-browser-execution/viewport.cjs');
-  if (!fs.existsSync(script)) throw Error('未找到浏览器尺寸设置脚本，请更新通用技能');
-  const state = readJson(projectFile, {});
-  const project = state.project?.trim(), profile = state.browserProfile?.trim();
-  const args = [script, method === 'PUT' ? 'save' : 'settings'];
-  if (project) {
-    if (!path.isAbsolute(project)) throw Error('项目目录必须是绝对路径');
-    args.push('--project', project);
-  }
-  if (profile) {
-    if (!VALID_PROFILE.test(profile) && !versionParts(profile)) throw Error('配置方案编号无效');
-    args.push('--profile', profile);
-  }
-  if (method === 'PUT') args.push('--payload', viewportPayload(payload));
-  const env = { ...process.env, DEVFLOW_VIEWPORT_FILE: path.join(dataDir, 'browser-settings.json') };
-  delete env.NODE_OPTIONS;
-  try {
-    const { stdout } = await promisify(execFile)(process.execPath, args,
-      { env, windowsHide: true, timeout: 15000, maxBuffer: 1024 * 1024 });
-    return JSON.parse(stdout);
-  } catch (error) {
-    if (error.code === 2) throw Object.assign(Error('CONFLICT：浏览器尺寸设置已变化，请重新加载'), { status: 409 });
-    if (error.killed) throw Error('操作超时，请重新读取浏览器尺寸设置');
-    throw Error('操作失败，请检查尺寸范围、预设引用及文件权限');
-  }
-}
 async function executionCenter() {
   const project = readJson(projectFile, {}).project?.trim();
   if (!project) return { version: 1, updated_at: null, next_action: null, warnings: ['尚未关联项目'], tasks: [], tree: [],
@@ -497,10 +451,6 @@ const server = http.createServer(async (req, res) => {
         if (e instanceof SyntaxError || e.code) return send(400, { error: '无法读取或写入供应商档案，请检查文件及请求格式' });
         throw e;
       }
-    }
-    if (p === '/api/browser-settings') {
-      if (!['GET', 'PUT'].includes(req.method)) return send(405, { error: '不支持的请求方法' });
-      return send(200, await browserSettings(req.method, await body(req, viewportLimit)));
     }
     const payload = await body(req);
     if (p === '/health') return send(200, { status: 'ok', service: 'devflow-client-tauri', revision: state().revision });
@@ -551,7 +501,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/template-record' && req.method === 'POST') {
       const src = payload.source ?? 'personal', tpl = templateDoc(src), rev = hash(JSON.stringify(tpl));
       fs.writeFileSync(path.join(templateDir, src + '-baseline.json'), JSON.stringify(tpl, null, 2) + '\n');
-      return send(200, commit(state().doc, { templateSync: { source: src, label: src === 'personal' ? '常用模板' : '通用模板', version: '1.0.0-rc.13', revision: rev, adopted_revision: rev, updated_at: new Date().toISOString(), update_available: false }, templateUpdate: null }));
+      return send(200, commit(state().doc, { templateSync: { source: src, label: src === 'personal' ? '常用模板' : '通用模板', version: templateVersion(), revision: rev, adopted_revision: rev, updated_at: new Date().toISOString(), update_available: false }, templateUpdate: null }));
     }
     if (p === '/api/backups' && req.method === 'GET') return send(200, { backups: listBackups() });
     if (p === '/api/backups/restore' && req.method === 'POST') {

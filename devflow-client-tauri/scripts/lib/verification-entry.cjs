@@ -4,6 +4,7 @@ const {DeploymentError}=require('./deployment.cjs');
 const assertRequest = (ok,msg) => { if(!ok) throw new DeploymentError(msg); };
 async function run(input) {
   const {action,project,taskId,stage,configHash,confirm}=input;
+  if(action==='previewScene')return require('./verify-project.cjs').previewScene(input);
   const testing=action==='smoke';
   const allowed=testing?['action','project','stage','configHash','confirm']:['action','project','taskId'];
   assertRequest((testing||action==='verifyProject') && Object.keys(input).every(k=>allowed.includes(k)), '未识别的核验参数');

@@ -23,7 +23,11 @@ const rows = computed<Row[]>(() => {
 const modified = (row: Row) => (expected[row.key] ?? null) !== row.expected;
 const dirty = computed(() => rows.value.some(modified));
 const differences = computed(() => rows.value.filter(row => row.status === 'different').length);
-const labels = { matched: '一致', different: '有差异', unset_expected: '未设置' };
+const statusLabels = (row: Row) => {
+  if (settings.value?.backupFile && row.status === 'matched') return '已应用，待重启';
+  return { matched: '已生效', different: '未生效', unset_expected: '未设置' }[row.status] ?? '未设置';
+};
+const statusType = (row: Row) => row.status === 'matched' ? 'success' : row.status === 'different' ? 'warning' : 'info';
 const format = (value: number | boolean) => typeof value === 'boolean' ? (value ? '开启' : '关闭') : value;
 function reset() {
   for (const row of rows.value) expected[row.key] = row.expected ?? undefined;
@@ -47,9 +51,9 @@ async function importExpected() {
     const local = await configApi.dshSettings();
     if (scope !== store.portableDraft || version !== store.versionId) return;
     const values = new Map(local.rows.map(row => [row.key, row.expected]));
-    if (!rows.value.some(row => values.get(row.key) != null)) return store.toast('本机暂无明确的期望值。', 'warning');
+    if (!rows.value.some(row => values.get(row.key) != null)) return store.toast('本机暂无明确的修改值。', 'warning');
     for (const row of rows.value) expected[row.key] = values.get(row.key) ?? undefined;
-  } catch { store.toast('无法读取本机期望值，仍可手动编辑。', 'warning'); }
+  } catch { store.toast('无法读取本机修改值，仍可手动填写。', 'warning'); }
   finally { loading.value = false; }
 }
 async function save() {
@@ -73,13 +77,13 @@ async function check() {
 async function apply() {
   const before = settings.value;
   if (!before?.changes?.length || locked.value || dirty.value) return;
-  // 应用前重新检测；本机配置或期望值已变化时，退回预览让用户重新确认。
+  // 应用前重新检查；本机配置或目标值已变化时，退回预览让用户重新确认。
   checking.value = true;
   let latest: DshSettings | null;
   try { latest = await store.checkDshEnv(); } finally { checking.value = false; }
   if (!latest || store.portableDraft) return;
   if (before.revision !== latest.revision || before.desiredRevision !== latest.desiredRevision) {
-    store.toast('配置已变化，请重新核对差异后确认。', 'warning');
+    store.toast('配置已变化，请重新核对修改后确认。', 'warning');
     preview.value = true;
     return;
   }
@@ -92,18 +96,18 @@ useLocalDraft(dirty, { name: '参数设置', save: () => { if (!locked.value) re
 <template>
   <div class="df-page dsh-page">
     <header class="df-heading">
-      <div><h1>DSH 参数设置</h1><p v-if="store.portableDraft">仅将明确的期望值写入方案，清空后不再携带。应用后请保存方案或部署到项目。</p><p v-else>保存期望值不会修改本机配置。检测差异并确认后，才会备份并应用。</p></div>
+      <div><h1>DSH 参数设置</h1><p v-if="store.portableDraft">仅将填写的修改写入方案，清空后不再携带。应用后请保存方案或部署到项目。</p><p v-else>保存修改不会直接改动本机配置。检查生效状态并确认应用后，才会备份并写入。</p></div>
       <div v-if="store.portableDraft" class="df-actions">
         <el-button v-if="dirty" :disabled="locked" @click="reset">撤销编辑</el-button>
-        <el-button :disabled="locked || dirty" @click="importExpected">引用本机期望值</el-button>
+        <el-button :disabled="locked || dirty" @click="importExpected">读取本机修改</el-button>
         <el-button :disabled="locked || dirty" @click="fillDefaults">填入默认值</el-button>
-        <el-button :disabled="locked || !rows.some(row => expected[row.key] != null)" @click="clearExpected">全部清空</el-button>
+        <el-button :disabled="locked || !rows.some(row => expected[row.key] != null)" @click="clearExpected">清空修改</el-button>
         <el-button type="primary" icon="Check" :disabled="locked || !dirty" @click="save">应用到草稿</el-button>
       </div>
       <div v-else-if="settings" class="df-actions">
         <el-button v-if="dirty" :disabled="locked" @click="reset">撤销编辑</el-button>
-        <el-button icon="Check" :type="dirty ? 'primary' : 'default'" :disabled="locked" @click="save">保存期望值</el-button>
-        <el-button icon="Search" :type="dirty ? 'default' : 'primary'" :disabled="locked || dirty" :loading="checking" @click="check">检测差异</el-button>
+        <el-button icon="Check" :type="dirty ? 'primary' : 'default'" :disabled="locked" @click="save">保存修改</el-button>
+        <el-button icon="Search" :type="dirty ? 'default' : 'primary'" :disabled="locked || dirty" :loading="checking" @click="check">检查生效状态</el-button>
       </div>
     </header>
     <template v-if="store.portableDraft || settings">
@@ -114,11 +118,11 @@ useLocalDraft(dirty, { name: '参数设置', save: () => { if (!locked.value) re
       <section class="df-panel comparison">
         <div v-if="settings" class="comparison-head">
           <h2>本机参数对照</h2>
-          <span role="status" class="summary">{{ dirty ? '有未保存的编辑，请先保存或撤销' : '共 ' + rows.length + ' 项 · ' + differences + ' 项差异' }}</span>
+          <span role="status" class="summary">{{ dirty ? '有未保存的修改，请先保存或撤销' : '共 ' + rows.length + ' 项 · ' + differences + ' 项未生效' }}</span>
           <el-button text icon="Setting" :aria-expanded="expanded" @click="expanded = !expanded">{{ expanded ? '隐藏' : '显示' }}配置键</el-button>
         </div>
         <table>
-          <thead><tr><th scope="col">参数与说明</th><th scope="col">{{ store.portableDraft ? '默认值' : '当前值' }}</th><th scope="col">期望值</th><th scope="col">状态</th></tr></thead>
+          <thead><tr><th scope="col">参数与说明</th><th scope="col">{{ store.portableDraft ? '默认值' : '当前值（或默认值）' }}</th><th scope="col">修改后的值</th><th scope="col">生效状态</th></tr></thead>
           <tbody>
             <tr v-for="row in rows" :key="row.key" :class="{ edited: modified(row) }">
               <th scope="row">
@@ -127,44 +131,44 @@ useLocalDraft(dirty, { name: '参数设置', save: () => { if (!locked.value) re
                 <code v-if="expanded">{{ row.component }} · {{ row.configKey }}</code>
               </th>
               <td v-if="store.portableDraft">{{ format(row.default) }}</td>
-              <td v-else><strong>{{ format(row.current) }}</strong><small v-if="row.configured === null">默认值</small></td>
+              <td v-else><strong>{{ format(row.current) }}</strong></td>
               <td>
-                <el-select v-if="row.type === 'boolean'" :model-value="expected[row.key]" @update:model-value="expected[row.key] = typeof $event === 'boolean' ? $event : undefined" :aria-label="row.label + '期望值'"
-                  :disabled="locked" clearable placeholder="未设置">
+                <el-select v-if="row.type === 'boolean'" :model-value="expected[row.key]" @update:model-value="expected[row.key] = typeof $event === 'boolean' ? $event : undefined" :aria-label="row.label + '修改后的值'"
+                  :disabled="locked" clearable placeholder="不修改">
                   <el-option label="开启" :value="true" /><el-option label="关闭" :value="false" />
                 </el-select>
-                <el-input-number v-else :model-value="Number(expected[row.key]) || undefined" :aria-label="row.label + '期望值'"
+                <el-input-number v-else :model-value="Number(expected[row.key]) || undefined" :aria-label="row.label + '修改后的值'"
                   :disabled="locked" :min="row.min ?? 1" :max="row.max ?? 10000" :precision="0" :step="1"
-                  controls-position="right" placeholder="未设置" @update:model-value="expected[row.key] = $event" />
+                  controls-position="right" placeholder="不修改" @update:model-value="expected[row.key] = $event" />
               </td>
               <td><el-tag v-if="modified(row)" type="primary">{{ store.portableDraft ? '待应用' : '待保存' }}</el-tag>
-                <el-tag v-else-if="store.portableDraft" :type="row.expected == null ? 'info' : 'success'">{{ row.expected == null ? '未设置' : '已纳入' }}</el-tag>
-                <el-tag v-else :type="row.status === 'matched' ? 'success' : row.status === 'different' ? 'warning' : 'info'">{{ labels[row.status] }}</el-tag>
+                <el-tag v-else-if="store.portableDraft" :type="row.expected == null ? 'info' : 'success'">{{ row.expected == null ? '未携带' : '已纳入方案' }}</el-tag>
+                <el-tag v-else :type="statusType(row)">{{ statusLabels(row) }}</el-tag>
               </td>
             </tr>
           </tbody>
         </table>
-        <p v-if="settings" class="footnote">清空期望值后，该项不再参与同步。已有目标的轮次上限需单独编辑。</p>
+        <p v-if="settings" class="footnote">「修改后的值」留空表示保持当前值不修改；确认应用后需重启 DSH 才生效。已有目标的轮次上限需单独编辑。</p>
       </section>
       <details v-if="settings" class="df-panel paths"><summary>配置文件位置</summary>
-        <dl><dt>本机配置</dt><dd>{{ settings.patchFile }}</dd><dt>期望值</dt><dd>{{ settings.desiredFile }}</dd></dl>
+        <dl><dt>本机配置</dt><dd>{{ settings.patchFile }}</dd><dt>目标值</dt><dd>{{ settings.desiredFile }}</dd></dl>
       </details>
-      <el-dialog v-if="settings" v-model="preview" title="差异预览" width="min(540px, 90vw)" :close-on-click-modal="false"
+      <el-dialog v-if="settings" v-model="preview" title="修改预览" width="min(540px, 90vw)" :close-on-click-modal="false"
         :show-close="!checking" :close-on-press-escape="!checking" append-to-body>
         <div class="preview-body">
           <template v-if="settings.changes?.length">
-            <p>将修改 {{ settings.changes.length }} 项，跳过其余 {{ rows.length - settings.changes.length }} 项。</p>
+            <p>将应用 {{ settings.changes.length }} 项修改，其余 {{ rows.length - settings.changes.length }} 项保持当前值。</p>
             <div class="delta" v-for="item in settings.changes" :key="item.key">
               <strong>{{ item.label }}</strong><span>当前 {{ format(item.from) }}</span><b>改为 {{ format(item.to) }}</b>
             </div>
-            <p>写入前会备份本机配置，写入后自动复检。重启 DSH 后生效。</p>
+            <p>写入前会备份本机配置，写入后自动复检；重启 DSH 后生效。</p>
             <small>{{ settings.patchFile }}</small>
           </template>
-          <p v-else>没有需要应用的差异。已一致和未设置期望值的参数均会跳过。</p>
+          <p v-else>没有需要应用的修改。已生效和留空不修改的参数均会跳过。</p>
         </div>
         <template #footer>
           <el-button :disabled="checking" @click="preview = false">{{ settings.changes?.length ? '取消' : '关闭' }}</el-button>
-          <el-button v-if="settings.changes?.length" type="primary" icon="Check" :loading="checking" :disabled="locked" @click="apply">确认按差异应用</el-button>
+          <el-button v-if="settings.changes?.length" type="primary" icon="Check" :loading="checking" :disabled="locked" @click="apply">确认应用修改</el-button>
         </template>
       </el-dialog>
     </template>

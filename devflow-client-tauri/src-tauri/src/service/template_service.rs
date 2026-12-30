@@ -6,6 +6,12 @@ use crate::service::config_service::{validate_doc, loaded_state};
 use serde_json::{json, Value};
 use tauri::AppHandle;
 
+fn template_version(dir: &Path) -> String {
+  read_json(&template_dir(dir).join("version.json")).ok()
+    .and_then(|value| value.as_str().filter(|s| !s.is_empty() && s.len()<=64 && s.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c,b'.'|b'-'|b'+'))).map(str::to_owned))
+    .unwrap_or_else(|| "未标记".to_owned())
+}
+
 pub fn template_doc(dir: &Path, source: &str) -> Result<Value, String> {
   let name = if source == "generic" { "generic.json" } else { "personal.json" };
   read_json(&template_dir(dir).join(name))
@@ -60,7 +66,7 @@ pub fn template_preview_state(dir: &Path, doc: &Value, source: &str) -> Result<V
     *counts.entry(kind.to_string()).or_insert(json!(0)) = json!(counts.get(kind).cloned().unwrap_or(json!(0)).as_i64().unwrap_or(0) + 1);
   }
   Ok(json!({
-    "template": {"source":source,"label": if source == "generic" { "通用模板" } else { "常用模板" },"version":"1.0.0-rc.13","revision":sha256_hex(tpl.to_string().as_bytes())},
+    "template": {"source":source,"label": if source == "generic" { "通用模板" } else { "常用模板" },"version":template_version(dir),"revision":sha256_hex(tpl.to_string().as_bytes())},
     "state_revision":meta_revision,
     "last_sync":sync.and_then(|s| s.get("adopted_revision")).map(|rev| json!({"source":source,"revision":rev,"updated_at":sync.and_then(|s| s.get("updated_at"))})),
     "entries":entries,
@@ -102,7 +108,7 @@ pub fn template_record(app: AppHandle, source: String) -> Result<LoadedState, St
   let rev = sha256_hex(tpl.to_string().as_bytes());
   let base_file = template_dir(&dir).join(format!("{}-baseline.json", source));
   write_json(&base_file, &tpl)?;
-  let mut project = read_json(&project_file(&dir))?;  project["templateSync"] = json!({"source":source,"label": if source == "generic" { "通用模板" } else { "常用模板" },"version":"1.0.0-rc.13","revision":rev,"adopted_revision":rev,"updated_at":chrono::Local::now().to_rfc3339(),"update_available":false});
+  let mut project = read_json(&project_file(&dir))?;  project["templateSync"] = json!({"source":source,"label": if source == "generic" { "通用模板" } else { "常用模板" },"version":template_version(&dir),"revision":rev,"adopted_revision":rev,"updated_at":chrono::Local::now().to_rfc3339(),"update_available":false});
   project["templateUpdate"] = Value::Null;
   let state = loaded_state(&dir)?;
   write_json(&project_file(&dir), &project)?;

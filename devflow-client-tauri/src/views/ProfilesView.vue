@@ -44,8 +44,23 @@ async function editJson(row: ProfileSummary) {
     await router.push('/advanced');
   } catch (e) { store.toast('读取方案失败：'+(e as Error).message,'error'); }
 }
-const keyword = ref('');
-const filters = ref({ hosts: '', projects: '' });
+// 仅在当前窗口会话保留筛选，项目范围互不借用，也不写入模型表。
+const filterKey = 'devflow.profile.filters.v1:' + store.scopeId;
+function readFilters() {
+  try { const data=JSON.parse(sessionStorage.getItem(filterKey) || '{}');
+    const value=(k:string,max:number)=>typeof data?.[k]==='string' && data[k].length<=max ? data[k] : '';
+    return {keyword:value('keyword',256),hosts:value('hosts',64),projects:value('projects',64)};
+  } catch { return {keyword:'',hosts:'',projects:''}; }
+}
+const initial = readFilters();
+const keyword = ref(initial.keyword);
+const filters = ref({ hosts: initial.hosts, projects: initial.projects });
+watch([keyword,filters],()=>{
+  try {if (!keyword.value && !filters.value.hosts && !filters.value.projects) sessionStorage.removeItem(filterKey);
+    else if(keyword.value.length<=256)sessionStorage.setItem(filterKey,JSON.stringify({keyword:keyword.value,...filters.value}));
+    else sessionStorage.removeItem(filterKey);
+  } catch { /* 禁用会话存储时仅保留本页状态 */ }
+},{deep:true,flush:'sync'});
 const dimensions = computed(() => [
   { key: 'hosts', label: '主机', values: store.knownHosts },
   { key: 'projects', label: '项目', values: store.knownProjects },
@@ -69,6 +84,8 @@ const library = computed(() => {
   return [...versions, ...legacy];
 });
 const latest = computed(() => store.scope ? library.value.find(isVersion)?.id : undefined);
+const activeId = computed(() => store.currentProfile?.id ?? '');
+const activeRow = computed(() => activeId.value ? store.profiles.find(p => p.id === activeId.value) ?? null : null);
 const filtered = computed(() => {
   const q = keyword.value.trim().toLowerCase();
   return library.value.filter(row => {
@@ -112,7 +129,8 @@ async function apply(row: ProfileSummary) {
     if (!store.scope) await store.applyProfile(row.id);
   }
 }
-const protectedRow = (row: ProfileSummary) => row.id === store.versionId || row.id === editor.profile?.id || (store.scope && row.id === latest.value);
+const protectedRow = (row: ProfileSummary) => row.id === store.versionId || row.id === editor.profile?.id || row.id === store.currentProfile?.id || (store.scope && row.id === latest.value);
+const isActive = (row: ProfileSummary) => row.id === activeId.value;
 async function remove(row: ProfileSummary) {
   const scope = store.scope;
   if (protectedRow(row)) return;
@@ -186,7 +204,6 @@ async function confirmExport() {
   } finally { exporting.value = false; }
 }
 watch(() => store.scope, () => {
-  resetFilters();
   selected.value = ''; lastSaved.value = null;
   dialog.value = false; exportDialog.value = false;
 });
@@ -205,6 +222,23 @@ onMounted(() => { void store.loadCatalog(); });
       </div>
     </header>
     <SaveProfileDialog ref="saver" @saved="saved"/>
+    <section class="df-panel active-profile">
+      <div class="library-heading"><strong>当前应用</strong><span>{{ store.scope ? '当前范围的已加载版本' : '当前本机配置关联的方案' }}</span></div>
+      <template v-if="activeRow">
+        <div class="active-body">
+          <span class="badge" aria-hidden="true">{{ activeRow.name.slice(0,1) }}</span>
+          <div class="active-main"><strong>{{ activeRow.name }}</strong><code>{{ activeRow.id }}</code><span>{{ activeRow.description || '暂无说明' }}</span></div>
+          <div class="active-stats"><span>活动预设 <b>{{ activeRow.active_preset || '未指定' }}</b></span><span>模型 <b>{{ activeRow.models_count }}</b></span><span>场景 <b>{{ activeRow.scenarios_count }}</b></span><span v-if="activeRow.updated_at">更新于 {{ formatTime(activeRow.updated_at) }}</span></div>
+          <div class="df-actions">
+            <el-button v-if="!store.scope" type="primary" :icon="Promotion" :disabled="store.busy" @click="apply(activeRow)">重新应用</el-button>
+            <el-button :icon="Edit" :disabled="store.busy" @click="editJson(activeRow)">编辑 JSON</el-button>
+          </div>
+        </div>
+        <p v-if="store.currentProfile && !store.currentProfile.exact" class="hint">当前配置与该方案内容有差异，点「重新应用」或保存更新以同步。</p>
+        <ProfileLocation :path="activeRow.file || ''" :id="activeRow.id"/>
+      </template>
+      <div v-else class="active-empty"><strong>未关联配置方案</strong><span>当前配置来自本机草稿或历史文件。从下方方案库确认应用，或先保存为方案后再关联。</span><el-button type="primary" :icon="Plus" :disabled="store.busy || !store.doc" @click="saver?.open('draft')">{{store.scope ? '保存草稿版本' : '保存模型草稿为方案'}}</el-button></div>
+    </section>
     <div class="df-panel directory-card">
       <div class="library-heading"><strong>方案文件夹</strong><el-button text icon="Refresh" @click="store.loadProfiles()">刷新文件</el-button></div>
       <ProfileLocation :path="store.profileDir"/>
@@ -221,9 +255,9 @@ onMounted(() => { void store.loadCatalog(); });
     </div>
     <div class="library-heading"><strong>方案库 · {{ filtered.length }} / {{ library.length }}</strong><span>筛选结果包含通用方案</span></div>
     <div v-if="filtered.length" class="library">
-      <article v-for="row in filtered" :key="row.id" class="df-panel profile" :class="{ selected: row.id === selected }">
+      <article v-for="row in filtered" :key="row.id" class="df-panel profile" :class="{ selected: row.id === selected, active: isActive(row) }">
         <button type="button" class="pick" :aria-pressed="row.id === selected" @click="selected = row.id === selected ? '' : row.id">
-          <span class="title"><span class="badge" aria-hidden="true">{{ row.name.slice(0,1) }}</span><strong>{{ row.name }}</strong><span class="indicator"><el-icon v-if="row.id === selected"><Check /></el-icon>{{ row.id === selected ? '已选中' : '选择' }}</span></span>
+          <span class="title"><span class="badge" aria-hidden="true">{{ row.name.slice(0,1) }}</span><strong>{{ row.name }}</strong><span v-if="row.id === activeId" class="indicator is-active"><el-icon><Check /></el-icon>当前应用</span><span v-else class="indicator"><el-icon v-if="row.id === selected"><Check /></el-icon>{{ row.id === selected ? '已选中' : '选择' }}</span></span>
           <span v-if="isVersion(row)" class="version-info">
             <el-tag size="small" :type="row.id === latest ? 'success' : 'info'">{{row.id === latest ? '最新版本' : store.scope ? '历史版本' : '版本'}}</el-tag>
             <el-tag v-if="row.id === store.versionId" size="small">当前版本</el-tag>
@@ -243,7 +277,7 @@ onMounted(() => { void store.loadCatalog(); });
           <span v-if="row.updated_at">更新于 {{ formatTime(row.updated_at) }}</span>
           <div class="df-actions">
             <el-button v-if="store.scope" type="primary" :plain="selected !== row.id" :disabled="store.busy" @click="loadDraft(row)">载入草稿</el-button>
-            <el-button v-else type="primary" :plain="selected !== row.id" :disabled="store.busy" @click="apply(row)">应用方案</el-button>
+            <el-button v-else type="primary" :plain="selected !== row.id" :disabled="store.busy" @click="apply(row)">{{ isActive(row) ? '重新应用' : '应用方案' }}</el-button>
             <el-button :icon="Edit" :disabled="store.busy" @click="editJson(row)">编辑 JSON</el-button>
             <el-dropdown trigger="click" placement="bottom-end">
               <el-button>更多<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
@@ -298,17 +332,30 @@ onMounted(() => { void store.loadCatalog(); });
 <style scoped>
 .filters.scoped { grid-template-columns: minmax(0, 1fr) auto; }
 .version-info { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; color:var(--df-muted); font-size:13px; }
-.directory-card{display:grid;gap:10px;padding:12px 18px;grid-template-columns:minmax(0,1fr)}.directory-card .library-heading,.draft-line{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0}.draft-line{font-size:13px;color:var(--df-accent)}.profile :deep(.location:not(.compact)){margin:0 14px 12px;flex-wrap:wrap;}.profile :deep(.location:not(.compact) code){flex-basis:80%}
+.active-profile { padding: 16px 18px; margin-bottom: 16px; border-color: var(--el-color-primary-light-7); background: var(--df-tint); }
+.active-profile .library-heading { margin-bottom: 12px; }
+.active-profile .library-heading span { color: var(--df-muted); }
+.active-body { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.active-main { display: grid; gap: 3px; min-width: 180px; flex: 1 1 220px; }
+.active-main strong { font-size: 17px; }
+.active-main code, .active-main span { font-size: 13px; color: var(--df-muted); }
+.active-stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--df-muted); }
+.active-stats b { color: var(--df-ink); }
+.active-empty { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--df-muted); }
+.active-empty strong { color: var(--df-ink); font-size: 15px; }
+.indicator.is-active { background: var(--df-good-bg); color: var(--df-good); }
+.directory-card{display:grid;gap:10px;padding:12px 18px;grid-template-columns:minmax(0,1fr)}.directory-card .library-heading,.draft-line{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0}.draft-line{font-size:13px;color:var(--df-accent)}.profile :deep(.location:not(.compact)){margin:0 14px 12px}
 .profiles { color: var(--df-ink); container-type: inline-size; }
 .filters { display: grid; grid-template-columns: minmax(210px, 1.65fr) repeat(2, minmax(0, 1fr)) auto; align-items: center; gap: 10px; padding: 16px; }
 .library-heading, .title, .indicator, .stats, .footer { display: flex; align-items: center; gap: 10px; }
 .library-heading { margin-bottom: -6px; }
 .library-heading strong { font-size: 16px; color: var(--df-ink); }
-.library { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 304px), 1fr)); gap: 16px; align-items: stretch; }
+.library { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; align-items: stretch; }
 .profile {display:flex;flex-direction:column;min-width: 0; transition: border-color .15s; }
+.profile.active { border-color: var(--df-accent); background: var(--df-tint); }
 .profile:hover { border-color: var(--df-accent); }
 .profile.selected { border-color: var(--df-accent); box-shadow: 0 0 0 1px var(--df-accent); }
-.pick { display: block; width: 100%; padding: 16px 18px; color: inherit; text-align: left; cursor: pointer; background: transparent; border: 0; border-radius: inherit; font: inherit; overflow-wrap: anywhere; }
+.pick { display: block; width: 100%; padding: 14px 16px; color: inherit; text-align: left; cursor: pointer; background: transparent; border: 0; border-radius: inherit; font: inherit; overflow-wrap: anywhere; }
 .pick:focus-visible { outline: 2px solid var(--df-accent); outline-offset: -3px; }
 .title { justify-content: space-between; margin-bottom: 5px; }
 .badge {display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--df-tint);color:var(--df-accent);font-weight:700;flex:none;} .profile:nth-child(3n+2) .badge {background:var(--df-good-bg);color:var(--df-good);} .profile:nth-child(3n) .badge{background:var(--df-violet-bg);color:var(--df-violet);} .title strong {flex:1;min-width:0;font-size: 17px; line-height: 24px; }
@@ -316,13 +363,14 @@ onMounted(() => { void store.loadCatalog(); });
 .indicator { flex-shrink: 0; gap: 4px; padding: 4px 9px; border-radius: 6px; background: var(--df-soft); }
 .selected .indicator { background: var(--df-tint); color: var(--df-accent); }
 .pick code, .description { display: block; }
-.description { margin: 9px 0 12px; line-height: 22px; color: var(--df-muted); white-space: pre-wrap; }
-.stats { padding: 12px 14px; border-radius: 8px; background: var(--df-soft); justify-content: space-between; margin-bottom: 14px; }
+.description { margin: 6px 0 10px; line-height: 20px; color: var(--df-muted); white-space: pre-wrap; }
+.stats { padding: 10px 12px; border-radius: 8px; background: var(--df-soft); justify-content: space-between; margin-bottom: 10px; }
 .selected .stats{background:var(--df-surface)}.stats b { margin-left: 3px; font-size: 16px; color: var(--df-ink); }
 .attribute { display: grid; grid-template-columns: 68px minmax(0, 1fr); line-height: 24px; }
 .attribute span:last-child { color: var(--df-ink); }
 .profile:not(.selected) :is(.title strong, .pick code, .description, .attribute span:last-child) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.footer {margin-top:auto; flex-wrap: wrap; justify-content: space-between; border-top: 1px solid var(--df-line); padding: 12px 14px; }
+.footer {margin-top:auto; flex-wrap: wrap; justify-content: space-between; border-top: 1px solid var(--df-line); padding: 10px 14px; }
+.footer > span { user-select: none; }
 .footer .df-actions { margin-left: auto; }
 .footer .el-button { margin: 0; padding-inline: 12px; }
 .hint { margin: 0 0 20px; line-height: 1.6; }

@@ -37,28 +37,6 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T;
 }
 
-export interface BrowserPreset { id: string; name: string; width: number; height: number }
-export type BrowserScope = 'host' | 'project' | 'profile' | 'scene';
-export interface BrowserSettings {
-  version: 1;
-  enabled: boolean;
-  defaultPreset: string;
-  presets: BrowserPreset[];
-  matrix: string[];
-  overrides: { scope: BrowserScope; key: string; preset: string }[];
-}
-export interface BrowserSettingsState {
-  revision: string;
-  file: string;
-  host: string;
-  project: string;
-  profile: string;
-  settings: BrowserSettings;
-  defaults?: BrowserSettings;
-  calibrationUrl?: string;
-  effective: { source: string; preset: BrowserPreset };
-}
-
 export interface ProviderRecord {
   host: string;
   id: string; label: string; description: string; executors: string[]; enabled: boolean;
@@ -70,9 +48,6 @@ export interface RoutingResources {
 export const configApi = {
   routingResources: () => request<RoutingResources>('GET', '/api/routing-resources'),
   saveResources: (revision: string, providers: ProviderRecord[]) => request<RoutingResources>('PUT', '/api/routing-resources', {revision,providers}),
-  browserSettings: () => request<BrowserSettingsState>('GET', '/api/browser-settings'),
-  saveBrowserSettings: (revision: string, settings: BrowserSettings) =>
-    request<BrowserSettingsState>('PUT', '/api/browser-settings', { revision, settings }),
   executionCenter: (scope='@local') => request<ExecutionCenter & {boundProject?:string}>('GET','/api/execution-center?scope='+encodeURIComponent(scope)),
   health: () => request<{ status: string; revision: string }>('GET', '/health'),
   load: () => request<ConfigState>('GET', '/api/config'),

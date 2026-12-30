@@ -64,29 +64,6 @@ impl Registry {
     Ok(())
   }
 
-  fn protect_references(&self, next: &Self, dir: &Path) -> Result<(), String> {
-    let removed: Vec<_> = self.providers.iter().filter_map(|old| {
-      if old.host != "@local" { return None; }
-      let new = next.providers.iter().find(|p| p.host == old.host && p.id == old.id);
-      if new.is_some_and(|p| old.executors.iter().all(|e| p.executors.contains(e))) { return None; }
-      Some((old, new))
-    }).collect();
-    if removed.is_empty() { return Ok(()); }
-    let file = working_file(dir);
-    let error = "无法核对当前模型引用，请检查工作配置";
-    let bytes = checked_read(&file, crate::domain::MAX_BYTES)?.ok_or(error)?;
-    let doc: Value = serde_json::from_slice(&bytes).map_err(|_| error)?;
-    for model in doc["models"].as_object().ok_or(error)?.values() {
-      let executor = model["executor"].as_str().ok_or(error)?;
-      for (old, new) in &removed {
-        if model["provider"].as_str() == Some(old.id.as_str())
-          && (new.is_none() || (old.executors.iter().any(|e| e == executor)
-            && !new.is_some_and(|p| p.executors.iter().any(|e| e == executor))))
-        { return Err("已保存的模型仍引用该供应商或执行工具，请先调整模型（含停用模型）".into()); }
-      }
-    }
-    Ok(())
-  }
 }
 
 fn checked_read(file: &Path, limit: usize) -> Result<Option<Vec<u8>>, String> {
@@ -154,7 +131,6 @@ fn resources(dir: &Path, body: Option<Value>) -> Result<Value, String> {
     let result = (|| -> Result<(), String> {
       let (old, current) = load(&file)?;
       if current != update.revision { return Err(CONFLICT.into()); }
-      old.protect_references(&next, dir)?;
       out.write_all(&bytes).and_then(|_| out.sync_all()).map_err(|_| "写入供应商档案失败")?;
       drop(out);
       fs::rename(&tmp, &file).map_err(|_| "替换供应商档案失败".into())

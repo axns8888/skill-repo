@@ -129,7 +129,7 @@ export function validate(doc) {
     if (!has(doc.presets, doc.dsh.child_preset)) throw Error('dsh.child_preset 必须引用已登记预设');
     if (!Array.isArray(doc.dsh.scenarios) || !doc.dsh.scenarios.length || new Set(doc.dsh.scenarios).size !== doc.dsh.scenarios.length || doc.dsh.scenarios.some(id => !has(doc.scenarios, id))) throw Error('dsh.scenarios 需要不重复的已登记场景');
     const native = doc.dsh.native_reasoning_models ?? [];
-    if (!Array.isArray(native) || new Set(native).size !== native.length || native.some(id => !doc.models[id] || !['codex', 'claude'].includes(doc.models[id].executor))) throw Error('dsh.native_reasoning_models 只能引用 Codex/Claude Code 模型');
+    if (!Array.isArray(native) || new Set(native).size !== native.length || native.some(id => !doc.models[id])) throw Error('dsh.native_reasoning_models 只能引用已登记模型');
   }
   return doc;
 }
@@ -159,8 +159,6 @@ export function compile(doc, presetId = doc.active_preset, includeChildren = tru
   const preset = doc.presets[presetId], scenarios = {};
   function ready(selection, label) {
     if (!doc.models[selection.tier]?.enabled) throw Error(label + ' 使用的模型 ' + selection.tier + ' 尚未启用；先填写准确渠道/模型并设置 enabled=true');
-    const requiredExecutor = { codex_only: 'codex', claude_only: 'claude' }[presetId];
-    if (requiredExecutor && doc.models[selection.tier].executor !== requiredExecutor) throw Error(label + ' 与应用方式不匹配，需要 ' + requiredExecutor + ' 执行工具');
     if (selection.team && doc.models[selection.tier].executor !== 'dsh') throw Error(label + ' 的团队策略需要 DSH 模型');
     return selection;
   }

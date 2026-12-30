@@ -26,7 +26,11 @@ pub(super) fn linked(meta: &fs::Metadata) -> bool {
 fn profiles_dir(dir: &Path) -> Result<PathBuf, String> {
   let dir = std::path::absolute(dir).map_err(|e| e.to_string())?;
   if linked(&fs::symlink_metadata(&dir).map_err(|e| e.to_string())?) { return Err("数据目录不能是链接".into()); }
-  let base = dir.join("profiles");
+  // 便携客户端在程序同目录的 version/ 保存方案；开发模式仍沿用数据目录的 profiles/。
+  let base = match crate::portable::root()? {
+    Some(root) => root.join("version"),
+    None => dir.join("profiles"),
+  };
   match fs::create_dir(&base) {
     Ok(()) => (),
     Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
@@ -307,6 +311,15 @@ pub(super) fn referencing_profile(dir: &Path, kind: &str, id: &str) -> Result<Op
   Ok(None)
 }
 
+/// 当前本机模型表与已应用方案一致时，返回该方案编号；一旦手工改写或恢复备份即解除关联。
+pub(crate) fn applied_profile(dir: &Path, doc: &Value) -> String {
+  let Ok(state) = crate::repo::read_json(&crate::repo::project_file(dir)) else { return String::new(); };
+  let Some(id) = state.get("browserProfile").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) else { return String::new(); };
+  let Ok(file) = profile_path(dir, id) else { return String::new(); };
+  let Ok((profile, _)) = load_profile_file(&file, id) else { return String::new(); };
+  if profile.get("config") == Some(doc) { id.to_owned() } else { String::new() }
+}
+
 pub fn profile_list(app: AppHandle, host: Option<String>, project: Option<String>, state: Option<String>) -> Result<Value, String> {
   let dir = data_dir(&app)?;
   migrate_hosts(&dir)?;
@@ -463,11 +476,10 @@ pub fn profile_delete(app: AppHandle, id: String) -> Result<Value, String> {
   Ok(json!({ "ok": true }))
 }
 
-fn bind_browser_profile(dir: &Path, id: &str) -> Result<(), String> {
+fn record_applied_profile(dir: &Path, id: &str) -> Result<(), String> {
   let file = crate::repo::project_file(dir);
   let mut state = crate::repo::read_json(&file)?;
   if !state.is_object() || !valid_id(id) { return Err("项目状态或方案编号无效".into()); }
-  let project = state["project"].as_str().unwrap_or_default().trim().to_owned();
   state["browserProfile"] = json!(id);
   let bytes = serde_json::to_vec_pretty(&state).map_err(|e| e.to_string())?;
   if bytes.len() > MAX_BYTES { return Err("项目状态过大".into()); }
@@ -478,15 +490,6 @@ fn bind_browser_profile(dir: &Path, id: &str) -> Result<(), String> {
   if let Err(e) = result.and_then(|_| fs::rename(&tmp, &file)) {
     let _ = fs::remove_file(&tmp); return Err(e.to_string());
   }
-  if project.is_empty() { return Ok(()); }
-  if !Path::new(&project).is_absolute() { return Err("请关联绝对项目路径".into()); }
-  let script = crate::portable::skill("dsh-browser-execution/viewport.cjs")?;
-  let mut cmd = crate::portable::node()?;
-  use std::process::Stdio;
-  let status = cmd.arg(script).args(["bind", "--project", &project, "--profile", id])
-    .env_remove("NODE_OPTIONS").env_remove("DEVFLOW_VIEWPORT_FILE")
-    .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().map_err(|e|e.to_string())?;
-  if !status.success() { return Err("请更新浏览器执行技能".into()); }
   Ok(())
 }
 
@@ -500,10 +503,8 @@ pub fn profile_apply(app: AppHandle, id: String, revision: String) -> Result<Val
     return Err("CONFLICT: 当前配置已被其他窗口修改，请重新加载后再套用方案".into());
   }
   commit(profile.get("config").ok_or("方案档案缺少 config")?, &dir)?;
-  let binding = bind_browser_profile(&dir, &id);
-  let mut result = config_state_payload(&app)?;
-  if let Err(e) = binding { result["browserWarning"] = json!(format!("模型方案已应用，浏览器尺寸关联未完全同步：{}", e)); }
-  Ok(result)
+  record_applied_profile(&dir, &id)?;
+  config_state_payload(&app)
 }
 
 fn project_root(project: &str) -> Result<PathBuf, String> {

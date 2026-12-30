@@ -218,7 +218,7 @@ pub fn config_validate(text: String) -> Result<ValidationReport, String> {
       let default_ok = preset.get("default").and_then(|d| d.get("tier")).and_then(Value::as_str)
         .and_then(|tier| doc.get("models").and_then(|m| m.get(tier)))
         .and_then(|model| model.get("enabled")).and_then(Value::as_bool) == Some(true);
-      if default_ok && !id.starts_with("claude_only") { ready.push(id.clone()); }
+      if default_ok { ready.push(id.clone()); }
       else { warnings.push(format!("预设 {} 的默认模型未启用或不匹配", id)); }
     }
   }
@@ -291,6 +291,7 @@ pub fn config_state_payload(app: &AppHandle) -> Result<Value, String> {
     "project": project.get("project").cloned().unwrap_or(json!("")),
     "source": project.get("source").cloned().unwrap_or(json!("project")),
     "shared": project.get("shared").cloned().unwrap_or(json!(false)),
+    "appliedProfile": crate::service::profile_service::applied_profile(&dir, &s.doc),
     "doc": s.doc,
     "revision": s.revision,
     "added": [],
@@ -312,7 +313,7 @@ fn inspect_doc(doc: &Value) -> Result<Value, String> {
     let default_ok = preset.get("default").and_then(|d| d.get("tier")).and_then(Value::as_str)
       .and_then(|tier| models.get(tier))
       .and_then(|m| m.get("enabled")).and_then(Value::as_bool) == Some(true);
-    if default_ok && !id.starts_with("claude_only") { ready.push(id.clone()); }
+    if default_ok { ready.push(id.clone()); }
     else { warnings.push(format!("预设 {} 的默认模型未启用或不匹配", id)); }
   }
   Ok(json!({"active_preset":doc.get("active_preset"),"ready":warnings.is_empty(),"ready_presets":ready,"warnings":warnings,"models_count":models.len(),"scenarios_count":doc.get("scenarios").and_then(Value::as_object).map(|m|m.len()).unwrap_or(0),"presets_count":presets.len()}))
@@ -327,9 +328,9 @@ mod tests {
     let text = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("data/baseline.json")).unwrap();
     let doc = parse_doc(&text).unwrap();
     assert_eq!(doc.get("active_preset").and_then(Value::as_str), Some("mixed"));
-    assert_eq!(doc.get("models").unwrap().as_object().unwrap().len(), 10);
+    assert_eq!(doc.get("models").unwrap().as_object().unwrap().len(), 4);
     assert_eq!(doc.get("scenarios").unwrap().as_object().unwrap().len(), 19);
-    assert_eq!(doc.get("presets").unwrap().as_object().unwrap().len(), 9);
+    assert_eq!(doc.get("presets").unwrap().as_object().unwrap().len(), 4);
   }
 
   #[test]

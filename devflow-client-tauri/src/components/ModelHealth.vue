@@ -1,4 +1,5 @@
 <script setup>
+import { useSceneReferences } from '@/lib/use-display-order.js';
 import { computed, ref, shallowRef } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { healthReport, planModelChange } from '../lib/model-health.js';
@@ -8,8 +9,19 @@ import { useConfigStore } from '@/stores/config';
 import { useJsonEditor } from '@/stores/editor';
 const store=useConfigStore(), editor=useJsonEditor();
 const emit=defineEmits(['applied']);
-const report=computed(()=>healthReport(store.doc));
+const includeAll=ref(false);
+const relevantIds=computed(()=>new Set([store.doc?.active_preset,store.doc?.dsh?.child_preset,protectedPreset.value].filter(Boolean)));
+const report=computed(()=>{
+  const doc=store.doc;
+  if(!doc) return {presets:[],issues:[]};
+  if(includeAll.value) return healthReport(doc);
+  const presets=Object.fromEntries(Object.entries(doc.presets).filter(([id])=>relevantIds.value.has(id)));
+  return healthReport({...doc,presets});
+});
+const issues=useSceneReferences(()=>store.doc,()=>report.value.issues);
 const failed=computed(()=>report.value.presets.filter(p=>!p.ready));
+const activeFailed=computed(()=>report.value.presets.filter(p=>p.active && !p.ready));
+const unusedIssues=computed(()=>report.value.issues.filter(i=>!i.active).length);
 const actions={replace:'批量改派',disable:'停用模型',delete:'删除模型'};
 const showHealth=ref(false), showPlan=ref(false), source=ref(''), target=ref(''), action=ref('replace');
 const original=shallowRef(null), entry=shallowRef(null), retire=ref([]);
@@ -21,7 +33,7 @@ function open(id,operation,patch=null) {
 defineExpose({open});
 const refs=computed(()=>original.value && modelReferences(original.value,source.value));
 const removable=computed(()=>refs.value.defaults.filter(k=>![original.value.active_preset,original.value.dsh?.child_preset,protectedPreset.value].includes(k)));
-const affected=computed(()=>refs.value.affected.filter(row=>!retire.value.includes(row.presetId)));
+const affected=useSceneReferences(()=>original.value,()=>refs.value?.affected.filter(row=>!retire.value.includes(row.presetId)) ?? []);
 const needsTarget=computed(()=>action.value==='replace' || refs.value.defaults.some(k=>!retire.value.includes(k)) || refs.value.scenarios.some(r=>!retire.value.includes(r.presetId)));
 function plan(to) {return planModelChange(original.value,source.value,{action:action.value,target:to,entry:entry.value,retire:retire.value,protectedPreset:protectedPreset.value});}
 const candidates=computed(()=>sceneModelOptions(original.value.models).filter(m=>m.id!==source.value).map(m=>{
@@ -45,14 +57,16 @@ async function apply() {
 }
 </script>
 <template>
-  <el-button icon="FirstAidKit" :title="'健康检查 · '+failed.length+' 套异常 / '+report.issues.length+' 项提示'" @click="showHealth=true">
-    健康检查 <span v-if="failed.length || report.issues.length" class="health-count">{{failed.length || report.issues.length}} {{failed.length ? '套异常' : '项提示'}}</span>
+  <el-button icon="FirstAidKit" :title="'健康检查 · 当前生效方案 '+activeFailed.length+' 套异常 / '+report.issues.length+' 项提示'" @click="showHealth=true">
+    健康检查 <span v-if="activeFailed.length || report.issues.length" class="health-count">{{activeFailed.length || report.issues.length}} {{activeFailed.length ? '套异常' : '项提示'}}</span>
   </el-button>
   <el-dialog v-model="showHealth" title="模型依赖与健康检查" width="min(860px,95vw)" append-to-body top="6vh">
-    <p>按当前草稿检查 · {{report.presets.length-failed.length}} / {{report.presets.length}} 套方案可编译。仅检查配置，不调用供应商。</p>
-    <el-alert v-if="failed.some(p=>p.id===store.activePreset)" title="当前方案无法完整编译，请优先修复" :closable="false" type="error"/>
+    <p>按当前草稿检查当前生效方案（活动方案、子任务方案与项目关联方案）· {{report.presets.length-failed.length}} / {{report.presets.length}} 套可编译。仅检查配置，不调用供应商。</p>
+    <el-checkbox v-model="includeAll" style="margin-bottom:8px">同时检查未启用预设（含历史方案继承的默认模型）</el-checkbox>
+    <el-alert v-if="activeFailed.length" title="当前活动方案无法完整编译，请优先修复" :closable="false" type="error"/>
     <div v-for="p in failed" :key="p.id" class="issue"><b>{{p.label}}</b><span>{{p.reason}}</span></div>
-    <el-table v-if="report.issues.length" :data="report.issues" max-height="370">
+    <el-table v-if="report.issues.length" :data="issues" max-height="370">
+      <el-table-column label="是否启用" width="100"><template #default="{row}"><el-tag size="small" :type="row.active ? 'warning' : 'info'">{{row.active ? '当前活动' : '未启用'}}</el-tag></template></el-table-column>
       <el-table-column label="方案 / 分配" min-width="160"><template #default="{row}"><strong>{{store.doc.presets[row.preset].label}}</strong><div>{{store.doc.scenarios[row.scene]?.label || '默认模型'}}</div></template></el-table-column>
       <el-table-column label="模型" prop="tier" min-width="110"/>
       <el-table-column label="检查结果" prop="message" min-width="200"/>

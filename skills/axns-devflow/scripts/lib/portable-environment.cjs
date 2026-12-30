@@ -12,29 +12,6 @@ function check(ok, message = '项目环境配置格式无效或包含未授权�
 function shape(obj, keys) {
   check(obj && typeof obj === 'object' && Object.getPrototypeOf(obj) === Object.prototype && Object.keys(obj).every(k => keys.includes(k)));
 }
-function validateBrowser(s) {
-  shape(s, ['version', 'enabled', 'defaultPreset', 'presets', 'matrix', 'overrides']);
-  check(s.version === 1 && typeof s.enabled === 'boolean');
-  check(Array.isArray(s.presets) && s.presets.length > 0 && s.presets.length <= 64);
-  const ids = new Set();
-  for (const p of s.presets) {
-    shape(p, ['id', 'name', 'width', 'height']);
-    check(id(p.id) && !ids.has(p.id), '浏览器尺寸编号无效或重复');
-    check(typeof p.name === 'string' && p.name.trim() === p.name && p.name.length > 0 && p.name.length <= 64 &&
-      !/[\x00-\x1f\x7f/\\:@=]/.test(p.name) && !/(?:bearer\s|sk-|token|password|secret|api[_-]?key)/i.test(p.name), '浏览器尺寸名称无效或含敏感信息');
-    check(Number.isInteger(p.width) && p.width >= 320 && p.width <= 7680 && Number.isInteger(p.height) && p.height >= 240 && p.height <= 4320, '浏览器宽高超出范围');
-    ids.add(p.id);
-  }
-  check(ids.has(s.defaultPreset), '默认尺寸不存在');
-  check(Array.isArray(s.matrix) && s.matrix.every(item => ids.has(item)) && new Set(s.matrix).size === s.matrix.length, '验收组合存在重复或无效尺寸');
-  check(Array.isArray(s.overrides) && s.overrides.length <= 256);
-  const seen = new Set();
-  for (const rule of s.overrides) {
-    shape(rule, ['scope', 'key', 'preset']);
-    check(rule.scope === 'scene' && id(rule.key) && ids.has(rule.preset) && !seen.has(rule.key), '只支持有效且不重复的场景尺寸覆盖');
-    seen.add(rule.key);
-  }
-}
 function validateEnvironment(env) {
   shape(env, ['version', 'dsh', 'browser']);
   check(env.version === 1, '项目环境版本无效');
@@ -44,9 +21,10 @@ function validateEnvironment(env) {
       check(key === 'defaultEnabled' ? typeof value === 'boolean' : Number.isInteger(value) && value >= 1 && value <= maxima[key], 'DSH 期望值类型或范围无效：' + key);
     }
   }
-  if (Object.hasOwn(env, 'browser')) validateBrowser(env.browser);
+  // Legacy browser viewport settings are ignored; default viewport size is owned by dsh-control-windows.
   check(Buffer.byteLength(JSON.stringify(env)) <= LIMIT, '项目环境超过32 KiB');
-  return env;
+  const cleaned = { ...env }; delete cleaned.browser;
+  return cleaned;
 }
 function safeParents(file) {
   for (let at = path.dirname(file); ; at = path.dirname(at)) {
@@ -70,7 +48,8 @@ function readEnvironment(project) {
 }
 function saveEnvironment(project, environment, revision) {
   const file = environmentFile(project), lock = file + '.lock', tmp = file + '.' + randomUUID() + '.tmp';
-  const content = JSON.stringify(validateEnvironment(environment)) + '\n';
+  const cleaned = { ...environment }; delete cleaned.browser;
+  const content = JSON.stringify(validateEnvironment(cleaned)) + '\n';
   safeParents(file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   try { fs.mkdirSync(lock); }

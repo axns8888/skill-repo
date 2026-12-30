@@ -12,8 +12,6 @@ export function healthReport(doc) {
     const check = (choice,scene) => {
       const tier = choice.tier, m = doc.models[tier];
       if (!m?.enabled) {add(id,tier,'disabled','模型已停用',scene);return;}
-      const tool = {codex_only:'codex',claude_only:'claude'}[id];
-      if (tool && m.executor !== tool) add(id,tier,'executor','方案需要 '+tool+' 执行工具',scene);
       if (choice.team && m.executor !== 'dsh') add(id,tier,'team','团队策略需要原生执行工具',scene);
       const level = choice.reasoning ?? m.reasoning;
       if (level && m.supported_reasoning && !m.supported_reasoning.includes(level)) add(id,tier,'depth','不支持推理强度 '+level,scene);
@@ -37,7 +35,7 @@ export function healthReport(doc) {
     }
     let reason = '';
     try {compile(doc,id);} catch(e) {reason=e.message;}
-    return {id, label:p.label, reason, ready:!reason, count:issues.length-start};
+    return {id, label:p.label, reason, ready:!reason, active:id===doc.active_preset || id===doc.dsh?.child_preset, count:issues.length-start};
   });
   return {presets,issues};
 }
@@ -62,7 +60,8 @@ export function planModelChange(doc, id, {action='replace', target, retire=[], p
   if (action==='disable') next.models[id]={...(entry ?? next.models[id]),enabled:false};
   const changed=action==='delete' ? removeModel(next,id) : validate(next);
   const before=healthReport(doc), after=healthReport(changed);
-  const signature = r=>JSON.stringify([r.preset,r.scene,r.code,r.tier]);
+  // 只拦「新增」的失败类型；历史方案已有的同类问题不因改派换了个档位而重复阻断。
+  const signature = r=>JSON.stringify([r.preset,r.scene,r.code]);
   const prior=new Set(before.issues.map(signature));
   const added=after.issues.find(item=>!prior.has(signature(item)));
   if (added) throw Error(`${changed.presets[added.preset].label} · ${changed.scenarios[added.scene]?.label ?? '默认分配'}：${added.message}`);

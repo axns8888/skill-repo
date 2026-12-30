@@ -14,20 +14,24 @@ export const useConfigStore = defineStore('config', () => {
   type Scope = {host:string;project:string};
   const scope = ref<Scope|null>(null);
   const versionId = ref(''), versionRevision = ref('');
-  const projectOrigin = ref<{project:string; projectRevision:string} | null>(null);
+  const appliedProfile = ref('');
+  // 仅在内存保留原同步基线；不把用户项目快照写入全局存储。
+  type DraftSnapshot = {config:ModelConfig; environment?:PortableEnvironment};
+  const projectOrigin = ref<{project:string; projectRevision:string; base:DraftSnapshot} | null>(null);
+  const cloneSnapshot = (value:DraftSnapshot):DraftSnapshot => JSON.parse(JSON.stringify(value));
   const portableDraft = computed(()=>!!scope.value || !!projectOrigin.value);
   const scopeId = computed(()=>scope.value ? `${scope.value.host}+${scope.value.project}` : '@local');
-  function importProjectDraft(config:ModelConfig, env:PortableEnvironment|undefined, project:string, projectRevision:string) {
+  function importProjectDraft(config:ModelConfig, env:PortableEnvironment|undefined, project:string, projectRevision:string, original?:DraftSnapshot) {
     if (busy.value || !project || !/^[a-f0-9]{64}$/.test(projectRevision)) throw Error('项目读取已失效，请刷新');
     validateDoc(config);
     const snapshot=JSON.parse(JSON.stringify({config,env:env??{version:1}}));
     doc.value=snapshot.config; environment.value=snapshot.env;
     versionId.value=''; versionRevision.value=''; conflict.value=false; dirty.value=true;
-    projectOrigin.value={project,projectRevision};
+    projectOrigin.value={project,projectRevision,base:cloneSnapshot(original ?? {config,environment:env})};
   }
-  function acknowledgeProject(project:string, projectRevision:string) {
+  function acknowledgeProject(project:string, projectRevision:string, actual:DraftSnapshot) {
     if (projectOrigin.value?.project!==project || !/^[a-f0-9]{64}$/.test(projectRevision)) return;
-    projectOrigin.value={project,projectRevision}; dirty.value=false;
+    projectOrigin.value={project,projectRevision,base:cloneSnapshot(actual)}; dirty.value=false;
   }
   const environment=ref<PortableEnvironment>({version:1});
   function setEnvironmentPart<K extends "dsh"|"browser">(key:K, value?:PortableEnvironment[K]) {
@@ -49,12 +53,20 @@ export const useConfigStore = defineStore('config', () => {
 
   const toast = (text: string, kind: 'info' | 'success' | 'warning' | 'error' = 'info') => { status.value = { text, kind }; };
   const activePreset = computed(() => doc.value?.active_preset ?? '');
+  const currentProfile = computed(() => {
+    const latest = profiles.value.slice().sort((a, b) => String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? '')))[0]?.id ?? '';
+    const id = scope.value ? versionId.value : (appliedProfile.value || latest);
+    if (!id) return null;
+    const row = profiles.value.find(p => p.id === id);
+    return { id, name: row?.name || id, exact: scope.value ? !dirty.value : appliedProfile.value === id };
+  });
   const models = computed(() => doc.value ? Object.entries(doc.value.models) : []);
   const scenarios = computed(() => doc.value ? Object.entries(doc.value.scenarios) : []);
   const presets = computed(() => doc.value ? Object.entries(doc.value.presets) : []);
 
   function applyState(next: ConfigState) {
     projectOrigin.value=null;
+    appliedProfile.value = next.appliedProfile ?? '';
     state.value = next;
     doc.value = next.doc;
     revision.value = next.revision;
@@ -74,10 +86,11 @@ export const useConfigStore = defineStore('config', () => {
         const prefix = next.host + '+' + next.project + '+';
         const ids = list.profiles.map(p=>p.id).filter(k=>k.startsWith(prefix) && /^\d{8}\+\d{4}$/.test(k.slice(prefix.length))).sort();
         id = ids.at(-1) || '';
-        if (id) { const item = await profileApi.get(id); snapshot = item.profile.config; env=item.profile.environment ?? {version:1}; digest = item.revision; validateDoc(snapshot); }
-        profiles.value = list.profiles; profileDir.value = list.directory;
-      }
-      applyState(local); environment.value=env; doc.value = snapshot; versionId.value = id; versionRevision.value = digest;
+    if (id) { const item = await profileApi.get(id); snapshot = item.profile.config; env=item.profile.environment ?? {version:1}; digest = item.revision; validateDoc(snapshot); }
+    profiles.value = list.profiles; profileDir.value = list.directory;
+  }
+  applyState(local); if (next) appliedProfile.value = '';
+  environment.value=env; doc.value = snapshot; versionId.value = id; versionRevision.value = digest;
       scope.value = next ? {...next} : null;
       try { if(next) localStorage.setItem(scopeKey,JSON.stringify(next)); else localStorage.removeItem(scopeKey); }
       catch { toast('当前切换已生效，但无法记住选择', 'warning'); }
@@ -92,11 +105,13 @@ export const useConfigStore = defineStore('config', () => {
   function selectVersion(row:ProfileSummary, model:ModelConfig) {
     if (!scope.value || !row.id.startsWith(scope.value.host+'+'+scope.value.project+'+')) throw Error('版本与当前主机和项目不匹配');
     validateDoc(model); doc.value = model; dirty.value = false; conflict.value = false;
+    appliedProfile.value = '';
     if (row.environment) environment.value=JSON.parse(JSON.stringify(row.environment));
     versionId.value = row.id; versionRevision.value = row.revision || '';
   }
   function loadAsNew(model:ModelConfig,env?:PortableEnvironment) {
     projectOrigin.value=null;
+    appliedProfile.value = '';
     environment.value=env ?? {version:1};
     validateDoc(model);versionId.value='';versionRevision.value='';replaceDraft(model);
   }
@@ -246,10 +261,23 @@ export const useConfigStore = defineStore('config', () => {
     try {
       const next = await profileApi.apply(id, revision.value);
       applyState(next);
-      if (next.browserWarning) toast(next.browserWarning, 'warning');
-      else toast('已套用配置方案 ' + id + '，旧配置已自动备份', 'success');
+      toast('已套用配置方案 ' + id + '，旧配置已自动备份', 'success');
     }
     catch (e) { if (e instanceof ApiError && e.status === 409) conflict.value = true; toast('套用配置方案失败：' + (e as Error).message, 'error'); }
+    finally { busy.value = false; }
+  }
+  async function updateCurrentProfile() {
+    const id = currentProfile.value?.id;
+    if (scope.value || !id || busy.value || conflict.value || !doc.value) return;
+    const row = profiles.value.find(p => p.id === id);
+    if (!row?.revision) return toast('请先刷新方案列表再更新', 'warning');
+    busy.value = true;
+    try {
+      await profileApi.save(id, row.name, row.description, row.hosts, row.projects, row.states, doc.value, row.revision, environment.value);
+      await loadProfiles();
+      applyState(await profileApi.apply(id, ''));
+      toast('已更新配置方案「' + row.name + '」', 'success');
+    } catch (e) { if (e instanceof ApiError && e.status === 409) conflict.value = true; toast('更新配置方案失败：' + (e as Error).message, 'error'); }
     finally { busy.value = false; }
   }
   async function deleteProfile(id: string) {
@@ -298,7 +326,7 @@ export const useConfigStore = defineStore('config', () => {
     } catch (e) { toast('导入配置方案失败：' + (e as Error).message, 'error'); }
   }
   function applyLive(next: ConfigState) { applyState(next); }
-  return { projectOrigin,portableDraft,scopeId,importProjectDraft,acknowledgeProject,environment,setEnvironmentPart,scope,loadAsNew,versionId,versionRevision,selectVersion,openVersion,overwriteVersion,switchScope,restoreScope,saveVersion,state, doc, revision, dirty, conflict, busy, status, toast, activePreset, models, scenarios, presets, profileDir, profiles, knownHosts, knownProjects, knownStates, catalog, dshSettings, loadProfiles, loadCatalog, saveCatalogItem, deleteCatalogItem, applyLive,
+  return { projectOrigin,portableDraft,scopeId,importProjectDraft,acknowledgeProject,environment,setEnvironmentPart,scope,loadAsNew,versionId,versionRevision,appliedProfile,currentProfile,selectVersion,openVersion,overwriteVersion,switchScope,restoreScope,saveVersion,state, doc, revision, dirty, conflict, busy, status, toast, activePreset, models, scenarios, presets, profileDir, profiles, knownHosts, knownProjects, knownStates, catalog, dshSettings, loadProfiles, loadCatalog, saveCatalogItem, deleteCatalogItem, applyLive,
     load, mutate, replaceDraft, save, saveProject, reloadDshSettings, saveDshSettings, checkDshEnv, applyDshEnv, templatePreview, templateApply, templateRecord, restoreBackup, resetBaseline, liveSnapshot,
-    updateProfileMeta, applyProfile, deleteProfile, exportProfile, exportToProject, importProfileFile };
+    updateProfileMeta, applyProfile, updateCurrentProfile, deleteProfile, exportProfile, exportToProject, importProfileFile };
 });

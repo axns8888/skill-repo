@@ -1,6 +1,5 @@
 use crate::domain::{ProjectSavePayload, SavePayload};
 use crate::repo;
-use crate::service::browser_service;
 use crate::service::routing_resources;
 use crate::service::dsh_service::{run, Operation};
 use crate::repo::file_repo::{data_dir, list_backups};
@@ -267,11 +266,6 @@ pub fn router(state: HttpState) -> Router {
     }).put(|State(state): State<HttpState>, Json(body): Json<Value>| async {
       to_response(routing_resources::run(state.app, Some(body)).await)
     }).layer(axum::extract::DefaultBodyLimit::max(routing_resources::LIMIT)))
-    .route("/api/browser-settings", get(|State(state): State<HttpState>| async {
-      to_response(browser_service::run(state.app, None).await)
-    }).put(|State(state): State<HttpState>, Json(body): Json<Value>| async {
-      to_response(browser_service::run(state.app, Some(body)).await)
-    }).layer(axum::extract::DefaultBodyLimit::max(12 * 1024)))
     .route("/api/dsh-settings", get(|| async { to_response(run(Operation::Read).await) })
       .put(|Json(body): Json<Value>| async { to_response(run(Operation::Save(body)).await) }))
     .route("/api/dsh-env-check", get(|| async { to_response(run(Operation::Check).await) }))

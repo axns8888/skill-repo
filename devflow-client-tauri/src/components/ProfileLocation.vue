@@ -21,6 +21,6 @@ async function access(action: 'open' | 'reveal' | 'folder' | 'copy') {
 </template>
 <style scoped>
 .location{display:flex;gap:6px;align-items:center;min-width:0;border-radius:9px;background:var(--df-soft);padding:8px 12px;color:var(--df-muted)}
-.location code{flex:1;min-width:0;overflow-wrap:anywhere;user-select:text;font-size:13px;} .compact code{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.location code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;user-select:text;font-size:13px;}
 .location button{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;min-height:30px;font-size:13px;border:0;border-radius:6px;background:none;color:var(--df-accent);padding:0 5px;} .location button:hover{background:var(--df-tint)}.copy-path{min-width:30px;} .compact{margin:0 14px 12px;padding:4px 8px;gap:2px;}
 </style>

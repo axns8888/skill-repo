@@ -5,6 +5,12 @@
       "id": "win-zhc",
       "name": "张虎城电脑",
       "updated_at": "2026-12-25T16:46:17.468375100+08:00"
+    },
+    {
+      "description": "",
+      "id": "win-gx703hr",
+      "name": "笔记本",
+      "updated_at": "2026-12-27T10:18:58.529709300+08:00"
     }
   ],
   "projects": [
@@ -13,6 +19,12 @@
       "id": "koi-admin-pro",
       "name": "koi框架pro版",
       "updated_at": "2026-12-25T16:46:49.013553400+08:00"
+    },
+    {
+      "description": "",
+      "id": "smartkb",
+      "name": "企业知识库",
+      "updated_at": "2026-12-27T10:19:15.848138500+08:00"
     }
   ],
   "states": [
@@ -21,6 +33,12 @@
       "id": "state-process",
       "name": "进行中",
       "updated_at": "2026-12-25T16:47:28.094610400+08:00"
+    },
+    {
+      "description": "",
+      "id": "state-finish",
+      "name": "已完成",
+      "updated_at": "2026-12-27T10:21:21.418472700+08:00"
     }
   ]
 }

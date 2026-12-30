@@ -85,8 +85,7 @@ test('非版本库无设置文件时采用唯一模型表，原始字节摘要�
   setup();
   const raw = '\uFEFF' + JSON.stringify(doc, null, 2).replaceAll('\n', '\r\n') + '\r\n';
   write('_plan/model-routing.json', raw);
-  write('.devflow/environment.json', { version: 1, dsh: { defaultEnabled: false, maxRounds: 18 },
-    browser: { version: 1, enabled: true, defaultPreset: 'wide', presets: [{ id: 'wide', name: '常规', width: 1280, height: 800 }], matrix: [], overrides: [] } });
+  write('.devflow/environment.json', { version: 1, dsh: { defaultEnabled: false, maxRounds: 18 } });
   const report = verify();
   assert.equal(report.state, 'loaded', JSON.stringify(report.checks));
   assert.equal(report.preset, 'mixed');
@@ -100,7 +99,7 @@ test('非版本库无设置文件时采用唯一模型表，原始字节摘要�
   assert.equal(check('自动执行').status, 'warn');
   assert.equal(check('供应商').status, 'unknown');
   assert.equal(check('子任务').status, 'pass');
-  assert.match(check('浏览器').detail, /1280 × 800/);
+  assert.doesNotMatch(check('浏览器').detail, /默认尺寸/);
   assert.equal(check('期望').status, 'unknown');
   assert.match(check('期望').detail, /2 项/);
 });
@@ -151,11 +150,20 @@ test('真实登记、初始化、路由和接管命令：短工单覆盖高于�
   const completed = verify(id).task;
   assert.equal(completed.status, 'completed');
   assert.equal(completed.source, 'unit');
-  assert.equal(completed.configured, '');
+  assert.equal(completed.scene,'simple_execution');
+  assert.equal(completed.preset,doc.active_preset);
+  assert.equal(completed.configHash,declared.config_sha256);
+  assert.equal(completed.actualRoute.model,declared.configured_route.model);
+  assert.deepEqual(completed.actualRoute,completed.expectedRoute);
+  assert.ok(completed.configured.includes(declared.configured_route.model));
   assert.ok(completed.effective.includes(declared.configured_route.model));
   assert.match(completed.evidence, /历史记录/);
   const name = `_plan/autopilot/${id}/receipts/${claimed.request.dispatch_id}.json`;
   const receipt = JSON.parse(fs.readFileSync(file(name)));
+  delete receipt.launch_snapshot;write(name,receipt);
+  const legacy=verify(id).task;
+  assert.equal(legacy.scene,'');assert.equal(legacy.configHash,'');assert.equal(legacy.configured,'');
+  assert.equal(legacy.actualRoute.model,declared.configured_route.model);
   receipt.route_evidence.source = 'config_declared';
   write(name, receipt);
   assert.equal(verify(id).task.effective, '');

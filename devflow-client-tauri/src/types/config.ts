@@ -11,7 +11,17 @@ export type CatalogKind = 'hosts' | 'projects' | 'states';
 export interface PortableEnvironment {
   version: 1;
   dsh?: Record<string,number|boolean>;
-  browser?: import('@/api/client').BrowserSettings;
+  browser?: PortableBrowserSettings;
+}
+export interface PortableBrowserPreset { id: string; name: string; width: number; height: number }
+export type PortableBrowserScope = 'host' | 'project' | 'profile' | 'scene';
+export interface PortableBrowserSettings {
+  version: 1;
+  enabled: boolean;
+  defaultPreset: string;
+  presets: PortableBrowserPreset[];
+  matrix: string[];
+  overrides: { scope: PortableBrowserScope; key: string; preset: string }[];
 }
 export interface ProfileSummary {
   hasDsh?: boolean;
@@ -111,7 +121,7 @@ export interface TemplateSync {
   update_available?: boolean | null;
 }
 export interface ConfigState {
-  browserWarning?: string;
+  appliedProfile?: string;
   file: string;
   project: string;
   source: string;

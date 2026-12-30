@@ -165,7 +165,7 @@ function order(ctx, d, decision, owner) {
     work_unit: workUnit, execution_plan: plan.summary(ctx, d), previous_session_id: d.stage.last_session_id ?? null,
     previous_dispatch_id: d.stage.last_dispatch_id ?? null, previous_owner: d.stage.owner ?? null,
     record_dir: recordDir,
-    route: decision.model, team: decision.team,
+    route: decision.model, team: decision.team, config_sha256: ctx.catalog?.sha256 ?? null, selected_tier:decision.tier ?? null,
     runner_contract: runnerContract,
     effective_route: null, route_source: decision.route_source ?? 'config_declared', route_status: decision.model ? 'route_declared' : 'route_unverified',
     route_evidence: contract.routeEvidence(decision.model, 'config_declared'),
@@ -409,7 +409,7 @@ function callback(project, command, opts) {
         unit_id: w.unit_id ?? w.request.work_unit?.spec?.id ?? null, window_index: w.window_index ?? null,
          evidence: opts.evidence, session_id: w.session_id, head: d.head, worktree_snapshot: core.projectState(d.taskRoot, ctx.root, !!ctx.common),
         effective_route: w.effective_route ?? w.request.effective_route ?? null, route_evidence: w.route_evidence ?? null, route_status: w.route_status ?? w.request.route_status ?? 'route_unverified',
-        route_source: w.request.route_source ?? 'config_declared', runner_contract_status: contractStatus.status,
+        ...launchSnapshot(w.request), route_source: w.request.route_source ?? 'config_declared', runner_contract_status: contractStatus.status,
         at: new Date().toISOString() };
       atomic(receiptFile(ctx, opts.id, opts.dispatch), receipt, true);
     }
@@ -445,6 +445,7 @@ function interrupt(project, opts) {
     verify(ctx);
     event(d, 'interrupted', { owner: opts.owner, dispatch_id: opts.dispatch, evidence: opts.evidence });
     const receipt = { task_id: opts.id, owner: opts.owner, dispatch_id: opts.dispatch, stage: w.stage, outcome: 'interrupt',
+      ...launchSnapshot(w.request), route_source: w.request.route_source ?? 'config_declared',
       unit_id: w.unit_id ?? w.request.work_unit?.spec?.id ?? null, window_index: w.window_index ?? null,
        evidence: opts.evidence, session_id: w.session_id, head: d.head, worktree_snapshot: core.projectState(d.taskRoot, ctx.root, !!ctx.common),
       at: new Date().toISOString() };
@@ -461,19 +462,35 @@ function routeReport(project, opts) {
   const w = d?.window ?? null;
   const decision = evaluate(ctx).result.decisions.find(v => d && v.task_id === d.task.task_id);
   const stage = d?.stage?.stage ?? null;
-  const configured = decision?.model ?? (stage && ctx.cfg.tiers[stage] ? ctx.cfg.models[ctx.cfg.tiers[stage]] ?? null : null);
+  const terminal = !w && ['completed','failed'].includes(d?.stage?.state);
+  let receipt=null;
+  if (terminal && /^[a-f0-9]{64}$/.test(d.stage.last_dispatch_id ?? '')) {
+    const candidate=ctx.read.json(receiptFile(ctx, opts.id, d.stage.last_dispatch_id));
+    if(candidate?.dispatch_id===d.stage.last_dispatch_id && candidate.task_id===opts.id && candidate.stage===stage &&
+        candidate.owner===d.stage.owner && candidate.at===d.stage.updated_at && candidate.evidence===d.stage.evidence &&
+        candidate.session_id===d.stage.last_session_id && (d.stage.state==='completed'?candidate.outcome==='complete':['fail','interrupt'].includes(candidate.outcome))) receipt=candidate;
+  }
+  const snapshot=w ? launchSnapshot(w.request).launch_snapshot : receipt?.launch_snapshot;
+  const configured = w ? w.request.route ?? null : terminal ? snapshot?.route ?? null : decision?.model ?? null;
   const configText = ctx.catalog ? null : (ctx.cfgPath && fs.existsSync(ctx.cfgPath) ? fs.readFileSync(ctx.cfgPath, 'utf8') : null);
   const configSha256 = ctx.catalog?.sha256 ?? (configText ? require('node:crypto').createHash('sha256').update(configText).digest('hex') : null);
-  const unitOverride = w?.request?.work_unit?.spec?.route ?? d?.stage?.next_unit?.spec?.route ?? null;
-  const effective = w?.effective_route ?? w?.request?.effective_route ?? null;
+  const unitOverride = w?.request?.work_unit?.spec?.launch ?? (!terminal ? d?.stage?.next_unit?.spec?.launch : null) ?? null;
+  const observed = w ?? receipt;
+  const evidence = observed?.route_evidence ?? w?.request?.route_evidence;
+  const actual = observed?.effective_route ?? w?.request?.effective_route;
+  const verified = observed?.route_status==='route_verified' && evidence?.source==='platform_session_header' && evidence.verified===true && actual?.provider && actual?.model &&
+    ['executor','provider','model','reasoning'].every(key=>(evidence[key]??null)===(actual[key]??null));
+  const effective = verified ? actual : null;
+  verify(ctx);
   return { code: 0, result: {
     action: 'route_report', task_id: opts.id ?? null,
     config_file: ctx.catalog?.file ?? ctx.cfgPath ?? null, config_sha256: configSha256,
-    stage, tier: decision?.tier ?? (stage ? ctx.cfg.tiers[stage] ?? null : null),
+    stage, tier: w ? w.request.selected_tier ?? null : terminal ? snapshot?.tier ?? null : decision?.tier ?? null,
+    launch_snapshot: snapshot ?? null,
     configured_route: configured, short_unit_override: unitOverride,
-    effective_route: effective, route_status: w?.route_status ?? w?.request?.route_status ?? (configured ? 'route_declared' : 'route_unverified'),
-    route_source: w?.request?.route_source ?? 'config_declared',
-    route_evidence: w?.route_evidence ?? w?.request?.route_evidence ?? contract.routeEvidence(configured, 'config_declared'),
+    effective_route: effective, route_status: verified ? 'route_verified' : configured ? 'route_declared' : 'route_unverified',
+    route_source: w?.request?.route_source ?? receipt?.route_source ?? (!terminal ? decision?.route_source : null) ?? 'config_declared',
+    route_evidence: verified ? evidence : contract.routeEvidence(configured, 'config_declared'),
     seed_session_id: w?.session_id ?? null,
     runner_contract: w?.request?.runner_contract ?? contract.identity()
   } };
@@ -483,6 +500,16 @@ function rebaseState(stage) {
     rebase_evidence: stage.rebase_evidence, rebase_by: stage.rebase_by, rebase_reason: stage.rebase_reason,
     rebase_at: stage.rebase_at, rebase_dispatch_id: stage.rebase_dispatch_id, rebase_owner: stage.rebase_owner } : {};
 }
+// Retain the dispatch declaration separately from any platform-observed route.
+// Never copy the prompt, process environment, owner paths or full model table.
+function launchSnapshot(request) {
+  const selection = request.launch_context;
+  if (!selection) return {};
+  const route = request.route;
+  return { launch_snapshot: { preset: selection.preset, scenario: selection.scenario ?? null,
+    config_sha256: request.config_sha256 ?? null, tier: request.selected_tier ?? null,
+    route: route ? Object.fromEntries(['executor','provider','model','reasoning'].filter(k=>typeof route[k]==='string').map(k=>[k,route[k]])) : null } };
+}
 function unitState(request) { return request.work_unit ? { next_unit: request.work_unit, next_unit_stage: request.stage } : {}; }
-module.exports = { assertWork, unitState, text, atomic, read, writable, locked, task, readyTask, file, receiptFile, event, preflight,
+module.exports = { assertWork, launchSnapshot, unitState, text, atomic, read, writable, locked, task, readyTask, file, receiptFile, event, preflight,
   samePreflight, matching, finalize, reserve, initialize, callback, handoff, interrupt, retry, routeReport, rebaseState };

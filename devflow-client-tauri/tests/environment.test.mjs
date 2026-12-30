@@ -30,7 +30,10 @@ test('方案环境隔离接口', { timeout: 20000 }, async t => {
   // 只在临时子进程中模拟第二次发布失败。
   fs.writeFileSync(path.join(root, 'fault.cjs'), [
     "const fs = require('node:fs'), rename = fs.renameSync;",
+    "let held=0;",
     "fs.renameSync = (src, dst) => {",
+    "  if (process.platform==='win32' && dst.endsWith('retry.json') && held++<5) throw Object.assign(Error('占用'),{code:'EPERM'});",
+    "  if (process.platform==='win32' && dst.endsWith('concurrent.json') && !fs.existsSync('raced')) {fs.writeFileSync('raced','');const row=JSON.parse(fs.readFileSync(dst));row.name='外部更新';fs.writeFileSync(dst,JSON.stringify(row));throw Object.assign(Error('占用'),{code:'EBUSY'});}",
     "  if (dst.endsWith('environment.json') && fs.existsSync('fail')) throw Error('模拟发布失败');",
     "  return rename(src, dst);",
     "};"
@@ -73,6 +76,14 @@ test('方案环境隔离接口', { timeout: 20000 }, async t => {
     assert.match(id, /^pc\+app\+\d{8}\+0001$/);
     await api('/save', { ...draft, id, revision, hosts, projects });
     assert.deepEqual((await api('/get', { name: id })).profile.environment, environment);
+  });
+  if(process.platform==='win32') await t.test('短暂占用可恢复，重试期间的并发更新不覆盖',async()=>{
+    for(const id of ['retry','concurrent']){
+      const {profile}=await api('/save',{...draft,id,environment});
+      await api('/save',{...draft,id,name:'本次更新',revision:profile.revision},id==='retry'?200:409);
+      const saved=await api('/get',{name:id});assert.equal(saved.profile.name,id==='retry'?'本次更新':'外部更新');
+      assert.deepEqual(saved.profile.environment,environment);
+    }
   });
   await t.test('拒绝未知字段、非便携配置、非法尺寸及超限数据', async () => {
     for (const dsh of [null, { expected: {} }, { maxTasks: 100001 }, { maxRounds: 0 }, { defaultEnabled: 1 }, { maxActiveSubagents: 1.1 }]) {

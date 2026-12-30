@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useDisplayOrder } from '@/lib/use-display-order.js';
 import { computed } from 'vue';
+import { STAGES } from '@/lib/config-engine.js';
 import { healthReport } from '@/lib/model-health.js';
 import { ElMessage } from 'element-plus';
 import { useConfigStore } from '@/stores/config';
@@ -10,7 +11,8 @@ const dev = computed(() => state.value?.autopilot || {});
 const project = computed(() => store.projectOrigin?.project?.split(/[\\/]/).filter(Boolean).pop() || state.value?.project?.split(/[\\/]/).filter(Boolean).pop() || '本地工作空间');
 const preset = computed(() => store.doc?.presets[store.activePreset]);
 const browser = computed(() => store.doc?.scenarios.browser_operation?.browser);
-const {rows:routes} = useDisplayOrder('stages',()=>Object.entries(store.doc?.stage_scenarios || {}).map(([stage,scene]) => {
+const {rows:routes} = useDisplayOrder('stages',()=>STAGES.filter(stage=>store.doc?.stage_scenarios?.[stage]).map(stage => {
+  const scene = store.doc!.stage_scenarios[stage];
   const tier = preset.value?.scenarios?.[scene]?.tier || preset.value?.default?.tier;
   const model = tier && store.doc?.models[tier];
   return {id:stage,stage:stage==='conductor'?'协调':stage,scene:store.doc?.scenarios[scene]?.label || scene, label:model?.label || tier || '未分配', enabled:model?.enabled};

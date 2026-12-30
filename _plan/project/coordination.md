@@ -22,11 +22,11 @@
 | skills-local 脚本 | 更新锁、校验及按授权同步技能 | `verify` 不代替测试；`sync` 会影响安装目标，须按任务授权执行 |
 | Agent 会话/子代理 | 按不重叠文件范围并行审查或实现 | 主会话核实目标和工作区，负责跨模块整合、复核及最终验证 |
 
-扩展状态：仓库根 `AGENTS.md` 已声明 autopilot/worktree、integration_branch=main，并引用 `_plan/autopilot.json`。该配置当前为 execution.enabled=true、adapter=session、require_units=false；声明和配置不证明平台唤醒、控制器或新会话已运行。项目维护按实际所有者及冲突检查执行，正式隔离任务按扩展登记；不因本轮模板更新自动派发或修改生效配置。
+扩展状态：仓库根 `AGENTS.md` 已声明 autopilot，task_workspace=single，未声明 worktree；integration_branch=main，并引用 `_plan/autopilot.json`。该配置当前为 execution.enabled=true、adapter=session、require_units=false；声明和配置不证明平台唤醒、控制器或新会话已运行。项目维护按实际所有者及冲突检查执行，仅在明确启用隔离扩展后按其规则登记；不因本轮模板更新自动派发或修改生效配置。
 
-任务计划以当前被选中的 `.planning/.active_plan` 为准。新项目级执行约定只记录稳定事实，不复制具体任务计划；如未来迁移计划载体，应一次性明确旧记录归档与新权威入口，不能同时维护两份活动计划。
+任务计划以当前被选中的 `.planning/.active_plan` 为准。新项目级执行约定只记录稳定事实，不复制具体任务计划；如未来迁移计划载体，应一次性明确旧记录归档与新权威入口，不能同时维护两份活动计划。单工作区调度器另读 `_plan/.active_plan`，仅反映已登记任务。不得将手动计划指针复制为调度指针，调度任务为零也不表示项目没有工作。
 
-CLI 表示 Bash、PowerShell 等终端执行方式；DSH、Multica、Orca 是可选工具。分别记录工具、终端入口、执行者和模型/渠道。当前随附自动桥只有 Orca 与直接 DSH，Multica 接入待实现及验收。
+CLI 表示 Bash、PowerShell 等终端执行方式；DSH、Multica、Orca 是可选工具。分别记录工具、终端入口、执行者和模型/渠道。核心自驱扩展采用会话与直接 DSH 路线；Orca 连续换窗桥已拆分为默认关闭的附加项，不以安装或自动执行开关代替用户授权。
 
 ## 执行能力与可选工具
 

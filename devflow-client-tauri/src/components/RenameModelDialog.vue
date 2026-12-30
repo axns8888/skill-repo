@@ -1,4 +1,5 @@
 <script setup>
+import { useSceneReferences } from '@/lib/use-display-order.js';
 import { computed, ref, shallowRef } from 'vue';
 import { modelReferences, renameModels } from '../lib/model-rename.js';
 import { useConfigStore } from '@/stores/config';
@@ -6,6 +7,7 @@ import { useJsonEditor } from '@/stores/editor';
 const store = useConfigStore(), editor = useJsonEditor();
 const shown = ref(false), source = ref(''), target = ref(''), original = shallowRef(null);
 const refs = computed(() => original.value && modelReferences(original.value,source.value));
+const affected = useSceneReferences(() => original.value, () => refs.value?.affected ?? []);
 function open(id) {
   source.value = id; target.value = ''; original.value = store.doc; shown.value = true;
 }
@@ -32,7 +34,7 @@ function confirm() {
       <div class="counts"><span>默认模型 <b>{{refs.defaults.length}}</b></span><span>场景指定 <b>{{refs.scenarios.length}}</b></span><span>原生强度 <b>{{Number(refs.native)}}</b></span></div>
       <p v-if="refs.defaults.length">默认模型：{{refs.defaults.map(k=>original.presets[k].label).join('、')}}</p>
       <details v-if="refs.affected.length"><summary>查看涉及的场景和阶段（含继承，共 {{refs.affected.length}} 项）</summary>
-        <div class="affected"><div v-for="row in refs.affected" :key="row.presetId+':'+row.scene">
+        <div class="affected"><div v-for="row in affected" :key="row.presetId+':'+row.scene">
           {{original.presets[row.presetId].label}} / {{original.scenarios[row.scene].label}} · {{row.inherited?'继承':'指定'}} {{row.stages.join('、')}}
         </div></div>
       </details>

@@ -11,9 +11,9 @@ const baseline = fs.readFileSync(path.join(root, 'data', 'baseline.json'), 'utf8
 test('baseline seed matches live 19321 configuration shape', () => {
   const doc = E.parse(baseline);
   assert.equal(doc.version, 1);
-  assert.equal(Object.keys(doc.models).length, 10);
+  assert.equal(Object.keys(doc.models).length, 4);
   assert.equal(Object.keys(doc.scenarios).length, 19);
-  assert.equal(Object.keys(doc.presets).length, 9);
+  assert.equal(Object.keys(doc.presets).length, 4);
   assert.equal(doc.active_preset, 'mixed');
   assert.deepEqual(Object.keys(doc.stage_scenarios).sort(), [...E.STAGES].sort());
   assert.equal(E.REQUIRED_SCENARIOS.every(id => !!doc.scenarios[id]), true);
@@ -24,7 +24,7 @@ test('validate rejects malformed configuration', () => {
   assert.throws(() => E.validate({ ...doc, version: 2 }), /version/);
   assert.throws(() => E.validate({ ...doc, unknown: 1 }), /未知字段/);
   assert.throws(() => E.validate({ ...doc, active_preset: 'missing' }), /active_preset/);
-  assert.throws(() => E.validate({ ...doc, models: { 'Bad-ID': doc.models.codex_main } }), /名称无效/);
+  assert.throws(() => E.validate({ ...doc, models: { 'Bad-ID': doc.models.execute_sol } }), /名称无效/);
   const noReq = structuredClone(doc); delete noReq.scenarios.planning;
   assert.throws(() => E.validate(noReq), /必备场景/);
   assert.throws(() => E.parse('{bad'), /有效 JSON/);
@@ -34,14 +34,14 @@ test('inspect and compile report preset readiness and effective routes', () => {
   const doc = E.parse(baseline);
   const report = E.inspect(doc);
   assert.equal(report.ready, true);
-  assert.equal(report.presets.find(p => p.id === 'claude_only').ready, false);
+  assert.equal(report.ready, true);
   const compiled = E.compile(doc, 'mixed');
   assert.equal(compiled.scenarios.planning.tier, 'plan_astra');
-  assert.equal(compiled.scenarios.implementation.tier, 'codex_main');
-  assert.equal(compiled.tiers.P0, 'magpie_wb');
+  assert.equal(compiled.scenarios.implementation.tier, 'execute_sol');
+  assert.equal(compiled.tiers.P0, 'other');
   const p = E.preview(doc, 'mixed', 'implementation');
-  assert.equal(p.route.executor, 'codex');
-  assert.equal(E.browserRoute(doc).tier, 'magpie_wb');
+  assert.equal(p.route.executor, 'dsh');
+  assert.equal(E.browserRoute(doc).tier, 'other');
 });
 
 test('model CRUD is flexible and protects references', () => {
@@ -54,7 +54,7 @@ test('model CRUD is flexible and protects references', () => {
   assert.equal(doc.models.custom_fast_copy.enabled, false);
   doc = E.removeModel(doc, 'custom_fast_copy');
   assert.equal(Object.keys(doc.models).length, before);
-  assert.throws(() => E.removeModel(doc, 'magpie_wb'), /默认分配/);
+  assert.throws(() => E.removeModel(doc, 'other'), /默认分配/);
   assert.throws(() => E.duplicateModel(doc, 'custom_fast', 'Bad', 'x'), /模型 ID/);
 });
 
@@ -77,9 +77,9 @@ test('preset CRUD and stage mapping preserve invariants', () => {
   assert.equal(doc.active_preset, 'mixed_v2');
   doc = E.setStageScenario(doc, 'P0', 'research');
   assert.equal(doc.stage_scenarios.P0, 'research');
-  assert.equal(E.compile(doc).tiers.P0, 'magpie_wb');
-  doc = E.setDefaultSelection(doc, 'mixed_v2', { tier: 'deepseek_main' });
-  assert.equal(doc.presets.mixed_v2.default.tier, 'deepseek_main');
+  assert.equal(E.compile(doc).tiers.P0, 'other');
+  doc = E.setDefaultSelection(doc, 'mixed_v2', { tier: 'simple_flash' });
+  assert.equal(doc.presets.mixed_v2.default.tier, 'simple_flash');
   doc = E.removePreset(doc, 'mixed_v2');
   assert.ok(Object.hasOwn(doc.presets, doc.active_preset));
   assert.throws(() => E.setStageScenario(doc, 'P9', 'research'), /未知阶段/);
@@ -87,7 +87,7 @@ test('preset CRUD and stage mapping preserve invariants', () => {
 
 test('DSH and metadata mutations, diff and JSON round-trip', () => {
   let doc = E.parse(baseline);
-  doc = E.updateDsh(doc, { child_preset: 'dsh_native', scenarios: ['implementation', 'testing'], native_reasoning_models: ['codex_main'] });
+  doc = E.updateDsh(doc, { child_preset: 'dsh_native', scenarios: ['implementation', 'testing'], native_reasoning_models: ['execute_sol'] });
   doc = E.updateMeta(doc, { description: doc.description, notes: [...doc.notes, '客户端新增说明'] });
   assert.equal(doc.dsh.native_reasoning_models.length, 1);
   assert.equal(doc.notes.length, 11);
@@ -120,16 +120,17 @@ test('all scenes follow future default changes without altering other presets or
   const input=E.parse(baseline), key=input.active_preset, current=input.presets[key];
   const first=current.default.tier; input.models[first].supported_reasoning=['low','medium','high'];
   current.scenarios.planning={tier:'plan_astra',reasoning:'medium',team:{enabled:true,mode:'subagent'}};
-  current.scenarios.implementation={tier:'codex_main',reasoning:'xhigh'};
+  current.scenarios.implementation={tier:'execute_sol',reasoning:'high'};
   const result=E.changeScenarioModel(input,key,Object.keys(input.scenarios),'');
-  assert.deepEqual(result.cleared,['implementation']);
+  assert.deepEqual(result.cleared,[]);
   assert.equal(input.presets[key].scenarios.planning.tier,'plan_astra');
   assert.deepEqual(result.doc.presets[key].scenarios.planning,{reasoning:'medium',team:{enabled:true,mode:'subagent'}});
-  assert.deepEqual(result.doc.presets.codex_only,input.presets.codex_only);
+  assert.deepEqual(result.doc.presets.dsh_native,input.presets.dsh_native);
   const doc=E.setDefaultSelection(result.doc,key,{tier:'plan_astra'});
   for (const id of Object.keys(doc.scenarios)) {
     assert.equal(doc.presets[key].scenarios?.[id]?.tier,undefined);
     assert.equal(E.scenarioSelection(doc,doc.presets[key],id).tier,'plan_astra');
   }
-  assert.throws(()=>E.changeScenarioModel(input,key,['planning'],'codex_main'),/团队策略/);
+  const external=structuredClone(input); external.models.execute_sol.executor='codex';
+  assert.throws(()=>E.changeScenarioModel(external,key,['planning'],'execute_sol'),/团队策略/);
 });

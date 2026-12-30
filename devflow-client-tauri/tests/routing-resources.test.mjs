@@ -106,19 +106,24 @@ test('供应商档案与命令发现使用隔离目录，不改模型', { timeou
   await api({ revision, providers: [p, { ...p, key: 'other' }] }, 400);
   const modelText = JSON.stringify({ models: { m: { enabled: false, provider: p.id, executor: 'claude' } } });
   fs.writeFileSync(working, modelText);
-  for (const patch of [{ id: 'renamed' }, { executors: ['dsh'] }, { id: ' 空格' }, { id: '中文 ' }, { id: 'a'.repeat(129) },
+  for (const patch of [{ id: ' 空格' }, { id: '中文 ' }, { id: 'a'.repeat(129) },
     { id: '../file' }, { extra: 'hidden' }, { host: 'Wrong' }, { key: ' a' }, { label: ' ' }, { label: 'a'.repeat(97) }, { description: '文'.repeat(401) },
     { description: 'https://example.test' }, { label: 'sk-test123' }, { description: 'api_key = test' }, { enabled: 0 },
     { executors: [] }, { executors: ['claude', 'claude'] }, { executors: ['custom'] }]) {
     await api({ revision, providers: [{ ...p, ...patch }] }, 400);
   }
-  await api({ revision, providers: [] }, 400);
   await api({ revision, providers: [p, p] }, 400);
   await api({ revision, providers: [p], file }, 400);
   await api({ revision, providers: Array.from({ length: 129 }, (_, i) => ({ ...p, id: String(i) })) }, 400);
   await api({ revision, providers: [{ ...p, description: 'a'.repeat(65536) }] }, 400);
   assert.deepEqual(await api(), saved);
-  const disabled = await api({ revision, providers: [{ ...p, enabled: false }] });
+  const changed = await api({ revision, providers: [{ ...p, id: 'renamed', executors: ['dsh'] }] });
+  assert.equal(changed.providers[0].id, 'renamed');
+  assert.deepEqual(changed.providers[0].executors, ['dsh']);
+  assert.equal(fs.readFileSync(working, 'utf8'), modelText);
+  const emptied = await api({ revision: changed.revision, providers: [] });
+  assert.deepEqual(emptied.providers, []);
+  const disabled = await api({ revision: emptied.revision, providers: [{ ...p, enabled: false }] });
   assert.equal(disabled.providers[0].enabled, false);
   assert.equal(fs.readFileSync(working, 'utf8'), modelText);
   const unregistered = JSON.stringify({ models: { legacy: { provider: 'legacy/unregistered', executor: 'dsh', enabled: true } } });

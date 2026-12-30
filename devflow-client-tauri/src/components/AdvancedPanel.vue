@@ -8,6 +8,7 @@ import { useLocalDraft } from '@/lib/local-draft';
 import { useConfigStore } from '@/stores/config';
 import { useJsonEditor } from '@/stores/editor';
 import SaveProfileDialog from '@/components/SaveProfileDialog.vue';
+import TemplateUpgrade from '@/components/TemplateUpgrade.vue';
 import ProfileLocation from '@/components/ProfileLocation.vue';
 import { computed, ref, toRaw, watch } from 'vue';
 import { storeToRefs } from 'pinia';
@@ -171,6 +172,7 @@ useLocalDraft(computed(() => editor.unsaved), { name: '配置编辑器', save: s
       </div>
     </div>
     <SaveProfileDialog ref="saver"/>
+    <TemplateUpgrade :disabled="!!disabled || snapshot"/>
     <section v-if="editor.profile" class="df-panel bound-profile">
       <div class="row"><strong>{{ editor.profile.name }} · {{ editor.unsaved?'有修改未保存':'已保存为方案' }}</strong><div class="df-actions"><el-button v-if="!store.portableDraft && !version" @click="saver.open('editor')" :disabled="disabled || !!check.error" icon="CopyDocument">另存新方案</el-button><el-button @click="$router.push('/profiles')">查看方案库</el-button></div></div>
       <el-alert v-if="version && !store.portableDraft" type="info" :closable="false" title="请先切换到对应主机和项目，再打开该版本编辑并保存。"/>

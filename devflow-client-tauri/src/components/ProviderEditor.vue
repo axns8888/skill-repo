@@ -5,21 +5,20 @@ import { useResources } from '@/stores/resources';
 import { toolLabels, independentCopy } from '@/lib/routing-resources.js';
 const emit = defineEmits(['saved']);
 const registry = useResources();
-const shown = ref(false), form = ref({}), fixed = ref(false), creating = ref(false), error = ref('');
-const required = ref([]);
+const shown = ref(false), form = ref({}), creating = ref(false), error = ref(''), rowLabel = ref('');
 const copying = ref(false);
 const destinations = computed(() => registry.hosts.filter(h => h.id !== registry.host));
-const title = computed(() => copying.value ? '复制到其他主机' : !creating.value ? '编辑供应商' : fixed.value ? '登记已有供应商' : '新增供应商');
+const title = computed(() => copying.value ? '复制到其他主机' : rowLabel.value ? '编辑供应商' : '新增供应商');
 function open(row, tool, seed) {
-  copying.value = false; fixed.value = !!row; creating.value = !row?.registered;
-  error.value = ''; required.value = [...new Set((row?.refs ?? []).map(m => m.executor))];
+  copying.value = false; creating.value = !row?.registered;
+  error.value = ''; rowLabel.value = row?.label ?? '';
   form.value = {host:registry.host,id:row?.id ?? seed?.id ?? '',label:row?.label ?? seed?.label ?? '', description:row?.description ?? '', enabled:row?.enabled ?? true,
-    executors:[...new Set([...(row?.executors ?? seed?.executors ?? []), ...required.value, ...(tool ? [tool] : [])])]};
+    executors:[...new Set([...(row?.executors ?? seed?.executors ?? []), ...(tool ? [tool] : [])])]};
   shown.value = true;
 }
 function copyTo(row) {
-  copying.value = true; fixed.value = false; creating.value = true; error.value = '';
-  required.value = []; form.value = independentCopy(row); shown.value = true;
+  copying.value = true; creating.value = true; error.value = '';
+  rowLabel.value = ''; form.value = independentCopy(row); shown.value = true;
 }
 defineExpose({open,copyTo});
 async function submit() {
@@ -45,11 +44,11 @@ async function submit() {
         <p style="margin:0 0 14px">复制后独立维护，供应商ID需重新填写。</p>
       </template>
       <p v-else style="margin:0 0 12px">主机：{{registry.hosts.find(h=>h.id===form.host)?.label}}</p>
-      <el-form-item label="供应商ID" required><el-input v-model="form.id" maxlength="128" :disabled="fixed" placeholder="与自定义模型绑定一致，区分大小写"/></el-form-item>
+      <el-form-item label="供应商ID" required><el-input v-model="form.id" maxlength="128" :disabled="copying" placeholder="与自定义模型绑定一致，区分大小写"/></el-form-item>
       <el-form-item label="显示名称" required><el-input v-model="form.label" maxlength="96" placeholder="例如：通用推理"/></el-form-item>
       <el-form-item label="执行工具" required><el-checkbox-group v-model="form.executors">
-        <el-checkbox v-for="(label,key) in toolLabels" :key="key" :value="key" :disabled="required.includes(key)">{{ label }}</el-checkbox>
-      </el-checkbox-group><small v-if="required.length">取消工具前，请先改派引用它的模型并保存。</small></el-form-item>
+        <el-checkbox v-for="(label,key) in toolLabels" :key="key" :value="key">{{ label }}</el-checkbox>
+      </el-checkbox-group></el-form-item>
       <el-form-item label="用途说明"><el-input v-model="form.description" maxlength="400" type="textarea" :rows="2" placeholder="可选；不要填写密钥、令牌或服务地址"/></el-form-item>
       <el-form-item label="在模型编辑中显示"><el-switch v-model="form.enabled" aria-label="在模型编辑中显示" /><span style="margin-left:10px">隐藏不影响已有模型。</span></el-form-item>
     </el-form>

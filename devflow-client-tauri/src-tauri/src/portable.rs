@@ -1,4 +1,8 @@
 //! 便携包只信任可执行文件同级固定资源；发现标记后不再回退到宿主环境。
+#[path = "pilot.rs"]
+mod pilot;
+#[path = "operations.rs"]
+mod operations;
 use crate::service::{config_service, environment_service};
 use serde_json::Value;
 use std::{fs, path::{Path, PathBuf}, process::{Command, Stdio}, time::Duration};
@@ -113,9 +117,21 @@ fn only(v: &Value, fields: &[&str]) -> bool {
   v.as_object().is_some_and(|obj| obj.keys().all(|k| fields.contains(&k.as_str())))
 }
 
+fn operation_key(v: &Value) -> bool {
+  v.as_str().is_some_and(|s| {
+    let b=s.as_bytes();
+    b.len()==36 && b[14]==b'4' && matches!(b[19],b'8'|b'9'|b'a'|b'b') && b.iter().enumerate().all(|(i,c)|
+      if matches!(i,8|13|18|23) {*c==b'-'} else {c.is_ascii_digit() || (b'a'..=b'f').contains(c)})
+  })
+}
 fn task_id(v: &Value) -> bool {
   v.as_str().is_some_and(|s| s.len() <= 80 && s.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
     && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-')))
+}
+
+fn scenario_id(v: &Value) -> bool {
+  v.as_str().is_some_and(|id| id.len() <= 64 && id.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
+    && id.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c,b'_' | b'-')))
 }
 
 fn smoke_stage(v: &Value) -> bool {
@@ -125,22 +141,45 @@ fn smoke_stage(v: &Value) -> bool {
 fn validate(v: &Value) -> Result<&str, String> {
   let action = v["action"].as_str().ok_or("缺少部署操作")?;
   let allowed: &[&str] = match action {
-    "inspect" | "history" | "readProject" => &["action", "project"],
-    "verifyProject" => &["action", "project", "taskId"],
+    "inspect" | "history" | "readProject" | "branches" => &["action", "project"],
+    "verifyProject" | "handoffCheck" => &["action", "project", "taskId"],
+    "unitPreview" => &["action","project","scope","baseRevision","preset","unit"],
+    "unitExport" => &["action","project","scope","baseRevision","preset","unit","revision","confirm"],
+    "repairList" => &["action","project"],
+    "repairDraft" => &["action","project","baseRevision","sourceId","confirm","confirmLegacy"],
+    "repairPreview" => &["action","project","baseRevision","sourceId","config"],
+    "repairApply" => &["action","project","baseRevision","sourceId","config","revision","confirm","confirmLegacy"],
+    "pilotRead" => &["action","project","scope","kind"],
+    "pilotSave" => &["action","project","scope","kind","rows","revision","confirm"],
+    "pilotExport" => &["action","project","scope","kind","revision","confirm"],
+    "pilotFacts" => &["action","project","scope","taskId"],
+    "previewScene" => &["action","project","scene","preset","baseRevision","sensitive"],
     "smoke" => &["action", "project", "stage", "configHash", "confirm"],
-    "preview" => &["action", "project", "config", "environment", "options", "baseRevision"],
-    "apply" => &["action", "project", "config", "environment", "options", "baseRevision", "revision", "confirm", "confirmExecution"],
-    "rollbackPreview" => &["action", "project", "record"],
-    "rollback" => &["action", "project", "record", "revision", "confirm", "confirmExecution"],
+    "preview" => &["action", "project", "config", "environment", "options", "baseRevision", "overwriteActive"],
+    "apply" => &["action", "project", "config", "environment", "options", "baseRevision", "revision", "confirm", "confirmExecution", "operationId", "overwriteActive"],
+    "rollbackPreview" => &["action", "project", "record", "operationId"],
+    "rollback" => &["action", "project", "record", "revision", "confirm", "confirmExecution", "operationId"],
     _ => return Err("不支持的部署操作".into()),
   };
   if !only(v, allowed) || v.get("confirmExecution").is_some_and(|b| !b.is_boolean()) {
     return Err("部署请求字段不正确".into());
   }
+  if v.get("overwriteActive").is_some_and(|b| !b.is_boolean()) { return Err("覆盖活动任务选项无效".into()); }
   let project = v["project"].as_str().ok_or("缺少项目目录")?;
   project_directory(project)?;
+  if matches!(action,"unitPreview"|"unitExport") && (!scenario_id(&v["preset"]) || !scenario_id(&v["unit"]["launch"]["scenario"])
+    || !digest(&v["baseRevision"]) || !v["scope"].is_string() || !public_values(&v["unit"])
+    || (action=="unitExport" && (!digest(&v["revision"]) || v["confirm"]!=true))) {return Err("请核对短工单、场景与项目版本".into());}
+  if action.starts_with("repair") && !operations::repair_request(action,v) {return Err("请核实恢复来源和预览确认状态".into());}
+  if action=="handoffCheck" && !task_id(&v["taskId"]) {return Err("请指定已登记的工单编号".into());}
+  if action.starts_with("pilot") && !pilot::request(action,v) {return Err("请核实评估范围、脱敏样本与确认状态".into());}
+  if v.get("operationId").is_some_and(|id|!operation_key(id)) { return Err("操作标识无效".into()); }
   if v.get("taskId").is_some_and(|id| !task_id(id)) { return Err("任务编号格式无效".into()); }
   if v.get("baseRevision").is_some_and(|rev| !digest(rev)) { return Err("请重新读取项目后再预览".into()); }
+  if action == "previewScene" && (!scenario_id(&v["scene"]) || !scenario_id(&v["preset"])
+      || !digest(&v["baseRevision"]) || !v["sensitive"].is_boolean()) {
+    return Err("请先读取项目并选择有效场景和方案".into());
+  }
   if action == "smoke" && (v["confirm"] != true || !smoke_stage(&v["stage"]) || !digest(&v["configHash"])) {
     return Err("请先核验项目和阶段，再单独确认可能产生费用的真实模型调用".into());
   }
@@ -229,10 +268,7 @@ fn verification(v: &Value) -> bool {
       strings(c, &["label", "status", "detail"], 1024)
         && matches!(c["status"].as_str(), Some("pass" | "warn" | "fail" | "unknown"))
     }))
-    && v.get("task").is_none_or(|task| {
-      strings(task, &["id", "stage", "status", "source", "configured", "effective", "evidence"], 2048)
-        && task_id(&task["id"])
-    })
+    && v.get("task").is_none_or(operations::task)
 }
 
 fn smoke_result(v: &Value) -> bool {
@@ -251,24 +287,36 @@ fn response(action: &str, v: &Value) -> bool {
       && matches!(f["action"].as_str(), Some("create" | "update" | "unchanged" | "delete"))
   }));
   match action {
-    "readProject" => only(v, &["config", "environment", "modelFile", "projectRevision"])
+    "unitPreview"|"unitExport" => only(v,&["revision","scene","preset","name","folder"]) && digest(&v["folder"]) && digest(&v["revision"]) && scenario_id(&v["scene"])
+      && scenario_id(&v["preset"]) && v["name"]==format!("unit-{}.json",v["revision"].as_str().unwrap_or_default()),
+    "handoffCheck" => operations::handoff(v),
+    a if a.starts_with("repair") => operations::repair_response(a,v),
+    "readProject" => only(v, &["config", "environment", "modelFile", "projectRevision", "modelHash"])
+      && (digest(&v["modelHash"]) || (v["config"].is_null() && v["modelHash"]==""))
       && digest(&v["projectRevision"]) && model_file(&v["modelFile"])
       && v.get("config").is_some_and(|doc| doc.is_null() || (config_service::validate_doc(doc).is_ok()
         && config_service::canonical_text(doc).is_ok()))
       && v.get("environment").is_none_or(|env| environment_service::validate(env).is_ok()),
     "verifyProject" => verification(v),
+    a if a.starts_with("pilot") => pilot::response(a,v),
+    "previewScene" => only(v,&["scene","preset","baseRevision","sensitive","available","source","resource","delegation","read","action","evidence","stop","guard"])
+      && scenario_id(&v["scene"]) && scenario_id(&v["preset"]) && digest(&v["baseRevision"])
+      && v["available"].is_boolean() && v["sensitive"].is_boolean()
+      && ["source","resource","delegation","read","action","evidence","stop","guard"].iter().all(|&k|v[k].as_str().is_some_and(|s|s.chars().count()<=1536)),
     "smoke" => smoke_result(v),
     "inspect" => only(v, &["initialized", "associate", "worktree", "branch", "autopilot", "execution",
       "hasModel", "hasDsh", "hasBrowser", "projectRevision"]) && v["branch"].is_string() && digest(&v["projectRevision"])
       && ["initialized", "associate", "worktree", "autopilot", "execution"].iter().all(|&k| v[k].is_boolean())
       && ["hasModel", "hasDsh", "hasBrowser"].iter().all(|&k| v.get(k).is_none_or(Value::is_boolean)),
+    "branches" => only(v, &["branches"]) && v["branches"].as_array().is_some_and(|list| list.len() <= 200
+      && list.iter().all(|b| b.as_str().is_some_and(|s| s.len() <= 200 && !s.chars().any(char::is_control)))),
     "preview" | "rollbackPreview" => only(v, &["revision", "files", "warnings", "summary", "diff"])
       && digest(&v["revision"]) && field_diff(&v["diff"])
       && files() && v["warnings"].as_array().is_some_and(|a| a.iter().all(Value::is_string))
       && v.get("summary").is_none_or(Value::is_string),
-    "apply" | "rollback" => only(v, &["verified", "record", "files"]) && v["verified"] == true && digest(&v["record"]) && files(),
+    "apply" | "rollback" => only(v, &["verified", "record", "files", "operationId"]) && v.get("operationId").is_none_or(operation_key) && v["verified"] == true && digest(&v["record"]) && files(),
     "history" => only(v, &["records"]) && v["records"].as_array().is_some_and(|a| a.iter().all(|r| {
-      only(r, &["id", "time", "kind"]) && digest(&r["id"]) && r["time"].is_string()
+      only(r, &["id", "time", "kind", "operationId"]) && r.get("operationId").is_none_or(operation_key) && digest(&r["id"]) && r["time"].is_string()
         && matches!(r["kind"].as_str(), Some("apply" | "rollback"))
     })),
     _ => false,
@@ -299,6 +347,10 @@ async fn communicate(mut cmd: tokio::process::Command, action: &str, data: &[u8]
       return Err(hint.to_owned());
     }
     return Err(match action {
+      a if a.starts_with("pilot") => "评估操作未核实，请检查绑定、权限与原记录，不要重复写入",
+      "repairApply" => "恢复状态未知，请重新诊断并核对原备份，不可直接重发",
+      "repairList" | "repairDraft" | "repairPreview" => "不能安全读取该备份或目标，请检查模型来源、项目状态和目录限制",
+      "handoffCheck" => "交接预检失败，请先核实登记状态和执行权",
       "smoke" => "未取得真实调用结果，请先核对本次调用记录及费用，不要重复提交",
       "verifyProject" => "项目核验失败，请检查项目声明、模型关联及任务编号",
       "readProject" => "无法安全读取项目，请检查模型表、环境设置及文件权限",
@@ -313,9 +365,26 @@ fn deployment_command(home: &Path, action: &str) -> Result<tokio::process::Comma
     Some(root) => {
       check_path(&root.join("skills"), true, false)?;
       resource(&root, "scripts/lib/deployment.cjs")?;
-      if matches!(action, "verifyProject" | "smoke") {
+      if action.starts_with("unit") {
+        resource(&root,"scripts/lib/unit-draft.cjs")?;resource(&root,"scripts/lib/verify-project.cjs")?;
+        resource(&root,"skills/axns-devflow-ext-autopilot/scripts/lib/units.cjs")?;
+      }
+      if action.starts_with("repair") {resource(&root,"scripts/lib/repair.cjs")?;}
+      if action=="handoffCheck" {
+        resource(&root,"scripts/lib/handoff.cjs")?;resource(&root,"scripts/lib/delivery-evidence.cjs")?;
+        resource(&root,"src/lib/delivery-pilot.mjs")?;
+      }
+      if matches!(action, "verifyProject" | "previewScene" | "smoke" | "handoffCheck") {
+        resource(&root, "scripts/lib/plan-facts.cjs")?;
+        if action=="previewScene" { resource(&root,"skills/axns-devflow/scripts/lib/scene-guide.cjs")?; }
         resource(&root, "scripts/lib/verification-entry.cjs")?;
         resource(&root, "scripts/lib/verify-project.cjs")?;
+      }
+      if action.starts_with("pilot") {
+        resource(&root,"scripts/lib/pilot-store.cjs")?;
+        if action=="pilotFacts" { resource(&root,"scripts/lib/delivery-evidence.cjs")?; } else {
+          resource(&root,"src/lib/delivery-pilot.mjs")?;resource(&root,"src/lib/application-bench.mjs")?;
+        }
       }
       if action == "smoke" { resource(&root, "scripts/lib/smoke.cjs")?; }
       resource(&root, "scripts/deploy.cjs")?
@@ -341,10 +410,18 @@ async fn run_command(cmd: tokio::process::Command, payload: &Value) -> Result<Va
   let result = tokio::time::timeout(deadline(action), communicate(cmd, action, &data)).await
     .map_err(|_| match action {
       "smoke" => "真实调用超时，结果未知。请核对调用记录及费用，不要重复提交",
-      "readProject" | "verifyProject" => "读取项目超时，请检查项目目录与文件权限",
+      "readProject" | "verifyProject" | "previewScene" => "读取项目超时，请检查项目目录与文件权限",
       _ => "部署超时，请检查项目和历史记录后重新预览",
     })??;
   if !response(action, &result) || (action == "smoke" && result["stage"] != payload["stage"])
+    || (matches!(action,"apply"|"rollback") && result.get("operationId")!=payload.get("operationId"))
+    || (action.starts_with("unit") && (result["scene"]!=payload["unit"]["launch"]["scenario"] || result["preset"]!=payload["preset"]))
+    || (action=="unitExport" && result["revision"]!=payload["revision"])
+    || (action=="pilotFacts" && result["taskId"]!=payload["taskId"])
+    || (matches!(action,"pilotRead" | "pilotSave" | "pilotExport") && result["kind"]!=payload["kind"])
+    || (action=="pilotSave" && result["rows"]!=payload["rows"])
+    || (action=="pilotExport" && result["revision"]!=payload["revision"])
+    || (action == "previewScene" && ["scene","preset","baseRevision","sensitive"].iter().any(|&k|result[k]!=payload[k]))
     || (action == "verifyProject" && result.get("task").is_some_and(|task| task["id"] != payload["taskId"])) {
     return Err("回执与请求不匹配，请核实项目或调用记录，勿直接重复提交".into());
   }
@@ -352,9 +429,22 @@ async fn run_command(cmd: tokio::process::Command, payload: &Value) -> Result<Va
 }
 
 pub(crate) async fn deploy(app: &tauri::AppHandle, payload: Value) -> Result<Value, String> {
+  let action=validate(&payload)?;
+  if action.starts_with("pilot") || action.starts_with("unit") {
+    let scope=payload["scope"].as_str().ok_or("请选择评估范围")?;
+    let project=crate::bindings::bound(app,scope)?.ok_or("请先在项目接入页绑定目录")?;
+    if payload["project"]!=project {return Err("绑定已变化，请重新读取项目".into());}
+  }
   let home = crate::repo::file_repo::data_dir(app)?.join("deployments");
   let cmd = deployment_command(&home, payload["action"].as_str().unwrap_or_default())?;
-  run_command(cmd, &payload).await
+  let mut result=run_command(cmd, &payload).await?;
+  if action=="pilotExport" {
+    use tauri_plugin_opener::OpenerExt;
+    let dir=home.join("pilot-reports");check_path(&dir,true,false)?;
+    let file=dir.join(result["name"].as_str().ok_or("报告名称无效")?);check_path(&file,false,false)?;
+    result["revealed"]=Value::Bool(app.opener().reveal_item_in_dir(&file).is_ok());
+  }
+  Ok(result)
 }
 
 #[cfg(test)]
@@ -445,6 +535,19 @@ mod tests {
     };
     let read = json!({"action":"readProject", "project":project});
     let verify = json!({"action":"verifyProject", "project":project});
+    let pilot=json!({"action":"pilotRead","scope":"@local","project":project,"kind":"development"});
+    let empty=call(pilot.clone()).await.unwrap();
+    assert_eq!(empty["revision"],"missing");
+    let sample=json!({"id":"T001","scene":"quick_fix","criteria":"acl1","days":7,"model":"baseline","arm":"基线","complexity":"简单","risk":"高","outcome":"通过","unauthorized":false,"duplicate":false,"missed":false,"positive":true,"negative":null,"reworked":false,"labor":12,"maintenance":2,"rework":0,"elapsed":30,"recovery":null,"interventions":0,"faults":0,"tokens":null});
+    let mut save=json!({"action":"pilotSave","project":project,"kind":"development","scope":"@local","rows":[sample],"revision":"missing","confirm":true});
+    let saved=call(save.clone()).await.unwrap(); assert_eq!(saved,call(pilot.clone()).await.unwrap());
+    assert!(call(save.clone()).await.is_err());
+    save["confirm"]=json!(false);assert!(validate(&save).is_err());
+    save["confirm"]=json!(true);save["rows"][0]["model"]=json!("../outside");assert!(validate(&save).is_err());
+    let other=json!({"action":"pilotRead","scope":"@local","project":project,"kind":"application"});
+    assert_eq!(call(other).await.unwrap()["revision"],"missing");
+    let summary=call(json!({"action":"pilotExport","scope":"@local","project":project,"kind":"development","revision":saved["revision"],"confirm":true})).await.unwrap();
+    assert_eq!(summary["count"],1); assert!(home.join("pilot-reports").join(summary["name"].as_str().unwrap()).is_file());
     let initial = call(read.clone()).await.unwrap();
     assert!(initial["config"].is_null());
     assert_eq!(call(verify.clone()).await.unwrap()["state"], "uninitialized");
@@ -458,7 +561,10 @@ mod tests {
     assert_eq!(fs::read_dir(&project).unwrap().count(),0);
     let stale = request.clone();
     request["action"]=json!("apply");request["confirm"]=json!(true);request["revision"]=preview["revision"].clone();
+    let operation="12345678-1234-4234-9234-123456789abc";
+    request["operationId"]=json!(operation);
     let receipt = call(request).await.unwrap();
+    assert_eq!(receipt["operationId"],operation);
     assert!(project.join(".devflow/environment.json").is_file());
     let inspected = call(json!({"action":"inspect","project":project})).await.unwrap();
     assert_eq!(inspected["hasDsh"],true);assert_eq!(inspected["execution"],false);
@@ -473,6 +579,32 @@ mod tests {
     assert_eq!(report["routes"].as_array().unwrap().len(), 5);
     assert_eq!(report["preset"], model["active_preset"]);
     assert_eq!(report["modelFile"], loaded["modelFile"]);
+    assert_eq!(loaded["modelHash"],report["configHash"]);
+    let mut unit=json!({"action":"unitPreview","project":project,"scope":"@local","baseRevision":loaded["projectRevision"],
+      "preset":loaded["config"]["active_preset"],"unit":{"id":"fix-filter","goal":"核对样本",
+        "inputs":[],"write_scope":["result.json"],"done_when":["回读与原输入一致"],"stop_when":["出现权限问题"],
+        "budget":{"max_steps":5,"max_minutes":10},"launch":{"scenario":"quick_fix"}}});
+    let checked=call(unit.clone()).await.unwrap();assert_eq!(checked["scene"],"quick_fix");
+    unit["action"]=json!("unitExport");unit["revision"]=checked["revision"].clone();unit["confirm"]=json!(true);
+    let exported=call(unit.clone()).await.unwrap();assert_eq!(exported,checked);
+    assert_eq!(call(unit.clone()).await.unwrap(),exported);
+    let name=home.join(exported["folder"].as_str().unwrap()).join("work-orders").join(exported["name"].as_str().unwrap());
+    let written:Value=serde_json::from_slice(&fs::read(name).unwrap()).unwrap();assert_eq!(written,unit["unit"]);
+    unit["unit"]["write_scope"]=json!(["../outside"]);assert!(call(unit.clone()).await.is_err());
+    unit["unit"]["write_scope"]=json!(["result.json"]);unit["baseRevision"]=json!("0".repeat(64));assert!(call(unit).await.is_err());
+    assert!(!project.join("result.json").exists());
+    let sample=json!({"action":"previewScene", "project":project, "baseRevision":loaded["projectRevision"],
+      "scene":"quick_fix", "preset":model["active_preset"], "sensitive":false});
+    let light=call(sample.clone()).await.unwrap();
+    assert_eq!(light["available"],true);
+    let mut elevated=sample.clone(); elevated["sensitive"]=json!(true);
+    let risk=call(elevated).await.unwrap();
+    assert_eq!(light["resource"],risk["resource"]);
+    assert!(risk["evidence"].as_str().unwrap().contains("普通账号"));
+    let mut invalid=sample.clone(); invalid["confirm"]=json!(true);
+    assert!(validate(&invalid).is_err());
+    invalid=sample.clone();invalid["scene"]=json!("../model");assert!(validate(&invalid).is_err());
+    assert_eq!(call(read.clone()).await.unwrap(),loaded);
     let id = "20261220-bridge";
     let runtime = project.join("_plan/autopilot").join(id);
     fs::create_dir_all(&runtime).unwrap();
@@ -482,12 +614,18 @@ mod tests {
     let task = call(json!({"action":"verifyProject", "project":project, "taskId":id})).await.unwrap();
     assert_eq!(task["task"]["id"], id);
     assert_eq!(task["task"]["evidence"], "");
+    let handoff=call(json!({"action":"handoffCheck","project":project,"taskId":id})).await.unwrap();
+    assert_eq!(handoff["blocked"],true);assert_eq!(handoff["summary"]["schema"],"devflow.handoff.v1");
+    let facts=call(json!({"action":"pilotFacts","scope":"@local","project":project,"taskId":id})).await.unwrap();
+    assert!(facts["elapsedMinutes"].is_null());assert_eq!(facts["routeVerified"],false);
     let rollback = json!({"action":"rollbackPreview", "record":receipt["record"], "project":project});
     assert!(call(rollback.clone()).await.unwrap_err().contains("已有活动任务"));
     fs::remove_file(project.join("_plan/.active_plan")).unwrap();
     let plan = call(rollback).await.unwrap();
     assert!(!plan["diff"].as_array().unwrap().is_empty());
-    call(json!({"action":"rollback","confirm":true,"record":receipt["record"],"revision":plan["revision"],"project":project})).await.unwrap();
+    let reverse_op="12345678-1234-4234-9234-123456789def";
+    let undone=call(json!({"action":"rollback","confirm":true,"record":receipt["record"],"revision":plan["revision"],"project":project,"operationId":reverse_op})).await.unwrap();
+    assert_eq!(undone["operationId"],reverse_op);
     assert!(call(read).await.unwrap()["config"].is_null());
     assert!(!project.join(".devflow/environment.json").exists());assert!(!base.join("unused").exists());
     fs::remove_dir_all(base).unwrap();
@@ -500,7 +638,7 @@ mod tests {
     assert!(response("history", &json!({"records":[]})));
     assert!(!response("apply", &json!({"verified":false,"files":[],"record":"a".repeat(64)})));
     let hash = "a".repeat(64);
-    let mut read = json!({"config":null,"modelFile":"_plan/model-routing.json","projectRevision":hash});
+    let mut read = json!({"config":null,"modelFile":"_plan/model-routing.json","projectRevision":hash,"modelHash":""});
     assert!(response("readProject", &read));
     read["modelFile"] = json!("../outside.json");
     assert!(!response("readProject", &read));

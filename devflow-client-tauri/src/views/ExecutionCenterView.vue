@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef } from 'vue';
+import HandoffPanel from '@/components/HandoffPanel.vue';
 import { configApi } from '@/api/client';
 import { useConfigStore } from '@/stores/config';
 import type { ExecutionCenter, ExecutionNode, ExecutionStatus } from '@/types/execution';
@@ -115,6 +116,7 @@ onMounted(refresh);
         <p>{{ directory || '尚未绑定目录' }} · 只读查看，不会恢复或派发任务</p>
       </div>
       <div class="df-actions">
+        <el-button v-if="directory" icon="DataAnalysis" @click="$router.push('/delivery')">交付评估</el-button>
         <el-button icon="FolderOpened" @click="$router.push('/deploy')">项目接入</el-button>
         <el-button type="primary" icon="Refresh" :loading="loading" @click="refresh">{{ error ? '重新读取' : '刷新清单' }}</el-button>
       </div>
@@ -194,11 +196,13 @@ onMounted(refresh);
               <div>
                 <div class="row"><span class="df-kicker">工单详情 · {{ task.task_id }}</span><el-tag type="info">{{ sources[task.source] }}</el-tag></div>
                 <h2>{{ task.title }}</h2>
+                <el-button v-if="directory" text type="primary" @click="$router.push({path:'/delivery',query:{task:task.task_id,scope:store.scopeId}})">带入试点</el-button>
                 <el-button v-if="task.source==='active'" link type="primary" @click="$router.push({path:'/deploy',query:{task:task.task_id}})">核对实际路由与回执</el-button>
                 <p class="muted">{{ task.stage || '阶段未知' }} · 更新于 {{ time(task.updated_at) }}</p>
               </div>
               <div class="meta"><span>工单进度　<b>{{ task.summary.progress_text }}</b></span><span>执行窗口　<b>{{ task.owner || '未记录' }}</b></span></div>
               <el-alert v-for="(reason, index) in task.blockers" :key="index" :title="reason" type="error" :closable="false" show-icon />
+              <HandoffPanel v-if="directory && task.source==='active'" :project="directory" :task-id="task.task_id"/>
               <div class="action"><b>工单下一步</b><p>{{ task.next_action || '暂无建议' }}</p></div>
               <template v-if="item">
                 <div class="item">

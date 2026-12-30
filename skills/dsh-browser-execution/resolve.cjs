@@ -30,7 +30,7 @@ if (require.main === module) {
     if (args.length !== 0 && (args.length !== 2 || args[0] !== '--project' || !args[1])) throw Error('用法：node resolve.cjs [--project 项目根目录]');
     const project = args[1] || process.cwd();
     const route = resolveBrowser(project);
-    if (route.mode !== 'unconfigured') route.viewport = require('./viewport.cjs').plan({project});
+    // Viewport sizing is owned by the installed dsh-control-windows plugin; no project-side override.
     process.stdout.write(JSON.stringify(route) + String.fromCharCode(10));
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

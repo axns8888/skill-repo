@@ -1,5 +1,5 @@
 <script setup>
-import { useDisplayOrder, vSortView } from '@/lib/use-display-order.js';
+import { useDisplayOrder, useSceneEntries, vSortView } from '@/lib/use-display-order.js';
 import OrderGrip from '@/components/OrderGrip.vue';
 import { computed, ref } from 'vue';
 import { compile, scenarioSelection } from '../lib/config-engine.js';
@@ -31,6 +31,7 @@ function route(card,id) {
     return `${model.label} (${selection.tier}) · ${effort(selection.reasoning ?? model.reasoning)} · ${teamwork(selection.team)} · ${source}`;
   } catch (e) { return e.message; }
 }
+const scenes = useSceneEntries(() => props.doc);
 const rows = computed(() => {
   if (!other.value) return [];
   const items = [
@@ -38,7 +39,7 @@ const rows = computed(() => {
     ['默认模型', c => `${c.model.label} (${c.p.default.tier})`],
     ['执行路径',c => [c.model.executor,c.model.provider,c.model.model].filter(Boolean).join(' / ')],
     ['默认强度',c => c.depth], ['默认协作',c => c.team],
-    ...Object.entries(props.doc.scenarios).map(([id,scene]) => [scene.label, c => route(c,id)])
+    ...scenes.value.map(([id,scene]) => [scene.label, c => route(c,id)])
   ];
   return items.map(([title,get]) => { const [a,b] = pair.value.map(get); return {title,a,b,diff:a!==b}; });
 });

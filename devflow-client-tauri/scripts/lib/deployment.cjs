@@ -18,6 +18,7 @@ const environment = '.devflow/environment.json', defaultModel = '_plan/model-rou
 const candidates = [defaultModel, 'model-routing.json'];
 const maxFile = 2 * 1024 * 1024, maxRecord = 16 * 1024 * 1024;
 const identity = /^[0-9a-f]{64}$/;
+const operationKey = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const digest = data => createHash('sha256').update(data).digest('hex');
 const stat = file => fs.lstatSync(file, { throwIfNoEntry: false });
 function json(text) {
@@ -51,7 +52,7 @@ function safe(file) {
   check(!info || (info.isFile() && info.nlink === 1), '配置或备份路径存在链接或文件类型冲突');
   return info;
 }
-function read(file, limit = maxFile) {
+function readBytes(file, limit = maxFile) {
   const info = safe(file);
   if (!info) return null;
   check(info.size <= limit, '配置或备份文件过大');
@@ -69,6 +70,11 @@ function read(file, limit = maxFile) {
     }
     check(same(safe(file)), changed);
   } finally { fs.closeSync(fd); }
+  return bytes;
+}
+function read(file, limit = maxFile) {
+  const bytes = readBytes(file, limit);
+  if (!bytes) return null;
   const text = bytes.toString('utf8');
   check(Buffer.from(text).equals(bytes), '仅支持有效的 UTF-8 文件');
   return text;
@@ -113,6 +119,27 @@ function branchExists(project, name) {
   if (loose !== null) return /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(loose.trim());
   const packed = read(path.join(project, '.git/packed-refs'), maxRecord) || '';
   return packed.split(/\r?\n/).some(line => line.endsWith(' ' + ref) && /^(?:[a-f0-9]{40}|[a-f0-9]{64}) /.test(line));
+}
+function branchNames(project) {
+  const names = new Set();
+  const walk = (dir, prefix = '') => {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (names.size >= 200) break;
+      const rel = prefix + entry.name, full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full, rel + '/');
+      else if (entry.isFile() && branchName(rel) && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(read(full, maxRecord)?.trim() ?? '')) names.add(rel);
+    }
+  };
+  walk(path.join(project, '.git', 'refs', 'heads'));
+  const packed = read(path.join(project, '.git/packed-refs'), maxRecord) || '';
+  for (const line of packed.split(/\r?\n/)) {
+    if (names.size >= 200) break;
+    const match = /^(?:[a-f0-9]{40}|[a-f0-9]{64}) refs\/heads\/(.+)$/.exec(line.trim());
+    if (match && branchName(match[1])) names.add(match[1]);
+  }
+  return [...names].sort((a, b) => a.localeCompare(b));
 }
 function declarations(text) {
   const current = core.agents(text);
@@ -207,7 +234,7 @@ function validateSelection(doc) {
 }
 
 // 只解析受支持的项目声明，不执行项目命令、版本库钩子或用户程序。
-function inspectProject(get) {
+function projectHeader(get) {
   const text = (get(agents) || '').replace(/^\uFEFF/, '');
   const state = declarations(text);
   checkPublic(state.branch);
@@ -223,6 +250,10 @@ function inspectProject(get) {
   check(assoc === null || (object(assoc) && Object.keys(assoc).length === 2 && ['single', 'worktree'].includes(assoc.workspace_mode) &&
     typeof assoc.preset === 'string' && /^[a-z][a-z0-9_-]{0,63}$/.test(assoc.preset)), '已有模型关联格式不受支持，拒绝覆盖');
   checkPublic(assoc);
+  return { text, state, config, local, hasSettings: source !== null };
+}
+function inspectProject(get) {
+  const { text, state, config, local, hasSettings } = projectHeader(get);
   let model = config.model_config_file;
   if (model !== undefined) {
     relative(model);
@@ -238,7 +269,7 @@ function inspectProject(get) {
   check(envSource === null || Buffer.byteLength(envSource) <= 64 * 1024, '项目环境文件过大');
   const env = envSource === null ? undefined : portableEnvironment(json(envSource));
   // 与调度核心保持一致：没有设置文件时按原有模型表加载；显式 null 才关闭关联。
-  const associate = assoc !== null || (source === null && state.enabled && raw !== null && doc !== null);
+  const associate = local.model_association !== null || (!hasSettings && state.enabled && !!state.config && doc !== null);
   let execution;
   try { execution = core.config(config, associate && doc ? compile(doc) : null).execution.enabled; }
   catch { throw new DeploymentError('项目调度配置或模型引用无效，请核实已有工单覆盖和预设'); }
@@ -309,13 +340,14 @@ function loadRecord(dir, id, project) {
   check(data !== null && id === sign(data, keyFor(dir, false)), '备份缺失或已被篡改，拒绝回滚');
   const record = json(data);
   check(record.version === 1 && record.project === project && ['apply', 'rollback'].includes(record.kind));
+  check(record.operationId===undefined || (typeof record.operationId==='string' && operationKey.test(record.operationId)), '部署操作标识无效');
   return record;
 }
 function history(dir, project) {
   if (!stat(dir)) return { records: [] };
   const records = fs.readdirSync(dir).filter(file => /^[0-9a-f]{64}\.json$/.test(file)).map(file => {
-    const id = file.slice(0, -5), { time, kind } = loadRecord(dir, id, project);
-    return { id, time, kind };
+    const id = file.slice(0, -5), { time, kind, operationId } = loadRecord(dir, id, project);
+    return { id, time, kind, ...(operationId ? {operationId} : {}) };
   });
   return { records: records.sort((a, b) => b.time.localeCompare(a.time)) };
 }
@@ -336,10 +368,10 @@ function planRollback(record, get, model) {
   }
   return desired;
 }
-function guardWorkspace(project, current, next) {
+function guardWorkspace(project, current, next, overwriteActive = false) {
   const changed = current.state.worktreeDeclared !== next.state.worktreeDeclared || current.info.worktree !== next.info.worktree ||
     current.state.branch !== next.state.branch;
-  if (changed) {
+  if (changed && !overwriteActive) {
     const dir = path.join(project, '_plan/active');
     projects.safeParents(path.join(dir, 'placeholder'));
     check(!read(path.join(project, '_plan/.active_plan'))?.trim() &&
@@ -350,9 +382,10 @@ function guardWorkspace(project, current, next) {
   }
 }
 
-function writeChange(project, { name, before, after }, createdDirs) {
+function writeChange(project, { name, before, after }, createdDirs, beforePublish) {
   const file = path.join(project, relative(name));
-  const fresh = () => check(read(file) === before, '写入期间项目文件发生变化，已停止');
+  const fresh = () => check(Buffer.isBuffer(before) ? readBytes(file)?.equals(before) : read(file) === before,
+    '写入期间项目文件发生变化，已停止');
   fresh();
   if (after === null) { fs.unlinkSync(file); return; }
   const dir = path.dirname(file);
@@ -365,21 +398,59 @@ function writeChange(project, { name, before, after }, createdDirs) {
   const tmp = path.join(dir, '.devflow-' + randomUUID() + '.tmp');
   fresh();
   const fd = fs.openSync(tmp, 'wx', 0o600);
+  let original;
+  const ours = () => {
+    const info = safe(tmp);
+    return info && info.dev === original?.dev && info.ino === original?.ino;
+  };
   try {
-    try { fs.writeFileSync(fd, after); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    try { original = fs.fstatSync(fd); fs.writeFileSync(fd, after); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    beforePublish?.(original);
+    check(ours() && readBytes(tmp)?.equals(Buffer.from(after)), '写入期间临时文件发生变化，已停止');
     fresh();
     if (before === null) fs.linkSync(tmp, file);
     else fs.renameSync(tmp, file);
-  } finally { if (stat(tmp)) fs.unlinkSync(tmp); }
+  } finally {
+    // 仅清理由本次创建的同一个临时文件；新建目标使用硬链接，发布后链接数暂时为二。
+    projects.safeParents(tmp);
+    const info = stat(tmp);
+    if (info?.isFile() && info.dev === original?.dev && info.ino === original?.ino) fs.unlinkSync(tmp);
+  }
 }
-function commit(dir, project, kind, changes, verify) {
-  const data = JSON.stringify({ version: 1, project, time: new Date().toISOString(), kind, changes, nonce: randomUUID() });
+function noPending(dir, own) {
+  projects.safeParents(path.join(dir, 'placeholder'));
+  check(!stat(dir) || !fs.readdirSync(dir).some(name => /\.pending$/i.test(name) && name !== own),
+    '本机有未完成的项目备份，请先只读核实，不要重复写入');
+}
+function withDeploymentLock(dir, work) {
+  noPending(dir);
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const lock = path.join(dir, '.lock');
+  projects.safeParents(lock);
+  try { fs.mkdirSync(lock); } catch { throw new DeploymentError('当前项目正在部署，请稍后重新预览'); }
+  const original = stat(lock);
+  function verifyLock(own) {
+    projects.safeParents(lock);
+    const now = stat(lock);
+    check(now?.isDirectory() && now.dev === original.dev && now.ino === original.ino, '部署锁发生变化，请保留现场并人工核实');
+    noPending(dir, own);
+  }
+  try { verifyLock(); return work(verifyLock); }
+  finally {
+    projects.safeParents(lock);
+    const now = stat(lock);
+    if (now?.isDirectory() && now.dev === original.dev && now.ino === original.ino) fs.rmdirSync(lock);
+  }
+}
+function commit(dir, project, kind, changes, verify, verifyLock, operationId) {
+  const data = JSON.stringify({ version: 1, project, time: new Date().toISOString(), kind, changes, nonce: randomUUID(), ...(operationId ? {operationId} : {}) });
   check(Buffer.byteLength(data) <= maxRecord, '本次备份过大，请分次操作');
   const key = keyFor(dir, true), id = sign(data, key);
   const pending = path.join(dir, id + '.pending'), saved = path.join(dir, id + '.json');
   fs.writeFileSync(pending, data, { flag: 'wx', mode: 0o600, flush: true });
   const done = [], created = new Set();
   try {
+    verifyLock(path.basename(pending));
     check(read(pending, maxRecord) === data, '本地备份校验失败');
     verify(false);
     for (const change of changes) {
@@ -387,6 +458,7 @@ function commit(dir, project, kind, changes, verify) {
       done.push(change);
     }
     verify(true);
+    verifyLock(path.basename(pending));
     check(read(pending, maxRecord) === data && keyFor(dir, false) === key && !stat(saved), '备份发生变化');
     fs.renameSync(pending, saved);
     return id;
@@ -501,7 +573,8 @@ function fieldDiff(current, next, warnings) {
 }
 
 function deploy(req) {
-  check(object(req) && ['history','inspect','readProject','preview','apply','rollbackPreview','rollback'].includes(req.action), '不支持此部署操作');
+  check(object(req) && ['history','inspect','readProject','branches','preview','apply','rollbackPreview','rollback'].includes(req.action), '不支持此部署操作');
+  if(Object.hasOwn(req,'operationId')) check(['apply','rollback','rollbackPreview'].includes(req.action) && typeof req.operationId==='string' && operationKey.test(req.operationId),'部署操作标识无效');
   if (req.action === 'readProject') check(Object.keys(req).every(key => ['action', 'project'].includes(key)), '读取项目只接受项目目录');
   const project = fs.realpathSync(absolute(req.project, true));
   if (req.action === 'history') return history(storage(project), project);
@@ -522,24 +595,37 @@ function deploy(req) {
   if (req.action === 'readProject') {
     if (current.doc) validateSelection(current.doc);
     verifySnapshot();
-    return { config: current.doc, ...(current.env ? { environment: current.env } : {}), modelFile: current.model, projectRevision };
+    return { config: current.doc, ...(current.env ? { environment: current.env } : {}), modelFile: current.model,
+      modelHash: current.doc ? digest(get(current.model)) : '', projectRevision };
   }
   if (req.action === 'inspect') {
     verifySnapshot();
     return { ...current.info, hasModel: current.doc !== null, hasDsh: Boolean(current.env?.dsh), hasBrowser: Boolean(current.env?.browser), projectRevision };
+  }
+  if (req.action === 'branches') {
+    return { branches: branchNames(project) };
   }
   const rollback = req.action.startsWith('rollback');
   if (!rollback && Object.hasOwn(req, 'baseRevision')) {
     check(req.baseRevision === projectRevision, '项目配置已变化，请重新读取项目后再预览，避免覆盖他人的修改');
   }
   const dir = storage(project);
-  const desired = rollback ? planRollback(loadRecord(dir, req.record, project), get, current.model) : planApply({ ...req, project }, current, get);
+  if (req.action === 'apply' || req.action === 'rollback') noPending(dir);
+  const recordForRollback=rollback?loadRecord(dir,req.record,project):null;
+  const rechecking=req.action==='rollbackPreview' && !!req.operationId;
+  if(rechecking){
+    noPending(dir);check(!stat(path.join(dir,'.lock')), '原操作状态不明，请保留现场并核对');
+    check(recordForRollback.operationId===req.operationId,'原历史回执与本次操作不符');
+  }
+  const desired = rollback ? planRollback(recordForRollback, get, current.model) : planApply({ ...req, project }, current, get);
   const projected = name => desired.has(name) ? desired.get(name) : get(name);
   const next = inspectProject(projected);
-  guardWorkspace(project, current, next);
+  const overwriteActive = !rollback && req.overwriteActive === true;
+  const warnings = [];
+  if (overwriteActive) warnings.push('已覆盖活动任务保护，仅更新工作区与集成分支声明，不会终止运行中的任务');
+  guardWorkspace(project, current, next, overwriteActive);
   const enable = rollback ? next.info.execution && (!current.info.execution || !current.info.autopilot && next.info.autopilot) : req.options.execution;
   check(!enable || next.info.autopilot, '自动执行必须声明调度扩展');
-  const warnings = [];
   if (enable) warnings.push(rollback ? '回滚将重新启用自动执行，请单独确认' : '将启用自动执行，请单独确认。本次配置不会启动任务。');
   if (current.info.execution && !next.info.execution) warnings.push('将禁用自动执行，不会中止已经运行的任务。');
   if (!next.info.initialized) warnings.push('尚未补齐工作流骨架。');
@@ -554,20 +640,21 @@ function deploy(req) {
   const revision = digest(JSON.stringify([project, rollback ? req.record : req.options, [...snapshot], [...desired]]));
   if (req.action === 'preview' || req.action === 'rollbackPreview') {
     verifySnapshot();
+    if(rechecking){noPending(dir);check(!stat(path.join(dir,'.lock')), '核对期间出现写入，请重新读取');}
     return { revision, files, warnings, diff: fieldDiff(current, next, warnings) };
   }
   check(req.confirm === true && req.revision === revision, '请重新预览并确认，项目或部署内容可能已变化');
   check(!enable || req.confirmExecution === true, '启用自动执行需要单独确认');
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const lock = path.join(dir, '.lock');
-  try { fs.mkdirSync(lock); } catch { throw new DeploymentError('当前项目正在部署，请稍后重新预览'); }
-  try {
+  return withDeploymentLock(dir, verifyLock => {
+    if(req.operationId) check(!history(dir,project).records.some(row=>row.operationId===req.operationId),'本次操作已有回执，请核对历史，不要重复写入');
     const record = commit(dir, project, req.action, changes, written => {
-      guardWorkspace(project, current, next);
+      guardWorkspace(project, current, next, overwriteActive);
       verifySnapshot(written ? projected : get);
-    });
-    return { verified: true, record, files };
-  } finally { fs.rmdirSync(lock); }
+    }, verifyLock, req.operationId);
+    return { verified: true, record, files, ...(req.operationId ? {operationId:req.operationId} : {}) };
+  });
 }
 
-module.exports = { deploy, DeploymentError, inspectProject, read, relative, absolute, checkPublic, branchExists };
+const repairTools = { readBytes, projectHeader, loadRecord, writeChange, withDeploymentLock, noPending,
+  modelTable, validateSelection, maxModel: catalog.MAX_BYTES, check, digest, inside, safeParents: projects.safeParents };
+module.exports = { deploy, DeploymentError, inspectProject, read, relative, absolute, checkPublic, branchExists, branchNames, storage, repairTools };

@@ -13,7 +13,13 @@ async function main() {
     chunks.push(chunk);
   }
   const request = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  const result = ['verifyProject', 'smoke'].includes(request?.action)
+  const result = ['unitPreview','unitExport'].includes(request?.action) ? await require('./lib/unit-draft.cjs').run(request)
+    : ['repairList','repairDraft','repairPreview','repairApply'].includes(request?.action)
+    ? await require('./lib/repair.cjs').run(request)
+    : request?.action === 'handoffCheck' ? await require('./lib/handoff.cjs').run(request)
+    : ['pilotRead','pilotSave','pilotExport','pilotFacts'].includes(request?.action)
+    ? await require('./lib/pilot-store.cjs').run(request)
+    : ['verifyProject', 'previewScene', 'smoke'].includes(request?.action)
     ? await require('./lib/verification-entry.cjs').run(request)
     : engine.deploy(request);
   process.stdout.write(JSON.stringify(result) + '\n');

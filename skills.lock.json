@@ -81,16 +81,16 @@
       }
     },
     "axns-devflow": {
-      "sha256": "1dd5e78157885bbb8d432e9b3f6092be5cc24f75ccf0f63eafe794d07b6b4565",
+      "sha256": "fbe01b04976d3c7901fb7fa0c7a47c41e5dbb64035f6ddb28014fd72a6a0e60d",
       "files": {
-        "README.md": "52abb213dba5ddb10244a655f94a110d0259df9d9e144b3c859f5cfb121acc41",
-        "SKILL.md": "d9283bbe604b777a906e6f351cf20d27a77de2ea47877f8b666b6705c4575e86",
+        "README.md": "1e179a7ccbe2aad789a82ce6c372aafb1fc77a188565ca73e52c634e9ec824d4",
+        "SKILL.md": "fff4078f23f3c6493f48937aac5a94e9ef7f1a85d6666cc40e285f7a4ad10800",
         "agents/openai.yaml": "d7bece94f1a35dc19af7503eeb5f377ee05021e5d15662135896157f716bcf30",
         "assets/architecture-baseline.md": "179ffd20c12a1d23a01608826d138cdf9ce6631d096ffdce5310fbc9d7cfdfac",
         "assets/coding-baseline.md": "3e381b04a9a3499b6c522f8bc8d05d862ddf0642c6a132658ec3d83be1d9cdf2",
         "assets/host-defaults.json": "19967a96b78eebafc3bf9486f0122b174053cd3675fc995801117cd6a47b9a81",
         "assets/model-routing.json": "624d48922ce215f423b5e6356597810e014e8ca70f3ef8fe37c150fceb5916ec",
-        "assets/model-routing.personal.json": "7830d74ac9108937d4da1579e6c761e2bc4c31a08c46a89ff9dee738588790f1",
+        "assets/model-routing.personal.json": "1026def16db036ca2c04e173220e2f57456cd1c93fc547c0a4793329a4943c54",
         "assets/project-baseline.md": "87f9627f3a4f6db0bc3b4731f0e76032d3ac29808a3a92837cdbff783d2ad20d",
         "assets/task-records.md": "480a6bb71cfbcf1bd536b0e0e0f65fe80566be3c3ff18f262390e37a4b28f2f7",
         "assets/ui-baseline.md": "f854837bdbcab30cfb3adf0dc602ee0ecf1464635ed70a919b24235c29282066",
@@ -123,29 +123,30 @@
         "prompts/window/P4-accept.md": "cc4530e5eaac5d469d5fc315cc10687949a2e4e24eec7469b8f9ceefcef96ecc",
         "prompts/window/P5-escalate.md": "e41be7d40653835f0ca45b50b738ddb8ac742d0f311d148644e1def80a4cc4af",
         "references/acceptance.md": "77a6a898615d078332f82cb42366c6eb50634224b06cf78c2e4142a3849cfd76",
-        "references/context-handoff.md": "18bba6356bc4b57b92843be4eae4bbfe4a5282c86cfd090d37256cb3cec63849",
+        "references/context-handoff.md": "56ede9e284093dc68d040ddca73c1d32563da56900b8e261c31455446f109e38",
         "references/engineering-standards.md": "15f9c729c69a279c3ecb673ab61849ffa11b803e83ea008dfc8d8627ef1bf2df",
         "references/execution-setup.md": "60cb829d14ec240373efbe1fec2547d640400081dc71d1fde9aecb4a19fe43de",
-        "references/model-routing.md": "b79f321954daa2860e3fce9aa5807b1fc31613698aeeb07571dcbb3c4532722f",
+        "references/model-routing.md": "41324df09385d630e9952a7fe26868fdb8b17dfa8eae3494157a040a78b0c17b",
         "references/project-layout.md": "3308df2d4268dedec78fc3b9120d9adfa7472d432042d1a7a3206e3ffb2fa0b3",
         "references/prompt-kit.md": "2086ab25f0f18a771a46e87e24ac625c994177a55297d01174793d4dbc65bd71",
-        "references/quality-gates.md": "61954ef727b02ea1796e357a61d6d0522275dca2c815504ca4036a990d32259a",
+        "references/quality-gates.md": "e9d23f20542565f3c8b805548bb56b9ac222938ddd0681c7360344ad73eb4a80",
         "references/tool-integration.md": "8d86647cdccbaa15236ed81debd5bf2dbeb3f473c631c86c1a73723226d7662c",
         "references/workflow.md": "f8f3add8dda954bf7c1f4f88280ea777608a43f4a70cc7ff20bb97fdaab07363",
-        "scripts/init-workflow.cjs": "c2fa0498725fc74312ec45e991f5dc510b0f53ac765772fe62c844bdf00be63f",
+        "scripts/init-workflow.cjs": "4397fdd6871be8472209a5dfd0889685ee1645e2f3b6b8946a6e2d7847effb37",
         "scripts/lib/dsh-team-default.cjs": "b2cc98b04132ee63c1ce1cd1a8ce62177ed45a1285fc8e5565fd793166a99ea4",
         "scripts/lib/model-project.cjs": "68c2007e19dd531f6c673f4972e0f131d115b76e235adb40e6d10d4944d04ad1",
         "scripts/lib/model-template.cjs": "45c3b5fee325f3a737b3bf05d46b390c5838a0f0f08ce58f4ea2f70c02433476",
-        "scripts/lib/portable-environment.cjs": "2095e4a26d6039e35e91053ba01b3a848bb3ccec1a7d7ce6bbdeadd745bbe372",
+        "scripts/lib/portable-environment.cjs": "fd8253177ad458393cde7389a50c2dcc8e7f9d547ed65a7fc0b6ea972b338fa6",
+        "scripts/lib/scene-guide.cjs": "8a484769d6d0e46891a7273364a3471f01bbfc116c81511aee05b2df6cb55f1f",
         "scripts/project-models.cjs": "c9c4f8078418a2a47e0436f8d686359bc833484e2510bfc40ef4a2cdfba6754a",
         "scripts/resume-brief.cjs": "e3e5f369010b6655e5384f65c41913cae90d4dd299ea87ca92183c2b83bafa91"
       }
     },
     "axns-devflow-ext-autopilot": {
-      "sha256": "2b6a247d8f1f2e32c455006c764247b1b09deebf8bfe1698938da616f13f30e6",
+      "sha256": "58183039f3c51c3508f5803da4964f381a6b6bff605bb0d0f097966af38c61ea",
       "files": {
-        "README.md": "99386247368ec0775ae028ca5a0dbcb7bdadceeced474c0792b192ab5172a961",
-        "SKILL.md": "c42dc1b4e25fdd32fbab4132cfbbb7e07e73993232004a154780297cb72c70fd",
+        "README.md": "7ec799d681baa7f52acb9bf356a26a121319214e00264744bae05760e1d2201d",
+        "SKILL.md": "a0874e8fe010dc171510060eecb9ad7962eaf01e00d4894ab3870dad019ee953",
         "evals/execution-modes.json": "ca822d6881406f82c0ddb9a8e902589566a108bde715df39c69f353961d2bc9f",
         "evals/model-page.json": "0660e32ea16f41918662e342b85fe93260b120fb422ca2e324fb16ae9da90b21",
         "references/config.md": "c6f567e941b8beeb61ba13da7f4e3abaf72cb4a6906e69fedab4ec54f8d6a3e9",
@@ -168,7 +169,7 @@
         "scripts/dsh-worker.cjs": "eabb2c2436ffb09c3ab2aea74c359ab946df663b3d26b7a1ecce6e333a0a3876",
         "scripts/execution-guide.cjs": "2ebbc81c9877c90eaeb742736155e2108bb52c105c403331cb1c13b3b8c803af",
         "scripts/lib/acceptance.cjs": "e5da22ac530ad8e69f6c2e0f82324bcd7c9dff63411dd6e8bdce376ce1907e11",
-        "scripts/lib/continuation.cjs": "8da264386cda9833974b7ccbcce7925cded60edc7d9550d6a14f1825708f6551",
+        "scripts/lib/continuation.cjs": "6af103ec066114768342abb15c8347f4435d12fb7d39f083c7cc498b3650b044",
         "scripts/lib/contract.cjs": "ee2a4daa6b53133cb3d00f00ffbd71dd5bd326dd06dc935dadeac3e374fb62b4",
         "scripts/lib/core.cjs": "2f69026210fb58cb19559f015110b9d2dc95e7d031887ab5a9d937d7cc860bd2",
         "scripts/lib/dispatch.cjs": "82d614de0047e04db3f8b36730610f70e16af8c39d2dc05b2f33cfa4ad0ec646",
@@ -187,7 +188,7 @@
         "scripts/lib/progress-refresh.cjs": "b1483f1614aa7c8e39a7739601db6510c6a45ef4c0b138abbc3ad85bb6c73847",
         "scripts/lib/progress.cjs": "f8729887e835aa4be0ac0aa44e699333a86c534fb5c5ed51ab25a394193d9825",
         "scripts/lib/project-progress.cjs": "d77be44057f32eddea253a658d0d34c946ab542b4fc4d17d28724badbedb0a24",
-        "scripts/lib/runtime.cjs": "d358aa61193084b616cb71a94ab578d4cebe4342c6b897345bc946c0b53c3836",
+        "scripts/lib/runtime.cjs": "ddcc64bc73fa66fda38059fd3db317366c639a58724597b0b9446430d63e9ad0",
         "scripts/lib/units.cjs": "4669e52ef1664469b335cb1ab6708d7e859792757e6234cd0848fd2bb19c361c",
         "scripts/model-config.cjs": "d005e6c7e40b802742674e3f5d308a2bfb2c5a6e3e0b41bbdb712c75e93f3a41",
         "scripts/model-page.cjs": "b1ffcfa094a0168c5116aba9bfddc59a2c11e6d6618150d3a72b7325b0d598e5",
@@ -196,10 +197,10 @@
       }
     },
     "axns-devflow-ext-browser-control": {
-      "sha256": "99cca942a72cd0c0513d55ffba7626cf17670cb4b7afe009b261752aac9ed829",
+      "sha256": "7ba8e99f500da2f1273f99a7ec9d65dea1666032f41e4d9e2183dd038c2766f5",
       "files": {
-        "README.md": "117cf8a091b2eec470b5d92d62901263adfcd1ec302143c6dbca83b4b5c2b41b",
-        "SKILL.md": "e3f932679e569d6f31fad46a4fec9521cbf3daa227ed40000f9ce226876d9d96"
+        "README.md": "77673d23f9a4e30e06006019deac39111eabbfe9fcc6701970b5b6993a5bb778",
+        "SKILL.md": "1adadd422841a4a31b67e94921ee5bab9463884e31177476d4d87fedf6535600"
       }
     },
     "axns-devflow-ext-orca-bridge": {
@@ -270,13 +271,12 @@
       }
     },
     "dsh-browser-execution": {
-      "sha256": "a28af2ff858488da158f162ffe13f7fb533808c16f9cf30f23279e13383ccd25",
+      "sha256": "5fa38406e637241c06cfb8e2f3c9e1297e6a2564d81434cd16c9835d044b81fd",
       "files": {
-        "README.md": "bd1e7b2516cb74df155dbe955a05e95f9a0f0a59c5b5f9c02b1543d71e80d98f",
-        "SKILL.md": "79a594c5c1485e8588b387fea8bee79d1fb6fcdbb6f3942cbd46961111640ee4",
-        "calibration.cjs": "751d2598a2e46fe8e1ad56babd057918e84dd22f0af73677746d2f0d49be6beb",
-        "resolve.cjs": "70d9a6ae8116183a1f3d5faa3aa62aa06159ae8498b6bfc637528a3e1e05b618",
-        "viewport.cjs": "dd16704e618c6740e8c8c4d627b402f994f3f3d4794f5a47ab6eee4c2b8acea0"
+        "README.md": "a99f9723b632024e170c2ba727b9949698f297452d118edc4c6ec8f6a10ed24c",
+        "SKILL.md": "401a3aab12ccc57bdb0e8322c5b431e5a172e45e77c8f9248d05c9758c5c3bb0",
+        "resolve.cjs": "a49e1b762700ca6b08149cc50321cbd644bebc6bfd038ad9bf6182fec675ee0b",
+        "viewport.cjs": "31c86599a02c9d85d64c1339e642b904d499b83f913d2990e712db5601f7c4f7"
       }
     }
   }

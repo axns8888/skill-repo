@@ -13,10 +13,10 @@ export const menuItems: MenuItem[] = [
   { path: '/catalog', title: '主机与项目', icon: 'OfficeBuilding' },
   { path: '/profiles', title: '配置方案', icon: 'Files' },
   { path: '/dsh', title: 'DSH 设置', icon: 'SetUp' },
-  { path: '/browser-settings', title: '浏览器设置', icon: 'Platform' },
   { path: '/advanced', title: '导入 / JSON', icon: 'Document' },
   { path: '/resources', title: '供应商与执行工具', icon: 'Connection' },
-  { path: '/deploy', title: '项目接入', icon: 'Promotion' }
+  { path: '/deploy', title: '项目接入', icon: 'Promotion' },
+  { path: '/delivery', title: '交付评估', icon: 'DataAnalysis' }
 ];
 
 const router = createRouter({
@@ -24,6 +24,7 @@ const router = createRouter({
   routes: [{
     path: '/', component: VerticalLayout, redirect: '/diagnostics',
     children: [
+      { path: 'delivery', component: () => import('@/views/DeliveryView.vue'), meta: { title: '交付评估' } },
       { path:'deploy', component:()=>import('@/views/DeployView.vue'), meta:{title:'项目接入'} },
       { path: 'diagnostics', component: () => import('@/views/DiagnosticsView.vue'), meta: { title: '项目状态' } },
       { path: 'execution-center', component: () => import('@/views/ExecutionCenterView.vue'), meta: { title: '项目执行中心' } },
@@ -35,7 +36,6 @@ const router = createRouter({
       { path: 'catalog', component: () => import('@/views/CatalogView.vue'), meta: { title: '主机与项目' } },
       { path: 'profiles', component: () => import('@/views/ProfilesView.vue'), meta: { title: '配置方案' } },
       { path: 'dsh', component: () => import('@/views/DshView.vue'), meta: { title: 'DSH 设置' } },
-      { path: 'browser-settings', component: () => import('@/views/BrowserSettingsView.vue'), meta: { title: '浏览器设置' } },
       { path: 'advanced', component: () => import('@/views/AdvancedView.vue'), meta: { title: '导入 / JSON' } }
     ]
   }]

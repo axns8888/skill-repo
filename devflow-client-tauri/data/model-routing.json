@@ -15,77 +15,12 @@
   ],
   "active_preset": "mixed",
   "models": {
-    "codex_main": {
-      "label": "Codex",
-      "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。",
-      "enabled": true,
-      "executor": "codex",
-      "provider": "Codex",
-      "model": "gpt-6.2-sol",
-      "reasoning": "high",
-      "supports_vision": true,
-      "strengths": [
-        "coding",
-        "reasoning",
-        "writing",
-        "review"
-      ],
-      "strengths_description": "模板主力：日常编码、局部重构、故障分析、测试和代码复核；搜索依赖执行工具开放，视觉输入按本配置声明。",
-      "supported_reasoning": [
-        "low",
-        "medium",
-        "high"
-      ]
-    },
-    "claude_main": {
-      "label": "Claude",
-      "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。",
-      "enabled": false,
-      "executor": "dsh",
-      "provider": "Claude Code",
-      "model": "claude-haiku-5.5",
-      "reasoning": "high",
-      "supports_vision": false,
-      "strengths": [
-        "coding",
-        "reasoning",
-        "writing",
-        "review"
-      ],
-      "strengths_description": "模板深度分析与复核角色：需求分析、后端编码、代码审查和技术文档；当前配置为 DeepSeek Pro 渠道，不接收图像任务。",
-      "supported_reasoning": [
-        "low",
-        "medium",
-        "high"
-      ]
-    },
-    "deepseek_main": {
-      "label": "DeepSeek",
-      "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。",
-      "enabled": true,
-      "executor": "dsh",
-      "provider": "deepseek-official",
-      "model": "deepseek-v4.1-flash",
-      "reasoning": "high",
-      "supports_vision": true,
-      "strengths": [
-        "coding",
-        "reasoning",
-        "search",
-        "writing"
-      ],
-      "strengths_description": "模板资料与轻量执行角色：联网资料调查、内容归纳、文档整理、常规编码与接口分析；搜索和图像输入依赖实际渠道及工具。",
-      "supported_reasoning": [
-        "low",
-        "medium"
-      ]
-    },
     "plan_astra": {
       "label": "计划 · Plan",
       "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。",
       "enabled": true,
       "executor": "dsh",
-      "provider": "Codex",
+      "provider": "super-gpt",
       "model": "gpt-6.3-astra",
       "reasoning": "high",
       "supports_vision": true,
@@ -106,7 +41,7 @@
       "label": "执行 · Exec",
       "enabled": true,
       "executor": "dsh",
-      "provider": "Codex",
+      "provider": "super-gpt",
       "model": "gpt-6.2-sol",
       "reasoning": "high",
       "supports_vision": true,
@@ -127,7 +62,7 @@
       "description": "沿用已保存的执行工具、渠道与模型 ID；擅长范围表示模板分工，能力声明不等于账号可用性或实际效果验证。",
       "enabled": true,
       "executor": "dsh",
-      "provider": "deepseek-official",
+      "provider": "super-gpt",
       "model": "gpt-6.1-terra",
       "supports_vision": true,
       "strengths": [
@@ -144,7 +79,7 @@
       "label": "其他 · Other",
       "enabled": true,
       "executor": "dsh",
-      "provider": "Codex",
+      "provider": "super-gpt",
       "model": "gpt-6.1-terra",
       "supports_vision": true,
       "strengths": [
@@ -158,66 +93,6 @@
         "high",
         "medium"
       ]
-    },
-    "magpie_wb": {
-      "label": "magpie·wb",
-      "enabled": true,
-      "executor": "dsh",
-      "provider": "wb",
-      "model": "group/never-stuck",
-      "supported_reasoning": [
-        "medium",
-        "high"
-      ],
-      "strengths": [
-        "coding",
-        "reasoning",
-        "search",
-        "review",
-        "writing"
-      ],
-      "supports_vision": true,
-      "strengths_description": "模板通用角色：按既定方案编码、接口联调、错误处理、测试与回归修复；资料搜索、长文本归纳、文档和交接材料、低风险编码及轻量检查;范围清晰的小修复、格式整理、样例补充及轻量验收清单核对；复杂方案、跨模块安全复核应升级处理。"
-    },
-    "omlx_lan_short": {
-      "label": "OMLX · 本地短任务",
-      "enabled": true,
-      "executor": "dsh",
-      "provider": "omlx-lan",
-      "model": "Qwen4-35B-A3B-4bit",
-      "reasoning": "low",
-      "supports_vision": false,
-      "strengths": [
-        "coding",
-        "writing",
-        "reasoning"
-      ],
-      "supported_reasoning": [
-        "low",
-        "medium",
-        "high"
-      ],
-      "strengths_description": "能力描述：65K 小窗口本地模型，适合短修复、小会话、子智能体、知识库小块问答；自动压缩兜底，不承担长会话。仅描述模型能力与适用边界，不自动接管既有场景或工作流；实际使用需单独选择该模型或建立明确短任务。"
-    },
-    "omlx_remote_short": {
-      "label": "OMLX · 远程短任务",
-      "enabled": true,
-      "executor": "dsh",
-      "provider": "omlx-remote",
-      "model": "Qwen4-35B-A3B-4bit",
-      "reasoning": "low",
-      "supports_vision": false,
-      "strengths": [
-        "coding",
-        "writing",
-        "reasoning"
-      ],
-      "supported_reasoning": [
-        "low",
-        "medium",
-        "high"
-      ],
-      "strengths_description": "能力描述：与 omlx_lan_short 同一调用目标，适用于公网/异地网络下的短任务、小会话、子智能体。仅描述模型能力与适用边界，不自动接管既有场景或工作流；实际使用需单独选择该模型或建立明确短任务。"
     }
   },
   "scenarios": {
@@ -379,38 +254,11 @@
     "P5": "escalation"
   },
   "presets": {
-    "codex_only": {
-      "label": "Codex",
-      "description": "所有场景默认使用 codex_main；适合先保持统一执行端。",
-      "default": {
-        "tier": "codex_main"
-      },
-      "scenarios": {}
-    },
-    "claude_only": {
-      "label": "Claude",
-      "description": "所有场景默认使用 claude_main；需要先补齐并启用 Claude 配置。",
-      "default": {
-        "tier": "claude_main"
-      },
-      "scenarios": {}
-    },
-    "deepseek_only": {
-      "label": "DeepSeek",
-      "description": "通过 DSH 执行，默认关闭团队。使用前需确认所选渠道的本机凭据可用。",
-      "default": {
-        "tier": "deepseek_main",
-        "team": {
-          "enabled": false
-        }
-      },
-      "scenarios": {}
-    },
     "mixed": {
       "label": "按场景使用模型",
       "description": "默认使用 Codex；复核和文档使用 Claude，资料调研使用 DSH。具体分配以场景配置为准。",
       "default": {
-        "tier": "magpie_wb"
+        "tier": "other"
       },
       "scenarios": {
         "planning": {
@@ -419,7 +267,7 @@
         "review": {},
         "documentation": {},
         "implementation": {
-          "tier": "codex_main"
+          "tier": "execute_sol"
         },
         "simple_execution": {},
         "research": {},
@@ -438,7 +286,7 @@
       "label": "DSH 原生子智能体",
       "description": "使用DSH原生subagent、send_message、list_agents、interrupt_agent调配独立短任务。是否换新会话由上下文总量和执行状态决定。",
       "default": {
-        "tier": "deepseek_main",
+        "tier": "execute_sol",
         "team": {
           "enabled": true,
           "mode": "subagent"
@@ -450,7 +298,7 @@
       "label": "DSH 团队执行",
       "description": "DSH 开启原生团队，最多3人（含leader）。可用于独立入口或自动桥；不新增委派授权。",
       "default": {
-        "tier": "deepseek_main",
+        "tier": "execute_sol",
         "team": {
           "enabled": true,
           "max_members": 3
@@ -493,22 +341,6 @@
           "tier": "simple_flash"
         }
       }
-    },
-    "omlx_local_short": {
-      "label": "OMLX 本地短任务",
-      "description": "独立可选预设：默认使用 omlx_lan_short。不分配到任何既有场景，也不改变 active_preset；是否启用由用户决定。适合小会话、子智能体和明确边界的开发短任务。",
-      "default": {
-        "tier": "omlx_lan_short"
-      },
-      "scenarios": {}
-    },
-    "omlx_remote_short": {
-      "label": "OMLX 远程短任务",
-      "description": "独立可选预设：默认使用 omlx_remote_short。同一调用目标的公网/异地网络入口；不分配到任何既有场景，也不改变 active_preset；是否启用由用户决定。",
-      "default": {
-        "tier": "omlx_remote_short"
-      },
-      "scenarios": {}
     }
   },
   "dsh": {

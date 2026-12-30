@@ -25,7 +25,9 @@ const node = packaged('runtime/node.exe'), deployScript = packaged('scripts/depl
 const runner = packaged('skills/axns-devflow-ext-autopilot/scripts/runner.cjs');
 const worktree = packaged('skills/axns-devflow-ext-worktree/scripts/worktree.cjs');
 const template = packaged('skills/axns-devflow/assets/model-routing.json');
-for (const file of [node, deployScript, runner, worktree, template]) {
+const unitDraft = 'scripts/lib/unit-draft.cjs';
+const supportsUnitExport = Object.hasOwn(manifest.files, unitDraft);
+for (const file of [node, deployScript, runner, worktree, template, ...(supportsUnitExport ? [packaged(unitDraft)] : [])]) {
   const name = path.relative(bundle, file).split(path.sep).join('/');
   assert.equal(hash(file), manifest.files[name], `便携包文件与清单不符：${name}`);
 }
@@ -74,8 +76,11 @@ function deploy(action, fields = {}, reject = false) {
 // 只对已知旧包兼容；新版若缺核验动作、工单回执或差异，必须失败。
 const legacy = manifest.version === '0.3.0' &&
   hash(packaged('scripts/lib/deployment.cjs')) === '633b6cc6456c223cafb701315fb4aa633b34de1a8eaa1a53bd2550b7461c6a3f';
+// 自备模型表的人工接续原样保留阶段路由；默认验收才指定随包场景。
+const exportUnit = supportsUnitExport && !modelFile;
 const report = { version: manifest.version, nodeVersion: manifest.node, runnerSha256: hash(runner),
-  projectVerification: legacy ? 'unsupported-legacy' : 'required', modelRequest: 'not-run' };
+  projectVerification: legacy ? 'unsupported-legacy' : 'required', modelRequest: 'not-run',
+  unitExport: supportsUnitExport ? (exportUnit ? 'required' : 'not-run-custom-model') : 'unsupported-legacy' };
 function publish(status, links = {}) {
   assert(!fs.existsSync(env.DSH_HOME), '离线验证不应创建宿主配置');
   const summary = { status, ...report, time: new Date().toISOString() };
@@ -165,6 +170,7 @@ assert.equal(task('check').result, 'passed');
 const records = `_plan/process/${taskId}`;
 const record = name => path.join(cwd, records, name);
 const unit = 'calculate.json', promptFile = 'challenge.txt';
+const unitScenario = 'simple_execution';
 const stages = [
   { stage: 'P2', id: 'calculate', goal: '按每行件数和单价（分）汇总订单', proof: 'calculation.json' },
   { stage: 'P3', id: 'review', goal: '独立核对输入、挑战编号、件数及金额', proof: 'review-result.json' },
@@ -176,11 +182,13 @@ write(record('plan.md'), [`# ${taskId}`, '只处理本仓库的测试订单，�
 write(record(promptFile), ['请只计算以下订单的总件数、总金额（整数分），原样回传挑战编号。',
   '只返回 JSON 对象，字段为 challenge、units、cents；不要调用工具、读写文件或联网。', JSON.stringify(order)].join('\n'));
 for (const { id, goal, stage, proof } of stages) {
-  write(record(`${id}.json`), { id, goal, inputs: ['order.json', ...(stage === 'P2' ? [] : ['result.json'])],
+  const spec = { id, goal, inputs: ['order.json', ...(stage === 'P2' ? [] : ['result.json'])],
     write_scope: [`${records}/${proof}`, ...(stage === 'P2' ? ['result.json'] : [])],
     done_when: [goal + '并记录检查结果'], stop_when: ['完成或遇到差异'], budget: { max_steps: 20, max_minutes: 20 },
-    ...(stage === 'P2' && !modelFile && { launch: { scenario: 'simple_execution' } }),
-  });
+    ...(stage === 'P2' && !modelFile && { launch: { scenario: unitScenario } }),
+  };
+  if (stage === 'P2' && exportUnit) importExportedUnit(spec);
+  else write(record(`${id}.json`), spec);
 }
 write(record('execution-plan.json'), { version: 1, task_id: taskId, units: stages.map(({ id }, i) => ({
   id, file: `${id}.json`, depends_on: i ? [stages[i - 1].id] : [],
@@ -190,9 +198,42 @@ write(record('delivery-items.json'), { version: 1, task_id: taskId, items: [{
   required_evidence: stages.map(s => s.proof),
 }] });
 const controller = ['--owner', 'local/controller'];
-assert.equal(run('init', [...controller, '--stage', 'P2', '--unit', unit, '--require-progress',
-  '--reason', '验收真实工单流转与订单汇总']).action, 'initialized');
+const initialized = run('init', [...controller, '--stage', 'P2', '--unit', unit, '--require-progress',
+  '--reason', '验收真实工单流转与订单汇总']);
+assert.equal(initialized.action, 'initialized');
+if (exportUnit) {
+  assert.deepEqual([initialized.task_id, initialized.stage], [taskId, 'P2']);
+  const ready = run('brief');
+  assert.equal(ready.work_unit.file, unit);
+  assert.equal(ready.work_unit.id, stages[0].id);
+  assert.equal(ready.work_unit.sha256, report.unitExport.specSha256);
+}
 report.taskId = taskId;
+
+function importExportedUnit(spec) {
+  const snapshot = () => fs.readdirSync(project, { recursive: true }).sort().map(name =>
+    [name, fs.lstatSync(file(name)).isFile() ? hash(file(name)) : null]);
+  const beforeExport = snapshot();
+  const payload = { scope: '@local', baseRevision: deployed.projectRevision, preset: config.active_preset, unit: spec };
+  const preview = deploy('unitPreview', payload);
+  for (const key of ['folder', 'revision']) assert.match(preview[key], /^[a-f0-9]{64}$/);
+  assert.equal(preview.folder, createHash('sha256').update(project).digest('hex'));
+  assert.equal(preview.name, `unit-${preview.revision}.json`);
+  assert.equal(preview.scene, spec.launch.scenario);
+  assert.equal(preview.preset, payload.preset);
+  const exported = path.join(deployHome, preview.folder, 'work-orders', preview.name);
+  assert(!fs.existsSync(exported), '预览不得写出短工单');
+  assert.deepEqual(deploy('unitExport', { ...payload, revision: preview.revision, confirm: true }), preview);
+  assert.deepEqual(snapshot(), beforeExport, '从预览到导出均不得写项目或工作树');
+  const saved = json(exported);
+  assert.deepEqual(saved, spec);
+  // 测试控制者明确导入原始文件；导出命令并不登记、写入项目或启动执行。
+  fs.copyFileSync(exported, record(unit), fs.constants.COPYFILE_EXCL);
+  const fileSha256 = hash(exported);
+  assert.equal(hash(record(unit)), fileSha256);
+  report.unitExport = { stage: 'P2', scenario: preview.scene, preset: preview.preset, fileSha256,
+    specSha256: createHash('sha256').update(JSON.stringify(saved)).digest('hex') };
+}
 
 function verifyRouting(expectedHash) {
   const route = run('route'), brief = run('brief');
@@ -205,6 +246,11 @@ function verifyRouting(expectedHash) {
   assert.equal(brief.state, 'ready');
   assert.equal(brief.decision.route_source, modelFile ? 'stage' : 'unit');
   assert(brief.decision.model.model === route.configured_route.model);
+  if (exportUnit) {
+    assert.deepEqual(route.short_unit_override, { scenario: report.unitExport.scenario });
+    assert.equal(route.route_source, 'unit');
+    assert.equal(brief.work_unit.sha256, report.unitExport.specSha256);
+  }
   if (!legacy) {
     const verified = deploy('verifyProject', { taskId });
     assert.equal(verified.state, 'loaded');
@@ -238,12 +284,13 @@ if (prepareOnly) {
 }
 
 function exercise() {
-  assert.equal(selected.tier, config.presets.mixed.scenarios.simple_execution.tier);
+  assert.equal(selected.tier, config.presets.mixed.scenarios[unitScenario].tier);
   assert.equal(selected.configured_route.model, config.models[selected.tier].model);
   const blocked = run('claim', [], 2);
   assert.equal(blocked.reason, 'session_model_mismatch');
   assert.equal(blocked.route_status, 'route_unverified');
   assert.equal(run('brief').window, null);
+  if (exportUnit) assert.deepEqual(blocked.required_route, selected.configured_route);
   report.unsupportedClaim = blocked.reason;
 
   // 修改项目中的活动方案，读回同一已登记短单的实际决策，而不是仅比较文件。
@@ -254,7 +301,7 @@ function exercise() {
   const updatedHash = hash(file(modelPath));
   assert.notEqual(updatedHash, original);
   const changed = verifyRouting(updatedHash);
-  assert.equal(changed.tier, config.presets.project_balanced.scenarios.simple_execution.tier);
+  assert.equal(changed.tier, config.presets.project_balanced.scenarios[unitScenario].tier);
   assert.notEqual(changed.configured_route.model, selected.configured_route.model);
   if (!legacy) deploy('preview', update, true);
   change({ record: backup }, true);
@@ -289,6 +336,15 @@ function exercise() {
     assert.equal(request.cwd, cwd);
     assert.equal(request.route, null);
     assert.equal(request.runner_contract.runner_sha256, report.runnerSha256);
+    const exportedP2 = exportUnit && stage === 'P2';
+    if (exportedP2) {
+      assert.equal(request.work_unit.file, unit);
+      assert.deepEqual(request.work_unit.spec, json(record(unit)));
+      assert.equal(request.work_unit.sha256, report.unitExport.specSha256);
+      assert.equal(request.config_sha256, original);
+      assert.deepEqual(request.launch_context, { preset: report.unitExport.preset, scenario: report.unitExport.scenario });
+      assert.deepEqual(run('route').short_unit_override, request.work_unit.spec.launch);
+    }
     const identity = ['--owner', request.owner, '--dispatch', request.dispatch_id, '--runner-sha256', report.runnerSha256];
     const session = `local-node/${process.pid}/${request.dispatch_id}`;
     assert.equal(run('takeover', [...identity, '--session-id', session, '--cwd', cwd]).work_permitted, true);
@@ -331,6 +387,16 @@ function exercise() {
     assert.equal(receipt.runner_contract_status, 'verified');
     assert.equal(receipt.route_status, 'route_unverified');
     assert.equal(receipt.effective_route, null);
+    if (exportedP2) {
+      const snapshot = { ...request.launch_context, config_sha256: request.config_sha256, tier: null, route: null };
+      assert.deepEqual(receipt.launch_snapshot, snapshot);
+      const completedRoute = run('route');
+      assert.deepEqual(completedRoute.launch_snapshot, snapshot);
+      assert.equal(completedRoute.route_status, 'route_unverified');
+      assert.equal(completedRoute.runner_contract.runner_sha256, report.runnerSha256);
+      report.unitExport.configHash = receipt.launch_snapshot.config_sha256;
+      report.unitExport.receiptRoute = completedRoute.route_status;
+    }
     const brief = run('brief');
     assert.equal(brief.state, 'completed');
     assert.equal(brief.receipt.evidence, proof);
@@ -352,6 +418,13 @@ function exercise() {
     assert.equal(verified.task.effective, '');
     assert.equal(verified.task.evidence, '');
     report.taskVerification.completed = 'P4';
+    if (manifest.files['scripts/lib/pilot-store.cjs']) {
+      const actual=deploy('pilotFacts',{taskId,scope:'@local'});
+      assert.equal(actual.taskId,taskId);assert.equal(actual.routeVerified,false);
+      assert.equal(actual.recoveryMinutes,null);assert.ok(actual.elapsedMinutes>0,JSON.stringify(actual));
+      report.observation={stage:actual.status,minutes:actual.elapsedMinutes,recovery:actual.recoveryMinutes,modelVerified:actual.routeVerified};
+      assert.equal(deploy('pilotRead',{scope:'@local',kind:'development'}).rows.length,0);
+    }
   }
   const finish = run('finish');
   assert.equal(finish.action, 'finished');

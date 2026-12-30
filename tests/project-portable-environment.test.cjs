@@ -21,22 +21,20 @@ function fixture(t) {
   return { file, root, profile, run };
 }
 function sample() {
-  return { version: 1, dsh: { defaultEnabled: false, defaultMaxGoalRounds: 10000, blockedAfterConsecutiveRounds: 1, maxTasks: 100000, maxActiveSubagents: 1000, maxRounds: 10000 },
-    browser: { version: 1, enabled: true, defaultPreset: 'phone', presets: [{ id: 'phone', name: '手机', width: 390, height: 844 }],
-      matrix: ['phone'], overrides: [{ scope: 'scene', key: 'browser_operation', preset: 'phone' }] } };
+  return { version: 1, dsh: { defaultEnabled: false, defaultMaxGoalRounds: 10000, blockedAfterConsecutiveRounds: 1, maxTasks: 100000, maxActiveSubagents: 1000, maxRounds: 10000 } };
 }
-test('白名单拒绝越界值、多余字段、路径、凭据及重复尺寸', () => {
+test('白名单拒绝越界值、多余字段、路径与凭据，并忽略旧浏览器尺寸字段', t => {
   assert.deepEqual(validateEnvironment(sample()), sample());
   assert.deepEqual(validateEnvironment({ version: 1 }), { version: 1 });
   for (const change of [env => env.token = 'x', env => env.dsh.expected = {}, env => env.dsh.maxTasks++, env => env.dsh.maxRounds = 0,
-    env => env.dsh.defaultEnabled = 1, env => env.browser.revision = 'x', env => env.browser.matrix.push('phone'),
-    env => env.browser.presets[0].width = 319, env => env.browser.presets[0].name = 'C:/data', env => env.browser.presets[0].name = 'Bearer abc',
-    env => env.browser.overrides[0].scope = 'project', env => env.browser.overrides[0].key = '../dir', env => env.browser.overrides.push(env.browser.overrides[0])]) {
+    env => env.dsh.defaultEnabled = 1]) {
     const env = sample(); change(env); assert.throws(() => validateEnvironment(env));
   }
-  const large = sample(); large.browser.overrides = Array.from({ length: 256 }, (_, n) => ({ scope: 'scene', key: ('k' + n).padEnd(64, 'x'), preset: 'phone' }));
-  large.browser.presets.push(...Array.from({ length: 60 }, (_, n) => ({ id: 'p' + n, name: '屏'.repeat(64), width: 500, height: 500 })));
-  assert.throws(() => validateEnvironment(large), /32 KiB/);
+  const legacy = { ...sample(), browser: { version: 1, enabled: true, defaultPreset: 'phone', presets: [{ id: 'phone', name: '手机', width: 390, height: 844 }], matrix: ['phone'], overrides: [] } };
+  assert.equal(validateEnvironment(legacy).browser, undefined);
+  const { root } = fixture(t);
+  const saved = saveEnvironment(root, legacy, 'missing');
+  assert.deepEqual(saved.environment, sample());
 });
 test('项目环境初次保存及修订冲突', t => {
   const { root } = fixture(t);

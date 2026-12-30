@@ -27,6 +27,14 @@ test('remove only explicitly selected unused preset and native reference; detect
  const d=fixture();d.models.a.enabled=false;d.presets.spare={...d.presets.main};assert.equal(healthReport(d).presets.filter(p=>p.ready).length,0);
  assert.throws(()=>planModelChange(d,'a',{action:'delete',retire:['spare'],protectedPreset:'spare',target:'b'}),/不得移除/);
  const {doc}=planModelChange(d,'a',{action:'delete',retire:['spare'],target:'b'});assert.ok(!doc.presets.spare);
- doc.models.old={...doc.models.b,executor:'codex'};doc.dsh.native_reasoning_models=['old'];
- assert.deepEqual(planModelChange(doc,'old',{action:'delete'}).doc.dsh.native_reasoning_models,[]);
+  doc.models.old={...doc.models.b,executor:'codex'};doc.dsh.native_reasoning_models=['old'];
+  assert.deepEqual(planModelChange(doc,'old',{action:'delete'}).doc.dsh.native_reasoning_models,[]);
+});
+test('historical preset IDs do not impose hidden executor restrictions',()=>{
+ const d=fixture();
+ d.presets.codex_only={label:'Codex',description:'历史编号',default:{tier:'a'},scenarios:{}};
+ assert.ok(compile(d,'codex_only'));
+ const {doc}=planModelChange(d,'a',{action:'replace',target:'b'});
+ assert.equal(doc.presets.codex_only.default.tier,'b');
+ assert.ok(healthReport(doc).presets.every(p=>p.ready));
 });

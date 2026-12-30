@@ -1,7 +1,9 @@
 <script setup>
 import { useDisplayOrder, vSortView } from '@/lib/use-display-order.js';
+import { sceneGroup } from '@/lib/display-order.js';
+import { addSceneTemplate, listSceneTemplates, sceneTemplates } from '@/lib/scene-templates.js';
 import OrderGrip from '@/components/OrderGrip.vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { sceneModelOptions } from '../lib/routing-resources.js';
 import { changeScenarioModel, SCENARIO_CAPABILITIES, REQUIRED_SCENARIOS, upsertScenario, removeScenario, setDefaultSelection, setScenarioSelection, assertId, scenarioSelection } from '../lib/config-engine.js';
@@ -11,7 +13,10 @@ const query = ref('');
 const filter = ref('all');
 const dialog = ref('');
 const form = ref({});
-const selectedTemplate = ref('database_migration');
+const selectedTemplate = ref('');
+const templateGroups = computed(() => listSceneTemplates(props.doc.scenarios));
+const allTemplatesAdded = computed(() => templateGroups.value.every(group => group.options.every(item => item.added)));
+const templatePreview = computed(() => sceneTemplates[selectedTemplate.value]);
 const capabilities = { coding: '编码', reasoning: '推理', vision: '视觉', search: '搜索', writing: '写作', review: '复核' };
 const readOnly = computed(() => !props.projectState?.projectSettings?.model_association);
 const preset = computed(() => props.doc.presets[props.doc.active_preset]);
@@ -29,10 +34,10 @@ const {rows:scenes,move:moveScene,changed:sorted,reset:resetOrder} = useDisplayO
     const base = { ...own };
     delete base.reasoning;
     const inherited = { ...preset.value, scenarios: { [id]: base } };
-    depth = scenarioSelection(props.doc, inherited, id).reasoning ?? model?.reasoning ?? '原生';
+    depth = scenarioSelection(props.doc, inherited, id).reasoning ?? model?.reasoning ?? '';
   }
   catch { depth = '请检查推理深度'; }
-  return { ...scene, id, own, model, depth, options: reasoningOptions(model) };
+  return { ...scene, id, own, model, depth, group:sceneGroup(id,props.doc.stage_scenarios), options: reasoningOptions(model) };
 }));
 const rows = computed(() => {
   const term = query.value.trim().toLowerCase();
@@ -75,44 +80,38 @@ function changeDefault(tier, reasoning) {
     return setDefaultSelection(d, d.active_preset, next);
   });
 }
-const templates = {
-  database_migration: ['数据库迁移', '结构或数据迁移方案、回滚设计及验证；执行前遵循项目审批要求。'],
-  security_review: ['安全复核', '认证、权限、输入边界与敏感信息处理复核。'],
-  frontend_implementation: ['前端实现', '页面、组件、交互及状态集成。'],
-  api_integration: ['接口联调', '前后端契约、错误处理与外部接口联调。'],
-  deployment: ['部署准备', '构建产物、环境配置、发布及回滚检查；不自动授予发布权限。'],
-  browser_operation: ['浏览器操作', '网页导航、页面字段读取及表单操作；截图按任务需要与权限决定。', ['reasoning'], { mode: 'direct' }]
-};
-
 const titles = { edit: '场景设置', custom: '添加项目场景', template: '从模板添加' };
+const submitLabels = { edit: '应用到草稿', custom: '添加到项目', template: '添加到草稿' };
 const error = ref('');
+watch(() => props.doc, () => {
+  if (dialog.value !== 'template') return;
+  selectedTemplate.value = '';
+  error.value = '草稿已变化，请重新选择场景模板。';
+});
 function open(mode, row) {
   form.value = { id: row?.id ?? '', label: row?.label ?? '', description: row?.description ?? '',
     required_capabilities: [...(row?.required_capabilities ?? [])], mode: row?.browser?.mode ?? 'direct', workflow: row?.browser?.workflow ?? '' };
-  selectedTemplate.value = Object.keys(templates).find(id => !props.doc.scenarios[id]) ?? 'database_migration';
+  selectedTemplate.value = '';
   error.value = '';
   dialog.value = mode;
 }
+function applyForm(editing) {
+  const { id, label, description, required_capabilities, mode, workflow } = form.value;
+  assertId(id, '场景标识');
+  if (!editing && props.doc.scenarios[id]) throw Error('项目已包含此场景');
+  if (editing && !props.doc.scenarios[id]) throw Error('场景已移除，请关闭后重新选择');
+  const patch = { label, description };
+  if (editing) {
+    patch.required_capabilities = required_capabilities;
+    if (id === 'browser_operation') patch.browser = mode === 'workflow' ? { mode, workflow } : { mode };
+  }
+  return upsertScenario(props.doc, id, patch);
+}
 function submit() {
+  if (!dialog.value) return;
   try {
-    const fromTemplate = dialog.value === 'template';
     const editing = dialog.value === 'edit';
-    const id = fromTemplate ? selectedTemplate.value : form.value.id;
-    assertId(id, '场景标识');
-    if (!editing && props.doc.scenarios[id]) throw Error('项目已包含此场景');
-    if (editing && !props.doc.scenarios[id]) throw Error('场景已移除，请关闭后重新选择');
-    const { label, description, required_capabilities, mode, workflow } = form.value;
-    let patch = { label, description };
-    if (fromTemplate) {
-      const [name, text, required, browser] = templates[id];
-      patch = { label: name, description: text };
-      if (required) patch.required_capabilities = required;
-      if (browser) patch.browser = browser;
-    } else if (editing) {
-      patch.required_capabilities = required_capabilities;
-      if (id === 'browser_operation') patch.browser = mode === 'workflow' ? { mode, workflow } : { mode };
-    }
-    const next = upsertScenario(props.doc, id, patch);
+    const next = dialog.value === 'template' ? addSceneTemplate(props.doc, selectedTemplate.value) : applyForm(editing);
     props.mutate(() => next);
     if (!editing) { query.value = ''; filter.value = 'all'; }
     dialog.value = '';
@@ -130,7 +129,7 @@ function remove() {
 <template>
   <div class="df-page scene-page">
     <header class="df-heading">
-      <div><h1>场景与模型</h1><p>新场景跟随默认任务模型。单独指定模型的场景不受默认模型变化影响。</p></div>
+      <div><h1>场景与模型</h1><p>默认按开发流程排列。拖动只改变显示顺序，不改变模型分配或执行顺序。</p></div>
       <div class="df-actions">
         <el-button type="primary" plain icon="RefreshLeft" :disabled="readOnly || !customIds.length || !defaultModel?.enabled" @click="assignMany(customIds, null, true)">一键跟随默认模型</el-button>
         <el-button @click="open('template')">从模板添加</el-button>
@@ -152,7 +151,7 @@ function remove() {
       </div>
       <div><div class="caption">默认推理深度</div>
         <el-select :empty-values="[null, undefined]" aria-label="默认推理深度" :model-value="preset.default.reasoning ?? ''" :disabled="readOnly || !defaultModel?.enabled" @change="changeDefault(preset.default.tier, $event)">
-          <el-option :label="'模型默认 · ' + (defaultModel?.reasoning ?? '原生')" value="" />
+          <el-option :label="defaultModel?.reasoning ? '模型默认 · ' + defaultModel.reasoning : '模型默认'" value="" />
           <el-option v-for="r in defaultReasoningOptions" :key="r.level" :label="r.label" :value="r.level" />
         </el-select>
       </div>
@@ -160,8 +159,8 @@ function remove() {
     </section>
     <section class="df-panel">
       <div class="tools">
-        <h2>场景映射 <span>{{ rows.length }} / {{ scenes.length }}</span></h2>
-        <el-button v-if="sorted" text icon="RefreshLeft" @click="resetOrder">恢复排序</el-button>
+        <h2>场景映射 <span>{{ rows.length }} / {{ scenes.length }} · {{ sorted ? '手动排序' : '开发顺序' }}</span></h2>
+        <el-button v-if="sorted" text icon="RefreshLeft" @click="resetOrder">恢复开发顺序</el-button>
         <el-radio-group v-model="filter" aria-label="按模型分配筛选">
           <el-radio-button value="all">全部</el-radio-button><el-radio-button value="default">继承模型</el-radio-button><el-radio-button value="custom">指定模型</el-radio-button>
         </el-radio-group>
@@ -169,32 +168,47 @@ function remove() {
       </div>
       <div class="mapping headings"><span>场景 / 标识</span><span>分配模型</span><span>推理深度</span><span>详情</span></div>
       <div v-sort-view="moveScene">
-      <div v-for="row in rows" :key="row.id" :data-order-id="row.id" class="mapping">
-        <div class="order-name"><OrderGrip :label="row.label"/><div :title="row.description"><strong>{{ row.label }}</strong><div class="identifier">{{ row.id }}</div></div></div>
-        <el-select :empty-values="[null, undefined]" :aria-label="row.label + '分配模型'" filterable popper-class="scene-model-list"
-          :disabled="readOnly || !modelOptions.length" :model-value="row.model?.enabled ? (row.own.tier ?? '') : undefined"
-          :placeholder="row.own.tier ? '原模型已停用，请改选' : '请先设置默认模型'" @change="assignMany([row.id], $event)">
-          <el-option v-if="defaultModel?.enabled" :label="'跟随默认 · ' + defaultModel?.label" value="" />
-          <el-option v-for="m in modelOptions" :key="m.id" :label="m.label" :value="m.id" />
-        </el-select>
-        <el-select :empty-values="[null, undefined]" :aria-label="row.label + '推理深度'" :disabled="readOnly || !row.model?.enabled" :model-value="row.own.reasoning ?? ''" @change="assignReasoning(row.id, $event)">
-          <el-option :label="'继承 · ' + row.depth" value="" />
-          <el-option v-for="r in row.options" :key="r.level" :label="r.label" :value="r.level" />
-        </el-select>
-        <el-button link type="primary" :aria-label="row.label + '设置'" @click="open('edit', row)">设置</el-button>
-      </div>
+        <template v-for="(row, i) in rows" :key="row.id">
+          <h3 v-if="!sorted && rows[i-1]?.group !== row.group" class="flow-section">{{ row.group }}</h3>
+          <div :data-order-id="row.id" class="mapping">
+            <div class="order-name"><OrderGrip :label="row.label"/><div :title="row.description"><strong>{{ row.label }}</strong><div class="identifier">{{ row.id }}</div></div></div>
+            <el-select :empty-values="[null, undefined]" :aria-label="row.label + '分配模型'" filterable popper-class="scene-model-list"
+              :disabled="readOnly || !modelOptions.length" :model-value="row.model?.enabled ? (row.own.tier ?? '') : undefined"
+              :placeholder="row.own.tier ? '原模型已停用，请改选' : '请先设置默认模型'" @change="assignMany([row.id], $event)">
+              <el-option v-if="defaultModel?.enabled" :label="'跟随默认 · ' + defaultModel?.label" value="" />
+              <el-option v-for="m in modelOptions" :key="m.id" :label="m.label" :value="m.id" />
+            </el-select>
+            <el-select :empty-values="[null, undefined]" :aria-label="row.label + '推理深度'" :disabled="readOnly || !row.model?.enabled" :model-value="row.own.reasoning ?? ''" @change="assignReasoning(row.id, $event)">
+              <el-option :label="row.depth ? '继承 · ' + row.depth : '继承默认'" value="" />
+              <el-option v-for="r in row.options" :key="r.level" :label="r.label" :value="r.level" />
+            </el-select>
+            <el-button link type="primary" :aria-label="row.label + '设置'" @click="open('edit', row)">设置</el-button>
+          </div>
+        </template>
       </div>
       <el-empty v-if="!rows.length" description="没有匹配的场景" :image-size="70"><el-button @click="query = ''; filter = 'all'">清空筛选</el-button></el-empty>
     </section>
     <el-dialog append-to-body :model-value="!!dialog" :title="titles[dialog]" width="550px" :close-on-click-modal="false" @close="dialog = ''">
-      <el-form label-position="top" @submit.prevent="submit">
+      <el-form label-position="top" @submit.prevent="dialog !== 'template' && submit()">
         <template v-if="dialog === 'template'">
-          <el-form-item label="常见项目场景">
-            <el-select v-model="selectedTemplate">
-              <el-option v-for="(v, k) in templates" :key="k" :label="v[0] + (doc.scenarios[k] ? '（已添加）' : '')" :value="k" :disabled="!!doc.scenarios[k]" />
+          <el-form-item label="可选场景模板">
+            <el-select v-model="selectedTemplate" aria-label="可选场景模板" filterable popper-class="scene-model-list"
+              :disabled="allTemplatesAdded" :placeholder="allTemplatesAdded ? '全部模板已添加' : '选择或搜索场景名称'" @change="error = ''">
+              <el-option-group v-for="group in templateGroups" :key="group.label" :label="group.label">
+                <el-option v-for="item in group.options" :key="item.id" :value="item.id" :disabled="item.added"
+                  :label="item.label + (item.added ? '（已添加）' : '')" />
+              </el-option-group>
             </el-select>
           </el-form-item>
-          <div class="identifier">{{ selectedTemplate }}</div><p>{{ templates[selectedTemplate][1] }}</p>
+          <div aria-live="polite">
+            <div v-if="templatePreview" class="template-preview">
+              <div class="identifier">{{ sceneGroup(selectedTemplate) }} · <code>{{ selectedTemplate }}</code></div>
+              <p>{{ templatePreview.description }}</p>
+              <div v-if="templatePreview.required_capabilities" class="caption">能力要求：{{ templatePreview.required_capabilities.map(c => capabilities[c]).join('、') }}</div>
+            </div>
+          </div>
+          <p v-if="allTemplatesAdded" class="template-note">所有模板的场景标识均已存在。要查看或修改，请返回场景列表选择“设置”。</p>
+          <p v-else class="template-note">只添加到草稿，沿用各方案的默认模型。不更改已有分配和阶段关联，不自动保存、派发或授予操作权限。</p>
         </template>
         <template v-else>
           <el-form-item label="场景标识"><el-input v-model.trim="form.id" :disabled="dialog === 'edit'" placeholder="以小写字母开头，例如 database_migration" maxlength="64" /></el-form-item>
@@ -220,7 +234,7 @@ function remove() {
             <template #reference><el-button type="danger" plain :disabled="REQUIRED_SCENARIOS.includes(form.id)">删除场景</el-button></template>
           </el-popconfirm>
           <el-button style="margin-left:auto" @click="dialog = ''">取消</el-button>
-          <el-button type="primary" :disabled="dialog === 'template' && !!doc.scenarios[selectedTemplate]" @click="submit">{{ dialog === 'edit' ? '应用到草稿' : '添加到项目' }}</el-button>
+          <el-button type="primary" :disabled="dialog === 'template' && (!templatePreview || !!doc.scenarios[selectedTemplate])" @click="submit">{{ submitLabels[dialog] }}</el-button>
         </div>
       </template>
     </el-dialog>
@@ -249,6 +263,7 @@ h2 { font-size: 16px; margin: 0; }
 }
 .tools { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 20px; }
 .tools h2 { margin-right: auto; }
+.flow-section { margin:0; padding:7px 20px; color:var(--df-accent); background:var(--df-tint); font-size:13px; font-weight:600; }
 h2 span { margin-left: 6px; font-variant-numeric: tabular-nums; }
 .tools .el-input { width: clamp(210px, 26cqw, 320px); }
 .mapping { grid-template-columns: 1.1fr 1.45fr .95fr 48px; padding: 11px 20px; border-top: 1px solid var(--df-line); }
@@ -258,6 +273,9 @@ h2 span { margin-left: 6px; font-variant-numeric: tabular-nums; }
 .mapping:not(.headings):hover{box-shadow:inset 3px 0 var(--df-accent)}
 .headings { padding-block: 10px; }
 .headings span:last-child { text-align: center; }
+.template-preview { padding: 12px 16px; border-radius: 8px; background: var(--df-soft); color: var(--df-ink); overflow-wrap: anywhere; }
+.template-preview p { margin: 8px 0; line-height: 1.65; }
+.template-note { margin: 12px 0; font-size: 13px; color: var(--df-muted); line-height: 1.6; }
 .footer-actions { justify-content: flex-end; }
 @container (max-width: 850px) {
 .tools, .mapping { gap: 10px; padding-inline: 14px; }

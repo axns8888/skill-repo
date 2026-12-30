@@ -76,3 +76,29 @@
 - native-webview-check.cjs：隐藏真实桌面测试窗口，19 步通过。real-project-flow.mjs：独立项目进度 0 / 33 / 67 / 100，测试合入、归档和工作区释放。
 - real-model-order.cjs：明确实际验收后对随机合成订单执行一次真实 P2 调用，得到 5 件 623 分，模型和强度与请求、响应、接管及完成回执一致。无真实头时不标通过。
 - 证据：便携输出目录中 DevFlow-0.2.2-验收记录.md 和脱敏证据。未提交或推送。
+
+## V0.2.3 · 2026-12-27
+
+- 发布基线：Gitee 与 GitHub 先原子推送 0.2.2 并读回主线、版本分支及中文附注标签，提交 `4a7cf23`。GitHub 初次连接失败，经重新核实旧主线后恢复，未强推。
+- `npm run validate` 390/390；隔离客户端 72/72；`cargo test --offline --locked --manifest-path src-tauri/Cargo.toml --lib -- --include-ignored` 24/24；类型检查、正式构建退出 0。首次隔离客户端运行遇到 Windows 临时文件占用，调整开发服务有限重试并增加并发保护反例后全量通过。
+- `tests/native-webview-check.cjs` 对照 0.2.2 重入丢筛选，0.2.3 真实隐藏窗口 26 步通过。`tests/real-project-flow.mjs` 隔离 Git 工单 0→33→67→100、归档及释放；本版未调用真实付费模型。
+- 0.2.3 解压核对 142 项，SHA-256 `C88F90B55434EFD0F26859D07F6C8D139E1D5BF1D1B754C9F990509318CE6B9D`。完整说明：`devflow-client-tauri/portable-dist/DevFlow-0.2.3-验收与使用说明.md`。
+
+## 0.2.3 统一版｜可选试点与执行证据
+
+- 项目接入复用绑定范围和试算，执行中心按编号选择，开发试点不主动调用模型或搜集日志。智能应用专项手动打开。模板来源标记和两种评估统计复用单一权威定义。
+- `npm run validate` 390/390；隔离客户端 `node --test --test-concurrency=1 tests/*.test.mjs` 99/99；`cargo test --offline --locked --manifest-path src-tauri/Cargo.toml --lib -- --include-ignored` 24/24；生产构建成功。
+- `tests/native-webview-check.cjs` 34 步通过。`tests/real-project-flow.mjs` 已归档并释放独立工作区；测试仓库候选提交 931c35e79afd0a494402ba1a4a4681fcb6d7d93e。合成 12 条开发任务和 3 对应用样例只验证计算与门禁，不代表实际节省。
+- 同版本独立目录：`devflow-client-tauri/portable-dist/统一版/`，146 项指纹校验一致；压缩包摘要 `66E5FA9E1DFE9022071DA84D5D1775A275EEE5BA6E095D2F97306E85F78137AA`。仓库及远端仍为已发布 0.2.2，未将试点样本或本地资料发布。
+
+## 2026-12-28 · 0.2.3 开发流程排序版
+
+- 本次只调整客户端展示。默认 19 个场景按 7 组排序；保留主机/项目已有偏好，支持恢复。对照交付评估、运行时、备份和模板入口完成未闭环清单。
+- 运行 `npm run type:check`、正式构建、隔离客户端 `node --test --test-concurrency=1 tests/*.test.mjs`（102/102）、`tests/native-webview-check.cjs`（39 步），均通过。解压清单 146 项一致，较上版只变更程序与使用说明。
+- 新包位于 `devflow-client-tauri/portable-dist/开发流程排序版/`，摘要 81A37F9565B1E9DFAE232BFFA600EAE67C094693B95ECB0646A648CEB621ADDF。本次未重跑无关全仓、真实外部模型或跨机操作，不替代以前的独立证据。
+
+## 0.2.3 开发可靠性版验收
+
+- 同一最终制品的原生窗口 69+12 步通过；丢响应后两进程不同 PID，同签名事务，写入 1 次、重启后 0 次；锁、未决备份、非同一操作不得解锁。
+- 全仓 391、客户端 175、原生 24 项通过。独立 Git 工单确认导出短单用于 P2，完成合入、归档和释放；换执行者只推进独立可办项，未调用真实模型。
+- 清单 149 项，0.2.3 保持不变，压缩包 SHA-256：92CF6145EA76892D65406435150F5FD1D827054365F05C64CFBEBB6DD8F3BBEE，保留旧包。

@@ -8,18 +8,6 @@ export const dshFields = [
   {"key":"maxRounds","label":"Ralph 循环轮次上限","type":"number","min":1,"max":10000,"default":64,"category":"循环执行","hint":"Ralph 循环达到该轮次后停止；仅当本机已启用 Ralph 工具时生效。"},
 ];
 
-export function defaultBrowser() {
-  const presets = [['desktop','标准桌面',1920,1080],['wide','高清桌面',2560,1440],['laptop','笔记本',1366,768],
-    ['office','办公屏',1440,900],['tablet','平板横屏',1024,768],['portrait','平板竖屏',768,1024],
-    ['phone','手机竖屏',390,844],['android','安卓手机',360,800]].map(([id,name,width,height]) => ({id,name,width,height}));
-  return { version:1, enabled:true, defaultPreset:'desktop', presets, matrix:['desktop','office','laptop'], overrides:[] };
-}
-
-export function portableBrowser(settings) {
-  const {version,enabled,defaultPreset,presets,matrix,overrides} = settings;
-  return {version,enabled,defaultPreset,presets:presets.map(({id,name,width,height})=>({id,name,width,height})),
-    matrix:[...matrix], overrides:overrides.filter(r=>r.scope==='scene').map(({scope,key,preset})=>({scope,key,preset}))};
-}
 export function portableDsh(expected) {
   return Object.fromEntries(dshFields.filter(f=>expected?.[f.key]!=null).map(f=>[f.key,expected[f.key]]));
 }

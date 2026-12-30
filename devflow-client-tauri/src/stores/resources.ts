@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { configApi, type RoutingResources, type ProviderRecord } from '@/api/client';
-import { providerRows, resourceGuard } from '@/lib/routing-resources.js';
+import { providerRows } from '@/lib/routing-resources.js';
 import { useConfigStore } from './config';
 
 export const useResources = defineStore('routing-resources', () => {
@@ -32,8 +32,6 @@ export const useResources = defineStore('routing-resources', () => {
     if (creating && before) throw Error('供应商ID已存在，请更换ID或编辑已有档案');
     if (!creating && !before) throw Error('档案已变化，请重新读取');
     if (next && (next.host !== destination || next.id !== id)) throw Error('主机已切换，请重新编辑');
-    const blocked = resourceGuard(before, next, store.doc?.models ?? {});
-    if (blocked.length) throw Error('以下模型仍在引用，请先改派并保存模型草稿：' + blocked.join('、'));
     const updated = state.value.providers.filter(p => p.host !== destination || p.id !== id);
     if (next) updated.push(next);
     busy.value = true;

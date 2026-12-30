@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import {createHash} from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { deploy } from '../scripts/lib/deployment.cjs';
 import core from '../../skills/axns-devflow-ext-autopilot/scripts/lib/core.cjs';
@@ -63,7 +64,7 @@ function setup(t) {
 test('新项目无关联，读取只返回白名单模型表与环境，未初始化不创建任何文件', t => {
   const { project, cli, write, backups } = setup(t);
   const fresh = cli('readProject'), inspected = cli('inspect');
-  assert.deepEqual(fresh, { config: null, modelFile: model, projectRevision: inspected.projectRevision });
+  assert.deepEqual(fresh, { config: null, modelFile: model, modelHash:'', projectRevision: inspected.projectRevision });
   assert.match(fresh.projectRevision, revision);
   assert.equal(inspected.associate, false); assert.equal(inspected.hasModel, false);
   assert.deepEqual(fs.readdirSync(project), []);
@@ -77,7 +78,7 @@ test('新项目无关联，读取只返回白名单模型表与环境，未初�
   assert.equal(state.hasDsh && state.hasBrowser && state.hasModel, true);
   assert.equal(state.associate, false);
   assert.notEqual(state.projectRevision, inspected.projectRevision);
-  assert.deepEqual(cli('readProject'), { config, environment, modelFile: 'route/local.json', projectRevision: state.projectRevision });
+  assert.deepEqual(cli('readProject'), { config, environment, modelFile: 'route/local.json', modelHash:createHash('sha256').update('\uFEFF'+JSON.stringify(config)).digest('hex'), projectRevision: state.projectRevision });
   cli('readProject', { modelFile: 'model-routing.json' }, true);
   assert.equal(fs.existsSync(backups), false);
 });

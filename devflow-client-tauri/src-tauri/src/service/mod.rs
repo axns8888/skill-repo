@@ -1,4 +1,3 @@
-pub mod browser_service;
 pub mod config_service;
 pub mod dsh_service;
 pub(crate) mod environment_service;

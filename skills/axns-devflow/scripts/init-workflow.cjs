@@ -145,7 +145,7 @@ function initialize(opts) {
   console.log('下一步：核实 _plan/prompts/project.md，选择 _plan/prompts/stages.md 中的阶段指令。');
   console.log('执行接入：按 _plan/guides/execution-setup.md 填写能力分工，选择 _plan/templates 的 session/Orca 示例；默认不启用执行，DSH 非必选。');
   console.log('更新技能后：使用 _plan/prompts/project-upgrade.md 执行项目增量升级，或在便携客户端预览初始化补缺。');
-  console.log(`项目配置中心：请在目标主机打开 DevFlow 便携客户端 → 项目部署，选择目录「${root}」，预览并确认写入。`);
+  console.log(`项目配置中心：请在目标主机打开 DevFlow 便携客户端 → 项目接入，选择目录「${root}」，预览并确认写入。`);
   console.log('项目环境不会自动覆盖本机参数，启用自动派发需要另行确认。');
 }
 

@@ -25,8 +25,16 @@ function all() {selected.value='';scope.value='all';query.value='';}
 function drill(id) {selected.value = selected.value===id?'':id;query.value='';scope.value='all';}
 function models(q) {router.push({path:'/models',query:q});}
 async function remove(row) {
-  try {await ElMessageBox.confirm(`仅删除「${row.label}」的档案，不影响历史方案和外部账号。`,'删除供应商档案？',{type:'warning',confirmButtonText:'删除档案',cancelButtonText:'取消'});} catch {return;}
-  try {await registry.save(row.id,null);ElMessage.success('供应商档案已删除');} catch(e){ElMessage.error(e.message);}
+  try {await ElMessageBox.confirm(`删除「${row.label}」并清空当前模型中指向它的供应商字段？不影响历史方案和外部账号。`,'删除供应商档案？',{type:'warning',confirmButtonText:'删除档案',cancelButtonText:'取消'});} catch {return;}
+  try {
+    if (row.registered) await registry.save(row.id, null);
+    store.mutate(doc => {
+      const next = structuredClone(doc);
+      for (const model of Object.values(next.models)) if (model.provider === row.id) delete model.provider;
+      return next;
+    });
+    ElMessage.success('供应商档案已删除，请保存当前配置方案');
+  } catch(e){ElMessage.error(e.message);}
 }
 const unbound = computed(()=>Object.entries(store.doc?.models??{}).filter(([,m])=>!registry.rows.some(r=>r.registered&&r.id===m.provider&&r.executors.includes(m.executor))));
 onMounted(()=>registry.refresh());
@@ -73,12 +81,13 @@ onMounted(()=>registry.refresh());
         <div class="chips"><span v-for="key in row.executors" :key="key">{{toolLabels[key]}}</span></div>
         <p v-if="row.description">{{row.description}}</p>
         <el-alert v-if="referenceIssues(row).length" type="warning" :closable="false" title="有关联模型使用了未登记的工具，请编辑档案复核。"/>
+        <p v-if="!row.registered" class="pending-note">来自模型表的 provider 引用，尚未建档。可直接编辑档案或删除，删除会同步清空引用模型的供应商字段。</p>
         <div class="line"><small>{{row.refs.length}} 个模型引用</small><el-button v-if="row.refs.length" link type="primary" @click="models({provider:row.id})">查看全部</el-button></div>
         <div class="refs"><el-button v-for="m in row.refs" :key="m.id" plain size="small" @click="models({edit:m.id})">{{m.label}}{{m.enabled?'':' · 已停用'}}</el-button></div>
-        <footer class="line"><el-button v-if="row.registered" :disabled="locked || !!row.refs.length" link type="danger" :title="row.refs.length?'请先改派全部模型并保存':'删除本机档案'" @click="remove(row)">删除</el-button>
+        <footer class="line"><el-button :disabled="locked" link type="danger" title="删除本机档案并清空引用" @click="remove(row)">删除</el-button>
           <div class="df-actions">
             <el-button v-if="row.registered" :disabled="locked || registry.hosts.length<2" :title="registry.hosts.length<2?'请先在主机与项目中添加另一台主机':'复制到其他主机'" @click="editor.copyTo(row)">复制到主机</el-button>
-            <el-button :disabled="locked" @click="editor.open(row)">{{row.registered?'编辑档案':'登记'}}</el-button><el-button plain type="primary" :disabled="locked || !row.enabled" @click="models({create:row.executors[0],provider:row.id})">新增模型</el-button></div>
+            <el-button :disabled="locked" @click="editor.open(row)">编辑档案</el-button><el-button v-if="row.registered" plain type="primary" :disabled="locked || !row.enabled" @click="models({create:row.executors[0],provider:row.id})">新增模型</el-button></div>
         </footer>
       </article>
     </div>
@@ -93,5 +102,6 @@ onMounted(()=>registry.refresh());
 .resources{container-type:inline-size;color:var(--df-ink);overflow-wrap:anywhere}.tools,.grid{display:grid;gap:14px;grid-template-columns:repeat(3,minmax(0,1fr))}.tool button:not(.el-button){text-align:left;background:none;display:block;border:0;padding:18px;width:100%;color:inherit;cursor:pointer}.tool.active,.tool:hover{border-color:var(--df-accent)}.tool.active{background:var(--df-tint)}
 .line,.metrics,.chips,.filters,.refs{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.line{justify-content:space-between}.line strong{font-size:16px}.line .el-icon{color:var(--df-accent);vertical-align:middle}.metrics{margin-top:14px;gap:24px;color:var(--df-muted)}.metrics b{font-size:23px;color:var(--df-ink)}.actions,footer{padding:10px 16px;border-top:1px solid var(--df-line)}
 .filters{padding:12px 16px}.filters .el-input{flex:1;min-width:175px}.resources h2{font-size:17px;margin:0}.provider{display:flex;flex-direction:column;padding:17px 17px 0;gap:10px}.resources p,.resources code,.resources small{font-size:13px;color:var(--df-muted);line-height:1.6;margin:0}.note{margin-top:-6px!important}.chips span{background:var(--df-tint);color:var(--df-accent);padding:4px 8px;font-size:12px;border-radius:7px}.refs .el-button{margin:0;max-width:100%;white-space:normal;height:auto;min-height:28px}.refs{gap:6px;margin-bottom:4px}footer{margin:auto -17px 0}footer .df-actions{margin-left:auto}
+.pending-note{padding:8px 10px;border-radius:7px;background:var(--df-amber-bg);color:var(--df-amber)}
 @container(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@container(max-width:725px){.tools,.grid{grid-template-columns:minmax(0,1fr)}}
 </style>

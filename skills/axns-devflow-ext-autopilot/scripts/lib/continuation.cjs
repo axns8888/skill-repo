@@ -17,7 +17,10 @@ function brief(project, opts) {
   const window = d.window;
   const receipt = window ? ctx.read.json(r.receiptFile(ctx, opts.id, window.dispatch_id))
     : (d.stage?.last_dispatch_id ? ctx.read.json(r.receiptFile(ctx, opts.id, d.stage.last_dispatch_id)) : null);
-  const unit = receipt?.outcome === 'yield' ? receipt.next_unit : window?.request.work_unit ?? d.stage?.next_unit;
+  // prepare 可以在让渡后另选可办项。回执保留让渡时的原建议，不得覆盖后来已就绪的短单。
+  // 有活动窗口或处于半写恢复时仍沿用原协议，不由展示层猜测交权。
+  const prepared = !window && d.stage?.state === 'ready' ? d.stage.next_unit : null;
+  const unit = prepared ?? (receipt?.outcome === 'yield' ? receipt.next_unit : window?.request.work_unit ?? d.stage?.next_unit);
   const result = { action: 'resume_brief', task_id: opts.id, cwd: d.taskRoot, head: d.head,
     runner: path.resolve(__dirname, '../runner.cjs'),
     stage: d.stage?.stage ?? null, state: d.stage?.state ?? null,
@@ -192,7 +195,7 @@ function yieldUnit(project, opts) {
       worktree_snapshot: core.projectState(d.taskRoot, ctx.root, !!ctx.common),
       effective_route: w.effective_route ?? w.request.effective_route ?? null,
       route_status: w.route_status ?? w.request.route_status ?? 'route_declared',
-      route_source: w.request.route_source ?? 'config_declared', route_evidence: w.route_evidence ?? w.request.route_evidence ?? null,
+      ...r.launchSnapshot(w.request), route_source: w.request.route_source ?? 'config_declared', route_evidence: w.route_evidence ?? w.request.route_evidence ?? null,
       runner_contract_status: contract.assertCompatible(w.request.runner_contract, opts.contract, 'yield').status,
       ...(d.stage?.rebase_at ? { rebase_from_snapshot: d.stage.rebase_from_snapshot, rebase_to_snapshot: d.stage.rebase_to_snapshot } : {}),
       at: new Date().toISOString() };

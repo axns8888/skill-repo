@@ -2,7 +2,7 @@ import { computed, reactive } from 'vue';
 import Sortable from 'sortablejs';
 import { ElMessage } from 'element-plus';
 import { useConfigStore } from '@/stores/config';
-import { arrange, moveVisible, orderKey } from './display-order.js';
+import { arrange, moveVisible, orderKey, sceneRows, sceneReferences } from './display-order.js';
 
 const cache = reactive(new Map());
 function load(key) {
@@ -18,16 +18,29 @@ function save(key, ids) {
   try { if(ids.length) localStorage.setItem(key,JSON.stringify(ids)); else localStorage.removeItem(key); }
   catch { ElMessage.warning('无法保存排序，当前窗口内有效'); }
 }
-export function useDisplayOrder(kind, getRows, getId = item => item.id) {
+export function useDisplayOrder(kind, getRows, getId = item => item.id, getStages) {
   const store = useConfigStore();
   const key = computed(()=>orderKey(kind,store.scope));
-  const rows = computed(()=>arrange(getRows(), load(key.value), getId));
+  const rows = computed(() => kind === 'scenes'
+    ? sceneRows(getRows(), load(key.value), getId, getStages ? getStages() : store.doc?.stage_scenarios)
+    : arrange(getRows(), load(key.value), getId));
   function move(visible,from,to) {
     const all = rows.value.map(getId);
     const result = moveVisible(all,visible,from,to);
     if (result!==all) save(key.value,result);
   }
   return { rows, move, reset:()=>save(key.value,[]), changed:computed(()=>load(key.value).length>0) };
+}
+
+// All scene pickers share the same scoped preference, but use their own document.
+export function useSceneEntries(getDoc) {
+  return useDisplayOrder('scenes', () => Object.entries(getDoc()?.scenarios ?? {}),
+    ([id]) => id, () => getDoc()?.stage_scenarios).rows;
+}
+
+export function useSceneReferences(getDoc, getRows) {
+  const scenes = useSceneEntries(getDoc);
+  return computed(() => sceneReferences(getRows(), scenes.value.map(([id]) => id)));
 }
 
 const bindings = new WeakMap();

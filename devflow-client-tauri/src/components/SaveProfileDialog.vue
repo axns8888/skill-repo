@@ -4,13 +4,13 @@ import { ElMessageBox } from 'element-plus';
 import { useConfigStore } from '@/stores/config';
 import { useJsonEditor } from '@/stores/editor';
 import { configApi, profileApi } from '@/api/client';
-import { portableBrowser, portableDsh, describeEnvironment } from '@/lib/portable-settings.js';
+import { portableDsh, describeEnvironment } from '@/lib/portable-settings.js';
 import type { PortableEnvironment, ProfileSummary } from '@/types/config';
 import { parse } from '@/lib/config-engine.js';
 const emit = defineEmits<{ saved: [profile: ProfileSummary] }>();
 const store = useConfigStore(), editor = useJsonEditor();
 const visible = ref(false), saving = ref(false), error = ref('');
-const includeDsh=ref(false), includeBrowser=ref(false);
+const includeDsh=ref(false);
 async function captureEnvironment():Promise<PortableEnvironment | undefined> {
   if (store.projectOrigin && (source.value==='draft' || !editor.profile)) return JSON.parse(JSON.stringify(store.environment));
   const inherited = target.value?.id ?? (source.value==='editor' ? editor.profile?.id : null);
@@ -20,8 +20,7 @@ async function captureEnvironment():Promise<PortableEnvironment | undefined> {
     if (!Object.keys(dsh).length) throw Error('请先在 DSH 设置中保存期望值，或取消附带。');
     env.dsh=dsh;
   }
-  if (includeBrowser.value) env.browser=portableBrowser((await configApi.browserSettings()).settings);
-  return env.browser || env.dsh ? env : undefined;
+  return env.dsh ? env : undefined;
 }
 const source = ref<'editor' | 'draft'>('editor');
 const input = computed(() => source.value === 'editor' ? editor.raw : JSON.stringify(store.doc, null, 2));
@@ -68,7 +67,7 @@ function open(from: 'editor' | 'draft', row?: ProfileSummary) {
     store.toast(`请切换到版本对应的主机和项目再保存：${editor.profile.id}`, 'warning');
     return;
   }
-  includeDsh.value=false; includeBrowser.value=false;
+  includeDsh.value=false;
   source.value = from;
   opened.value = null;
   if (store.scope) {
@@ -143,7 +142,8 @@ async function save() {
     if (source.value === 'editor' && editor.raw === text) editor.bind(profile, text);
     visible.value = false;
     await store.loadProfiles();
-    emit('saved', profile); store.toast(`已保存「${profile.name}」，未更改当前生效配置。`, 'success');
+    store.applyLive(await profileApi.apply(profile.id, ''));
+    emit('saved', profile); store.toast('已保存并关联配置方案「' + profile.name + '」。', 'success');
   } catch (e) { error.value = (e as Error).message || '方案保存失败'; } finally { saving.value = false; }
 }
 </script>
@@ -156,7 +156,7 @@ async function save() {
       </div>
       <div class="environment-box" v-if="store.scope || (store.projectOrigin && (source==='draft' || !editor.profile))">随方案保存：{{describeEnvironment(store.environment)}}</div>
       <div class="environment-box" v-else>
-        <strong>从本机附带设置</strong><div><el-checkbox v-model="includeDsh">DSH 期望值</el-checkbox><el-checkbox v-model="includeBrowser">浏览器设置</el-checkbox></div>
+        <strong>从本机附带设置</strong><div><el-checkbox v-model="includeDsh">DSH 期望值</el-checkbox></div>
         <small>不含账号、密钥和本机路径。覆盖原方案时，未勾选的设置保持不变。</small>
       </div>
       <el-alert v-if="checked.message" :title="checked.message" type="error" :closable="false"/>

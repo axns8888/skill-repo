@@ -2,7 +2,7 @@
 name: axns-devflow-ext-autopilot
 description: axns-devflow 的可选自驱调度扩展。在项目 AGENTS.md 的 extensions 包含 autopilot 时，读取已登记任务、阶段完成证据和窗口占用，生成阶段推进、模型路由及已验收任务结案建议；显式开启执行后支持阶段领取、互斥派发、证据回调与中断恢复。核心仅走 DSH / session 路线，Orca 已拆为独立可选附加项。
 metadata:
-  version: "1.0.0-rc.27"
+  version: "1.0.0-rc.29"
 ---
 
 # 自驱调度扩展
@@ -15,6 +15,8 @@ metadata:
 - Orca 相关代码与文档已独立拆至可选附加项 `axns-devflow-ext-orca-bridge`。核心门禁默认拒绝任何指向 Orca 桥的 `execution.command`，且 `runner automation --adapter orca` 需附加项与显式开关；不启用、不混用、不自动探测 Orca。
 
 ## 入口
+
+先区分手动计划、调度登记与真实执行。`.planning/.active_plan` 是项目手动计划入口，不用于领取；单工作区登记看 `_plan/.active_plan`，隔离登记看 `_plan/active/*.pointer`。无登记不等于无工作，派发开关或过期心跳也不能证明新会话已启动或原执行者已停止。继续已登记工作时只核实受影响的版本、执行权、清单、证据和阻断；新场景与预设仅用于后续选择，不改在途快照。不要把简单场景当成绕过强制清单或阻塞式人工验收的许可。
 
 1. 从主检出目录 `AGENTS.md` 读取 `extensions: [autopilot]` 和 `autopilot_config`。没有开关时保持手动模式；安装或自然语言提及均不启用。
 2. 读 [决策协议](references/protocol.md)，按 [配置字段](references/config.md) 核实配置、运行态和平台能力。首次接入按 [README](README.md) 操作。
@@ -60,7 +62,7 @@ metadata:
 
 需要把阶段拆成可见的执行清单时，在任务记录目录创建 `execution-plan.json`，用短工单文件列出顺序和依赖。使用 `runner plan --project <项目> --id <task-id>` 查看详细清单，使用 `runner progress` 查看有界进度；每个新窗口会记录当前清单项和窗口序号，回执绑定清单项 ID。清单进度由真实回执、证据和依赖派生，不能用窗口启动或模型文本代替完成。清单存在时，`init`、`prepare`、`claim` 和 `yield` 会校验清单项摘要及 `depends_on`，未完成依赖会拒绝推进。未声明清单的旧任务保持原有兼容行为。按宿主 [执行能力分工与配置](../axns-devflow/references/execution-setup.md) 选择工具组合；DSH 为可选执行者，不能以其缺失阻塞非 DSH 路径。仅当选择 DSH 的原生子任务能力时，按 [DSH 原生调度与上下文交接](references/dsh-native.md) 使用该能力；这不证明新根会话与持续调度可用。依据各会话当前上下文总量、下一动作成本、检查点及执行子树状态判断继续、派发 fresh 子会话或交接主会话；可用 `scripts/context-decision.cjs` 只读辅助判断，不按单条消息大小或累计 token 决定。根会话交接仍须真实新会话入口与旧执行者停稳证据。
 
-需要按项目、任务或短工单选择已知模型，以及控制 DSH 团队时，读 [DSH 原生调度与上下文交接](references/dsh-native.md) 与 [配置字段](references/config.md)。个人与项目模型表可单独维护，必备场景为 planning、implementation、simple_execution。在目标主机用 DevFlow 便携客户端「项目部署」选择项目、预览并确认写入；不主动启动旧网页。项目环境文件的 DSH 期望值不等于全局已生效，须由用户单独确认后应用。项目发现/创建规则见宿主的 [项目模型配置](../axns-devflow/references/model-routing.md)。仓库根目录 `model-routing.json` 保留个人设置；项目通过 `model_config_file` 引用，使用 `model-config.cjs` 的 show/preview/use/assign 检查和切换，不在安装目录维护个人配置。DSH 的 `dsh-session.cjs` 在独立 headless 进程中应用临时 overlay；默认只生成并验证启动清单，显式 `--run` 才启动。它不充当 runner command 桥，也不自动恢复原业务；配置合成、启动选择与实际模型调用证据分别记录。团队开关不授予未授权的委派；已授权团队仍保留一个任务主执行者，分开写范围、短工单预算与结果整合责任。
+需要按项目、任务或短工单选择已知模型，以及控制 DSH 团队时，读 [DSH 原生调度与上下文交接](references/dsh-native.md) 与 [配置字段](references/config.md)。个人与项目模型表可单独维护，必备场景为 planning、implementation、simple_execution。在目标主机用 DevFlow 便携客户端「项目接入」选择项目、预览并确认写入；不主动启动旧网页。项目环境文件的 DSH 期望值不等于全局已生效，须由用户单独确认后应用。项目发现/创建规则见宿主的 [项目模型配置](../axns-devflow/references/model-routing.md)。仓库根目录 `model-routing.json` 保留个人设置；项目通过 `model_config_file` 引用，使用 `model-config.cjs` 的 show/preview/use/assign 检查和切换，不在安装目录维护个人配置。DSH 的 `dsh-session.cjs` 在独立 headless 进程中应用临时 overlay；默认只生成并验证启动清单，显式 `--run` 才启动。它不充当 runner command 桥，也不自动恢复原业务；配置合成、启动选择与实际模型调用证据分别记录。团队开关不授予未授权的委派；已授权团队仍保留一个任务主执行者，分开写范围、短工单预算与结果整合责任。浏览器子任务派发时，协调窗口只移交已授权目标、项目路径与只读或可写边界，不代替子智能体开窗；由实际执行者加载 `dsh-browser-execution` 与 `axns-devflow-ext-browser-control` 动态读取尺寸配置，通过插件原生视口能力或经授权的兼容校准流程创建并核验最终标签，回传目标尺寸、创建与导航后实测尺寸及标签 ID，不重复开窗。
 
 配置中心工具栏提供「检查模板更新」和「升级提示词」。模板更新先比较草稿，默认保留项目自定义，显式保存后记录内容指纹与同步基线；使用端操作见 [README](README.md#使用端跟进技能与模板更新)。
 
@@ -75,3 +77,7 @@ metadata:
 业务通过须由已接管的对应短工单提交，绑定本次派发、版本、角色、脱敏测试对象和非空证据文件，并逐一核实必需文件。旧回执只能查阅，不能补报业务通过。开启清单必需模式并配置具体模型时，接管须传真实请求头路由；无路由配置不据此虚构验证。暂停时禁止继续业务写入，可记录失败并安全交权。
 
 固定展示入口为 `runner.cjs view --project <主目录> --id <task-id> [--format markdown]`，从同一事实源原子生成 `_plan/autopilot/<task-id>/progress-view.json` 与 `.md`，支持 `--expected-revision` 与事实源时间防旧版本覆盖，不改变业务快照。`blocker` / `blocker --resume` 管理显式暂停，`recovery-draft` 输出只读恢复草案。交接快照门禁不放宽：反馈等非业务文档影响快照时，`snapshot_guidance` 只显示具体路径与受控 `rebaseline --allow-paths` / 回退选项。
+
+### 项目接续与版本核对
+
+新派发在回执中单独保留 `launch_snapshot`，用于判断当时的场景、预设与配置版本；不表示实际执行或调用成功。无有效平台证据、未提供原场景、配置版本不同或旧执行者未交权时，不可用当前表补签或直接重发。

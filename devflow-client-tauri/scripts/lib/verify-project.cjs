@@ -83,7 +83,7 @@ function onPath(project, command) {
 }
 function hostChecks(report, project, doc, worktree) {
   const required = ['axns-devflow/scripts/init-workflow.cjs', 'axns-devflow-ext-autopilot/scripts/runner.cjs',
-    'dsh-browser-execution/resolve.cjs', 'dsh-browser-execution/viewport.cjs', 'axns-config-dsh-env-init/scripts/init.cjs'];
+    'dsh-browser-execution/resolve.cjs', 'axns-config-dsh-env-init/scripts/init.cjs'];
   if (worktree) required.push('axns-devflow-ext-worktree/scripts/worktree.cjs');
   const found = required.filter(name => stat(path.join(skills, name))?.isFile()).length;
   log(report, '随包技能', found === required.length ? 'pass' : 'warn',
@@ -101,9 +101,6 @@ function environmentChecks(report, doc, env, cfg) {
     const missing = REQUIRED.filter(key => !Object.hasOwn(doc.scenarios, key));
     log(report, '必备场景', missing.length ? 'warn' : 'pass', missing.length ? `未配置场景：${missing.join('、')}。` : '已配置规划、一般执行和简单执行。');
   }
-  const viewport = env?.browser;
-  const size = viewport?.presets.find(preset => preset.id === viewport.defaultPreset);
-  const dimensions = viewport ? (viewport.enabled ? `默认尺寸 ${size.width} × ${size.height}，场景覆盖 ${viewport.overrides.length} 项。` : '项目已关闭尺寸调整。') : '项目未设置尺寸；未读取本机偏好。';
   const scene = doc?.scenarios.browser_operation;
   let mode = '未配置浏览器操作场景。';
   if (scene) {
@@ -112,7 +109,7 @@ function environmentChecks(report, doc, env, cfg) {
     else if (scene.browser.mode === 'workflow') mode = '已指定固定工作流，未核实本机是否存在。';
     else mode = `子智能体档位：${catalog.browserRoute(doc).tier}。`;
   }
-  log(report, '浏览器配置', scene?.browser ? 'pass' : 'warn', mode + dimensions + '未启动浏览器。');
+  log(report, '浏览器配置', scene?.browser ? 'pass' : 'warn', mode + '未启动浏览器。');
   const child = cfg.dsh_children;
   if (child) {
     const count = children.build(child).scenes.length;
@@ -152,7 +149,20 @@ function recordedRoute(record) {
   policy.model(route);
   return formatted(route);
 }
-function taskReport(files, cfg, id, area) {
+function publicRoute(value) {
+  if (!value) return undefined;
+  const route = policy.model(value, 'route');
+  return Object.fromEntries(evidenceFields.map(key=>[key,display(route[key])]));
+}
+function knownSelection(result, snapshot) {
+  if(!snapshot) return;
+  const validId=value=>typeof value==='string' && /^[a-z][a-z0-9_-]{0,63}$/.test(value);
+  ensure(validId(snapshot.preset) && (snapshot.scenario==null || validId(snapshot.scenario)), '工单场景来源不完整，请核实原记录');
+  ensure(snapshot.config_sha256==null || (typeof snapshot.config_sha256==='string' && /^[a-f0-9]{64}$/.test(snapshot.config_sha256)), '工单来源摘要无效');
+  result.scene=display(snapshot.scenario); result.preset=display(snapshot.preset); result.configHash=snapshot.config_sha256||'';
+  if(snapshot.route){result.expectedRoute=publicRoute(snapshot.route);result.configured=formatted(result.expectedRoute);}
+}
+function taskReport(files, cfg, id, area, configHash) {
   const { get, json, project } = files;
   const invalid = '任务未登记或身份不符，请核实任务编号及工作区。';
   try { core.id(id); } catch { throw new DeploymentError(invalid); }
@@ -174,7 +184,13 @@ function taskReport(files, cfg, id, area) {
   const unit = stage.next_unit === undefined ? null : units.validate(stage.next_unit);
   ensure(!unit || stages.includes(stage.next_unit_stage), '短工单未登记有效阶段。');
   const route = selected(cfg, name, id, stage.next_unit_stage === name ? unit?.spec : null);
-  const result = { id, stage: name, status, source: route.source, configured: formatted(route, route.tier), effective: '', evidence: '' };
+  const result = {id,stage:name,status,scene:'',preset:'',configHash:'',source:'',configured:'',effective:'',evidence:''};
+  // 未领取的短单才根据当前项目解析；运行中和历史阶段只能引用本次派发留下的快照。
+  if (!window && status==='ready') {
+    result.source=route.source; result.configured=formatted(route,route.tier);
+    result.scene=route.scenario; result.preset=display(cfg.model_catalog?.preset);result.configHash=configHash;
+    if(route.model)result.expectedRoute=publicRoute(Object.fromEntries(evidenceFields.filter(k=>route[k]).map(k=>[k,route[k]])));
+  }
   const binding = record => record?.task_id === id && record.stage === name && record.owner === stage.owner &&
     typeof record.dispatch_id === 'string' && /^[0-9a-f]{64}$/.test(record.dispatch_id);
   // 已派发窗口采用当时的声明；不得以当前模型表反推正在运行的会话。
@@ -183,9 +199,11 @@ function taskReport(files, cfg, id, area) {
     ensure(binding(window) && binding(request) && window.dispatch_id === request.dispatch_id, '窗口与当前任务派发身份不符。');
     result.source = sources.includes(request.route_source) ? request.route_source : '';
     result.configured = request.route ? formatted(policy.model(request.route)) : '';
+    if (request.launch_context) knownSelection(result,{...request.launch_context,route:request.route,config_sha256:request.config_sha256});
     if (status === 'running' && window.phase === 'running' && timestamp(window.acknowledged_at) && text(window.session_id) &&
         request.route && policy.routeMatches(request.route, window.effective_route)) {
       result.effective = recordedRoute(window);
+      if (result.effective) result.actualRoute=publicRoute(window.effective_route);
       if (result.effective) result.evidence = '接管记录中的平台会话请求头；不证明模型调用成功。';
     }
   }
@@ -200,13 +218,13 @@ function taskReport(files, cfg, id, area) {
         receipt.worktree_snapshot === stage.completed_worktree : ['fail', 'interrupt'].includes(receipt.outcome)),
       '任务回执缺失或与当前阶段身份不符。');
     if (!window && sources.includes(receipt.route_source)) {
-      // 完成时调度器不会把短工单声明抄进回执；不能拿现行阶段路由填补历史声明。
       result.source = receipt.route_source;
-      if (result.source === 'unit' && !unit) result.configured = '';
     }
+    if (!window) knownSelection(result,receipt.launch_snapshot);
     if (text(receipt.session_id) && text(receipt.evidence)) {
       relative(receipt.evidence);
       result.effective = recordedRoute(receipt);
+      if(result.effective) result.actualRoute=publicRoute(receipt.effective_route);
       if (result.effective) result.evidence = '本阶段执行回执记录了平台会话请求头；仅代表历史记录，不证明当前可用。';
     }
   }
@@ -231,6 +249,7 @@ function verifyProject({ project, taskId }) {
     }
     const switched = cfg.caps.switch_model.enabled;
     log(report, '工作流骨架', info.initialized ? 'pass' : 'warn', info.initialized ? '流程入口与项目基线已就绪。' : '缺少流程入口或项目基线，请先完成初始化。');
+    report.checks.push(...require('./plan-facts.cjs').planChecks(root, {worktree:area.worktree,enabled:info.autopilot,execution:info.execution}));
     log(report, '工作区', 'pass', area.worktree ? '独立工作树，本地集成分支存在。' :
       (area.git ? '主版本库的单任务工作区。' : '非版本库项目，使用单任务工作区。'));
     log(report, '调度与自动执行', info.autopilot && info.execution ? 'pass' : 'warn', !info.autopilot ? '未启用调度扩展。' :
@@ -256,7 +275,7 @@ function verifyProject({ project, taskId }) {
     else if (!info.autopilot || !switched) report.state = 'disabled';
     else report.state = 'loaded';
     if (taskId !== undefined && report.state === 'loaded') {
-      report.task = taskReport(files, cfg, taskId, area);
+      report.task = taskReport(files, cfg, taskId, area,report.configHash);
       log(report, '工单执行记录', report.task.effective ? 'pass' : 'unknown', report.task.evidence || '未找到匹配的请求头回执，不能以声明代替实际使用的模型。');
     } else if (taskId !== undefined) log(report, '工单执行记录', 'unknown', '项目未加载调度路由，未追踪工单。');
     ensure(isDeepStrictEqual(area, workspace(files, state)), '核验期间工作区已变化，请刷新后重试。');
@@ -269,4 +288,58 @@ function verifyProject({ project, taskId }) {
   }
 }
 
-module.exports = { verifyProject };
+
+// 只取项目模型表快照；场景试算不写入预设，不接管在途任务，也不创建调用。
+function previewScene(input) {
+  const {project,scene,preset,baseRevision,sensitive}=input;
+  const key=value=>typeof value==='string' && /^[a-z][a-z0-9_-]{0,63}$/.test(value);
+  ensure(Object.keys(input).every(k=>['action','project','scene','preset','baseRevision','sensitive'].includes(k)) &&
+    input.action==='previewScene' && key(scene) && key(preset) && typeof sensitive==='boolean' && typeof baseRevision==='string' && /^[a-f0-9]{64}$/.test(baseRevision),'场景试算参数无效');
+  const {deploy}=require('./deployment.cjs');
+  const data=deploy({action:'readProject',project});
+  ensure(data.projectRevision===baseRevision,'项目配置已变化，请重新读取后再试算');
+  const doc=data.config;
+  ensure(doc && Object.hasOwn(doc.presets,preset),'所选预设在项目中不存在，请核实项目模型表');
+  ensure(Object.hasOwn(doc.scenarios,scene),'场景未登记，请选择已有场景，不自动换用默认模型');
+  const files=snapshot(fs.realpathSync(absolute(project,true)));
+  const current=inspectProject(files.get);
+  ensure(isDeepStrictEqual(current.doc,doc),'读取期间模型表发生变化，请刷新');
+  const human=acceptance.parse(files.get(acceptance.CONFIG));
+  const selectedPolicy=doc.presets[preset];
+  const stagesUsing=Object.keys(doc.stage_scenarios).filter(k=>doc.stage_scenarios[k]===scene);
+  const source=[preset===doc.active_preset?'项目活动方案':'仅对照，未切换',selectedPolicy.scenarios?.[scene]?.tier?'场景指定':'继承方案默认',stagesUsing.join('、')].filter(Boolean).join(' · ');
+  const {guide}=require(path.join(skills,'axns-devflow/scripts/lib/scene-guide.cjs'));
+  const advice=guide(scene,{intent:'execute',sensitive,registered:false});
+  const constraints=[];
+  const {info,config}=current;
+  if(!info.initialized)constraints.push('流程骨架未补齐');
+  if(!info.autopilot || !info.associate || config.capabilities?.switch_model?.enabled===false)constraints.push('调度器未采用项目选模，以下只作配置预览');
+  if(config.execution?.require_progress_manifest)constraints.push('必须保留执行清单');
+  if(human.enabled)constraints.push(human.blocking?'人工验收未通过不得结案':'人工验收待单独确认');
+  let resource='',delegation='',available=false;
+  const format=r=>[r.executor, r.provider, r.model, r.reasoning].filter(Boolean).map(display).join(' / ');
+  try {
+    const choice=catalog.preview(doc,preset,scene);
+    const browser=scene==='browser_operation' ? doc.scenarios[scene].browser?.mode ?? 'direct' : '';
+    if(browser==='direct')resource='浏览器：沿用当前会话，不另选模型';
+    else if(browser==='workflow')resource='浏览器：使用本机固定工作流，须先核实存在且已授权';
+    else if(browser==='subagent'){
+      const route=catalog.browserRoute(doc,preset);
+      resource='浏览器子智能体 · '+format({...route.model,reasoning:route.reasoning});
+      if(!route.model.supports_vision)constraints.push('未声明视觉能力，不得据此认定可做视觉验收');
+    } else resource=format(choice.route);
+    const team=choice.team;
+    const child=doc.dsh && catalog.children(doc).scenes.find(row=>row.scenario===scene);
+    delegation=team?.enabled ? (team.mode==='subagent'?'普通子智能体':'智能体团队') : '场景未显式开启委派';
+    if(child)delegation+='；子级方案 '+doc.dsh.child_preset+'：'+format(child.route)+'（仅在对应父会话开启并获授权时适用）';
+    available=true;
+  } catch(e) {
+    const failure=String(e.message);
+    resource=failure.includes('尚未启用')?'所选方案引用了未启用的模型':failure.includes('推理')?'推理强度与所选模型不兼容':failure.includes('执行工具')?'执行工具与所选方案不匹配':'无法解析该方案，请核对模型、场景及协作设置';
+    constraints.push('本次试算无效，不替换路由；不影响其他独立工作');
+  }
+  files.verify();
+  ensure(deploy({action:'inspect',project}).projectRevision===baseRevision,'试算期间项目配置已变化，请重新读取');
+  return {scene,preset,baseRevision,sensitive,available,source,resource,delegation,...advice,guard:constraints.join('；')};
+}
+module.exports = {verifyProject,previewScene};

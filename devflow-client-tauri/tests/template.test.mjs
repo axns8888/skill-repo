@@ -36,10 +36,10 @@ test('apply merges selected template differences and rejects stale keys', () => 
   assert.deepEqual(apply(doc, p, []), doc);
   assert.throws(() => apply(doc, p, ['["unknown"]']), /已失效/);
   const clone = JSON.parse(JSON.stringify(doc));
-  clone.models.codex_main.label = '自定义 Codex';
+  clone.models.plan_astra.label = '自定义计划';
   const p2 = preview(clone, personal, 'personal', null, {});
-  const conflict = p2.entries.find(e => e.kind === 'conflict' && e.path.join('.') === 'models.codex_main.label');
+  const conflict = p2.entries.find(e => e.kind === 'conflict' && e.path.join('.') === 'models.plan_astra.label');
   assert.ok(conflict);
   const merged = apply(clone, p2, [conflict.key]);
-  assert.equal(merged.models.codex_main.label, personal.models.codex_main.label);
+  assert.equal(merged.models.plan_astra.label, personal.models.plan_astra.label);
 });
