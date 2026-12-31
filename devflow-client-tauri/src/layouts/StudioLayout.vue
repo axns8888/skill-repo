@@ -22,7 +22,10 @@ const { isFullscreen, toggle } = useFullscreen();
 const compact = useMediaQuery('(max-width: 1040px)');
 const drawer = ref(false), collapsed = computed(() => compact.value ? !drawer.value : prefs.isCollapse);
 function toggleRail() { if (compact.value) drawer.value = !drawer.value; else prefs.setCollapse(!prefs.isCollapse); }
-const groups = [{ title: '工作空间', pages: [0, 1, 3, 12, 13] }, { title: '模型编排', pages: [2, 11, 4, 5, 7] }, { title: '资源与工具', pages: [6, 8, 9, 10] }];
+const groupPaths = [{ title: '工作空间', paths: ['/diagnostics', '/execution-center', '/project', '/deploy', '/delivery'] },
+  { title: '模型编排', paths: ['/models', '/resources', '/scenes', '/stages', '/profiles'] },
+  { title: '资源与工具', paths: ['/catalog', '/dsh', '/advanced'] }];
+const groups = groupPaths.map(group => ({ title: group.title, pages: group.paths.map(path => menuItems.findIndex(item => item.path === path)).filter(index => index >= 0) }));
 const sectionOrder = groups.map(group => ({ title:group.title,
   order:useDisplayOrder('menu:'+group.pages.map(i=>menuItems[i].path).sort().join(','),()=>group.pages.map(i=>menuItems[i]), page=>page.path)
  }));
