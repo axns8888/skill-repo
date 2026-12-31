@@ -751,7 +751,10 @@ code { font-size: 13px; min-width: 0; white-space: pre-wrap; user-select: text; 
 .deploy-steps :deep(.el-tabs__header) { margin-bottom: 16px; border-bottom: 1px solid var(--df-line, #e4e7ed); }
 .deploy-steps :deep(.el-tabs__item) { font-weight: 600; }
 .deploy-steps :deep(.el-tabs__item .el-tag) { margin-left: 6px; }
-.step-summary { padding: clamp(12px, 1.5vw, 18px); gap: 8px; }
-.step-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 12px 0 4px; }
-.step-actions-panel { padding: clamp(12px, 1.5vw, 18px); gap: 8px; margin-bottom: 14px; }
+.step-summary { padding: clamp(12px, 1.5vw, 18px); gap: 10px; }
+.deploy-steps :deep(.el-tabs__content) { padding-top: 18px; }
+.deploy-steps :deep(.el-tabs__content > .el-tab-pane.is-active) { display: flex; flex-direction: column; gap: 18px; }
+.deploy-steps :deep(.el-tab-pane > .step-actions) { margin: 4px 0 8px; }
+.step-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.step-actions-panel { padding: 12px 16px; gap: 8px 20px; border: 1px solid var(--df-line); border-radius: 10px; background: var(--df-surface); }
 </style>
