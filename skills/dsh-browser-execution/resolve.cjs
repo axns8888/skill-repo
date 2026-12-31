@@ -21,7 +21,10 @@ function resolveBrowser(project) {
   }
   const route = catalog.browserRoute(doc);
   return { ...base, tier: route.tier, inherited: route.inherited,
-    executor: { provider: route.model.provider, model: route.model.model, ...((route.reasoning ?? route.model.reasoning) ? { reasoning_effort: route.reasoning ?? route.model.reasoning } : {}) },
+    executor: { provider: route.model.provider, model: route.model.model, modelId: route.model.model,
+      // DSH 子智能体 provider 标识可能与模型表不同；按 modelId 从 list_subagent_models() 解析同模型路由。
+      resolution: 'prefer provider+modelId; if provider is not allowed, match by modelId among allowed subagent routes; never fall back silently',
+      ...((route.reasoning ?? route.model.reasoning) ? { reasoning_effort: route.reasoning ?? route.model.reasoning } : {}) },
     supports_vision: route.model.supports_vision === true };
 }
 if (require.main === module) {

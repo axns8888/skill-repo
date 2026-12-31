@@ -29,7 +29,7 @@ node "<本技能目录>/resolve.cjs" --project "<项目根目录>"
 
 需要独立虚拟窗口时把下文实测核验要求一并交给实际执行者；主会话和子智能体不得重复开窗。固定工作流不能安全复用既有窗口时仅记录差异，不更换路线。
 
-选择 `subagent` 后，用 `list_subagent_models({provider, model})` 验证当前 DSH 实际可选路由。模型的 `reasoning` 可作为 `reasoning_effort`，前提是该路由与强度已获授权；否则省略或询问。子智能体提示词包含已授权标签、只读或可写边界、页面结构优先、截图条件、验收结果和停止条件。一个标签同一时刻只由一个执行者操作。
+选择 `subagent` 后，用 `list_subagent_models({provider, model})` 验证当前 DSH 实际可选路由。若 provider 不在允许列表（模型表与 DSH 子智能体 provider 标识可能不同，例如 `super-gpt` 对应 `sp-gpt-dsh`），改为读取 `list_subagent_models()` 全表并按 `executor.modelId` 精确匹配同模型 ID 的允许路由，再用该路由的 provider 与 model 启动子智能体。匹配不到或强度未获授权时明确停止并询问，绝不静默退回当前会话模型或宿主默认模型。模型的 `reasoning` 可作为 `reasoning_effort`，前提是该路由与强度已获授权。子智能体提示词包含已授权标签、只读或可写边界、页面结构优先、截图条件、验收结果和停止条件。一个标签同一时刻只由一个执行者操作。
 
 选择 `workflow` 后，用 Wincu `batch` 的 `testCase: {operation: "list"}` 查流程，再用 `{operation: "show", name}` 审阅步骤和预期。仅在目标与授权匹配时给明确的 `browserTab` 运行 `{operation: "run", name}`。流程不存在或步骤不匹配就停，不录制、不手工替代。
 

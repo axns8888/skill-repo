@@ -256,11 +256,11 @@
       }
     },
     "dsh-browser-execution": {
-      "sha256": "5fa38406e637241c06cfb8e2f3c9e1297e6a2564d81434cd16c9835d044b81fd",
+      "sha256": "3b4b7615ad6e2c9030b6d915038c83cc8112d8c4f57ac14fedea5d635075e7c1",
       "files": {
         "README.md": "a99f9723b632024e170c2ba727b9949698f297452d118edc4c6ec8f6a10ed24c",
-        "SKILL.md": "401a3aab12ccc57bdb0e8322c5b431e5a172e45e77c8f9248d05c9758c5c3bb0",
-        "resolve.cjs": "a49e1b762700ca6b08149cc50321cbd644bebc6bfd038ad9bf6182fec675ee0b",
+        "SKILL.md": "cf40ff2424951f18c67c7f6950fcd6114735c98e7bf735460d9a576cbf8850fb",
+        "resolve.cjs": "cf6135cede0da98d495d3748ebbba6cde1ad60d7efd624e80fbce9875e4e41ca",
         "viewport.cjs": "31c86599a02c9d85d64c1339e642b904d499b83f913d2990e712db5601f7c4f7"
       }
     }

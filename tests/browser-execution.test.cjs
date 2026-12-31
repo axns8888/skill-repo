@@ -30,7 +30,7 @@ test('browser resolver reads mode, workflow and subagent route from the browser 
   write(root, doc);
   const before = fs.readFileSync(file);
   const resolved = resolveBrowser(root);
-  assert.deepEqual(resolved.executor, { provider: 'fixture', model: 'fixture/browser', reasoning_effort: 'low' });
+  assert.equal(resolved.executor.provider, 'fixture'); assert.equal(resolved.executor.model, 'fixture/browser'); assert.equal(resolved.executor.modelId, 'fixture/browser'); assert.equal(resolved.executor.reasoning_effort, 'low');
   assert.equal(resolved.supports_vision, true);
   assert.equal(resolved.tier, 'browser_fixture');
   assert.equal(resolved.inherited, false);
@@ -42,7 +42,7 @@ test('browser resolver reads mode, workflow and subagent route from the browser 
   const inherited = resolveBrowser(root);
   assert.equal(inherited.inherited, true);
   assert.equal(inherited.tier, 'browser_fixture');
-  assert.deepEqual(inherited.executor, { provider: 'fixture', model: 'fixture/browser', reasoning_effort: 'low' });
+  assert.equal(inherited.executor.provider, 'fixture'); assert.equal(inherited.executor.model, 'fixture/browser'); assert.equal(inherited.executor.modelId, 'fixture/browser'); assert.equal(inherited.executor.reasoning_effort, 'low');
 });
 
 test('browser resolver explains executor mismatch instead of a missing assignment', t => {

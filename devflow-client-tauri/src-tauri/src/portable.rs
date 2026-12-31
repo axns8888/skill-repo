@@ -428,14 +428,35 @@ async fn run_command(cmd: tokio::process::Command, payload: &Value) -> Result<Va
   Ok(result)
 }
 
+fn paths_overlap(left: &Path, right: &Path) -> bool {
+  let norm = |p: &Path| -> PathBuf {
+    #[cfg(windows)] {
+      let s = fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().to_lowercase();
+      PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s))
+    }
+    #[cfg(not(windows))] { fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()) }
+  };
+  let (left, right) = (norm(left), norm(right));
+  left.starts_with(&right) || right.starts_with(&left)
+}
+
 pub(crate) async fn deploy(app: &tauri::AppHandle, payload: Value) -> Result<Value, String> {
   let action=validate(&payload)?;
+  let mut home = crate::repo::file_repo::data_dir(app)?.join("deployments");
+  // 便携客户端放在项目仓库内时，其 data/deployments 会与项目重叠；此时改用用户目录备份。
+  if let Some(project) = payload["project"].as_str() {
+    if paths_overlap(&home, Path::new(project)) {
+      let local = std::env::var("LOCALAPPDATA").map_err(|_| "无法定位本机部署备份目录".to_string())?;
+      let fallback = PathBuf::from(local).join("com.nikos.devflow-client-tauri").join("deployments");
+      if paths_overlap(&fallback, Path::new(project)) { return Err("部署备份目录不得与项目目录重叠".into()); }
+      home = crate::repo::file_repo::ensure_dir(fallback)?;
+    }
+  }
   if action.starts_with("pilot") || action.starts_with("unit") {
     let scope=payload["scope"].as_str().ok_or("请选择评估范围")?;
     let project=crate::bindings::bound(app,scope)?.ok_or("请先在项目接入页绑定目录")?;
     if payload["project"]!=project {return Err("绑定已变化，请重新读取项目".into());}
   }
-  let home = crate::repo::file_repo::data_dir(app)?.join("deployments");
   let cmd = deployment_command(&home, payload["action"].as_str().unwrap_or_default())?;
   let mut result=run_command(cmd, &payload).await?;
   if action=="pilotExport" {
@@ -451,6 +472,13 @@ pub(crate) async fn deploy(app: &tauri::AppHandle, payload: Value) -> Result<Val
 mod tests {
   use super::*;
   use serde_json::json;
+
+  #[test]
+  fn deploy_home_overlap_detection_covers_nested_paths() {
+    let project = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    assert!(super::paths_overlap(&project.join("data/deployments"), &project));
+    assert!(!super::paths_overlap(&PathBuf::from("C:/Users/nikos/AppData/Local/com.nikos.devflow-client-tauri/deployments"), &project));
+  }
 
   #[test]
   fn only_known_actions_and_confirmed_revisions() {
