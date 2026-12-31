@@ -177,29 +177,24 @@ for (const name of skills) {
     const inspector = path.join(repo, 'skills/axns-devflow-ext-autopilot/scripts/autopilot.cjs');
     const modelsFile = path.join(root, '_plan/model-routing.json');
     const originalModels = fs.readFileSync(modelsFile);
-    for (const [mode, adapter] of [['session', 'session'], ['orca', 'command']]) {
+    for (const [mode, adapter] of [['session', 'session']]) {
       const example = path.join(root, `_plan/templates/execution-${mode}.json`);
       fs.copyFileSync(example, configFile);
       fs.writeFileSync(path.join(root, 'AGENTS.md'), 'extensions: [autopilot]\nautopilot_config: _plan/autopilot.json\n');
       const result = spawnSync(process.execPath, [inspector, 'status', '--project', root], {
-        encoding: 'utf8', env: { ...process.env, ...(mode === 'orca' ? { AXNS_ORCA_BRIDGE_OPT_IN: '1' } : { AXNS_ORCA_BRIDGE_OPT_IN: '' }) } });
+        encoding: 'utf8', env: { ...process.env } });
       assert.equal(result.status, 0, result.stderr);
       const status = JSON.parse(result.stdout);
       assert.equal(status.execution.enabled, false);
       assert.equal(status.execution.adapter, adapter);
       assert.equal(status.execution.require_units, true);
       assert.deepEqual(status.tasks, []);
-      if (adapter === 'command') {
-        assert.equal(status.execution.command.args.length, 1);
-        assert.match(status.execution.command.args[0], /orca-bridge\.cjs$/);
-        assert.doesNotMatch(JSON.stringify(status.execution.command), /dsh-bin|dsh-bridge/);
-      }
       assert.ok(!fs.existsSync(path.join(root, '_plan/autopilot')), 'read-only status must not start a controller or reserve work');
     }
     // Existing live settings and locally edited examples are preserved by incremental initialization.
     const chosen = JSON.parse(fs.readFileSync(configFile, 'utf8'));
     chosen.execution.enabled = true;
-    chosen.execution.command.file = 'project-custom-node';
+    chosen.execution.command = { file: 'project-custom-node', args: [] };
     fs.writeFileSync(configFile, JSON.stringify(chosen));
     fs.appendFileSync(path.join(root, '_plan/project/coordination.md'), '\nProject-specific receiver and fallback.\n');
     fs.writeFileSync(path.join(root, '_plan/templates/execution-session.json'), '{"project_custom_example":true}\n');

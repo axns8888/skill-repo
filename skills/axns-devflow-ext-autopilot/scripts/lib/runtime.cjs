@@ -145,7 +145,7 @@ function order(ctx, d, decision, owner) {
     '使用 axns-devflow 及当前项目约定，执行本派发指定阶段中的一个有界工作单元；不把整个大阶段塞入同一会话。',
     'task-id: ' + d.task.task_id, 'stage: ' + stage, '工作目录: ' + d.taskRoot,
     '现行计划与证据入口: ' + recordDir + '（沿用该任务唯一记录；优先使用工单 inputs 指定的片段）',
-    'DSH/Orca 原生任务清单按 task-id 引用原计划，不代替证据；PyCharm 使用同一工单目录。',
+    'DSH 原生任务清单按 task-id 引用原计划，不代替证据；PyCharm 使用同一工单目录。',
     '你是已派发执行者：沿用现有登记、范围、路由和授权；不重做全局盘点、登记或选模。读取适用的 AGENTS.md、工单 inputs 和必要的现行计划/基线片段。外部发布及派生代理仍需各自授权。',
     '工单 work_unit 非空时，先核实 cwd、分支、HEAD、原执行者停写与持权，调用 callbacks.takeover 回传真实 session-id；接管确认前禁止业务写入。',
     '读取前先定位本工单所需范围，源码和日志分块读取；工具结果优先落文件，仅回传摘要与证据路径，单次输入/输出也须预留交接空间。',

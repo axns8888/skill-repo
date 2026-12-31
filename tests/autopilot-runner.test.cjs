@@ -45,7 +45,7 @@ function run(f, command, ...args) { return spawnSync(process.execPath, [runner, 
 function json(r, code = 0) { assert.equal(r.status, code, r.stderr || r.stdout); return JSON.parse(r.stdout); }
 function adviceResult(f, code = 0) { return json(spawnSync(process.execPath, [advice, 'decide', '--project', f.root], { env, encoding: 'utf8' }), code); }
 function init(f, stage = 'P2') { return json(run(f, 'init', '--id', taskId, '--stage', stage, '--owner', 'controller/test')); }
-function claim(f, owner = 'orca/test') { return json(run(f, 'claim', '--owner', owner)); }
+function claim(f, owner = 'dsh/test') { return json(run(f, 'claim', '--owner', owner)); }
 function state(f, name) { return JSON.parse(fs.readFileSync(path.join(f.root, '_plan/autopilot', taskId, name), 'utf8')); }
 function args(request) { return ['--id', request.task_id, '--owner', request.owner, '--dispatch', request.dispatch_id]; }
 function evidence(f, name = 'evidence.md', value = 'Actual execution evidence and observable results\n') {
@@ -126,10 +126,10 @@ test('native session executes P2 then P3, records real callbacks and stops at st
   evidence(f); callback(f, 'complete', first);
   assert.equal(callback(f, 'complete', first).duplicate, true);
   assert.equal(adviceResult(f).decisions[0].next_stage, 'P3');
-  const second = claim(f, 'orca/next-run').request;
+  const second = claim(f, 'dsh/next-run').request;
   assert.equal(second.stage, 'P3'); assert.notEqual(second.dispatch_id, first.dispatch_id);
   evidence(f, 'review.md'); callback(f, 'complete', second, 'review.md');
-  assert.equal(claim(f, 'orca/third-run').action, 'hold');
+  assert.equal(claim(f, 'dsh/third-run').action, 'hold');
   assert.equal(adviceResult(f).decisions[0].reason, 'stage_cap');
   json(run(f, 'precheck'), 3);
   assert.equal(run(f, 'init', '--id', taskId, '--stage', 'P2', '--owner', 'controller/test').status, 1);
@@ -142,7 +142,7 @@ test('cross-process claims reserve at most one worker', async t => {
     let stdout = '', stderr = ''; child.stdout.on('data', b => stdout += b); child.stderr.on('data', b => stderr += b);
     child.on('close', status => resolve({ status, stdout, stderr }));
   });
-  const results = await Promise.all([invoke('orca/a'), invoke('orca/b')]);
+  const results = await Promise.all([invoke('dsh/a'), invoke('dsh/b')]);
   const claimed = results.filter(r => r.status === 0 && JSON.parse(r.stdout).action === 'claimed');
   assert.equal(claimed.length, 1, JSON.stringify(results));
   assert.equal(state(f, 'window.json').owner, claimed[0] && JSON.parse(claimed[0].stdout).request.owner);
@@ -164,7 +164,7 @@ test('completion receipt can be replayed before handoff and stale callbacks do n
   callback(f, 'complete', first, 'evidence.md', []);
   assert.equal(adviceResult(f).decisions[0].reason, 'window_active');
   callback(f, 'complete', first);
-  const next = claim(f, 'orca/new-session').request;
+  const next = claim(f, 'dsh/new-session').request;
   assert.equal(callback(f, 'complete', first).duplicate, true);
   assert.equal(run(f, 'heartbeat', ...args(first)).status, 1);
   assert.equal(state(f, 'window.json').dispatch_id, next.dispatch_id);
@@ -222,28 +222,6 @@ test('disabling new execution still allows an existing worker to report and hand
   assert.equal(run(f, 'claim').status, 1);
 });
 
-test('Orca adapter renders an explicit disabled schedule and never invokes a platform', t => {
-  const f = fixture(t);
-  const base = ['automation', '--project', f.root, '--adapter', 'orca', '--allow-orca', '--workspace', 'workspace id', '--provider', 'codex',
-    '--trigger', '0 * * * *', '--name', 'Autopilot'];
-  const denied = spawnSync(process.execPath, [runner, ...base], { env, encoding: 'utf8', windowsHide: true });
-  assert.equal(denied.status, 1); assert.match(denied.stderr, /核心技能禁止 Orca 路线/);
-  const r = spawnSync(process.execPath, [runner, ...base], { env: { ...env, AXNS_ORCA_BRIDGE_OPT_IN: '1' }, encoding: 'utf8', windowsHide: true });
-  const result = json(r);
-  assert.equal(result.installs, false); assert.ok(result.argv.includes('--disabled'));
-  assert.equal(result.argv[result.argv.indexOf('--workspace') + 1], 'workspace id');
-  assert.match(result.prompt, /request.cwd/); assert.match(result.prompt, /claim/);
-  assert.equal(fs.existsSync(path.join(f.root, '_plan/autopilot')), false);
-});
-
-test('core gates out Orca command bridges unless the optional add-on is explicitly enabled', t => {
-  const f = fixture(t);
-  config(f, { version: 1, execution: { enabled: true, adapter: 'command', timeout_seconds: 2,
-    command: { file: process.execPath, args: [path.join(repo, 'skills/axns-devflow-ext-orca-bridge/scripts/adapters/orca-bridge.cjs')] } } });
-  const blocked = spawnSync(process.execPath, [runner, 'tick', '--project', f.root], { env, encoding: 'utf8', windowsHide: true });
-  assert.equal(blocked.status, 1); assert.match(blocked.stderr, /核心技能禁止 Orca 路线/);
-});
-
 test('Git completion includes task evidence and invalidates when code changes', t => {
   const f = fixture(t, true); init(f); const request = claim(f).request;
   evidence(f); callback(f, 'complete', request);
@@ -284,11 +262,11 @@ test('replayed completion preserves controller acceptance metadata until handoff
 
 test('owner cannot be rebound when a previous task has retained receipts outside active tasks', t => {
   const f = fixture(t); init(f);
-  put(f.root, '_plan/autopilot/20261111-archived/receipts/' + 'a'.repeat(64) + '.json', { owner: 'orca/old-session' });
-  const rejected = run(f, 'claim', '--owner', 'orca/old-session');
+  put(f.root, '_plan/autopilot/20261111-archived/receipts/' + 'a'.repeat(64) + '.json', { owner: 'dsh/old-session' });
+  const rejected = run(f, 'claim', '--owner', 'dsh/old-session');
   assert.equal(rejected.status, 1); assert.match(rejected.stderr, /owner/);
   assert.equal(fs.existsSync(path.join(f.root, '_plan/autopilot', taskId, 'window.json')), false);
-  assert.equal(claim(f, 'orca/fresh-session').request.stage, 'P2');
+  assert.equal(claim(f, 'dsh/fresh-session').request.stage, 'P2');
 });
 
 
@@ -335,7 +313,7 @@ test('retry preserves failure history and rejects active windows, wrong receipts
   assert.equal(callback(f, 'fail', first, 'evidence.md', ['--handoff'], 2).duplicate, true);
   assert.deepEqual(state(f, 'stage.json'), ready);
   const next = claim(f, 'dsh/retry').request; assert.notEqual(next.dispatch_id, first.dispatch_id); assert.equal(next.stage, 'P2');
-  assert.match(next.prompt, /DSH\/Orca 原生任务清单/); assert.match(next.prompt, /PyCharm/);
+  assert.match(next.prompt, /DSH 原生任务清单/); assert.match(next.prompt, /PyCharm/);
   const current = state(f, 'window.json');
   callback(f, 'fail', first, 'evidence.md', ['--handoff'], 2);
   assert.deepEqual(state(f, 'window.json'), current); assert.equal(state(f, 'stage.json').state, 'running');
@@ -457,12 +435,12 @@ test('default P4 completion requires candidate attestation, then claim merges, a
   assert.equal(state(f, 'stage.json').acceptance.accepted_head, head);
   assert.equal(json(run(f, 'precheck')).actionable, true);
   assert.equal(adviceResult(f).decisions[0].action, 'finish');
-  const finished = claim(f, 'orca/closer');
+  const finished = claim(f, 'dsh/closer');
   assert.equal(finished.action, 'finished'); assert.equal(finished.task.status, 'completed');
   assert.equal(git(f.root, 'rev-parse', 'main'), head);
   assert.equal(git(f.root, 'branch', '--list', `task/${taskId}`), '');
   assert.ok(!fs.existsSync(f.taskRoot));
-  assert.equal(claim(f, 'orca/again').action, 'hold');
+  assert.equal(claim(f, 'dsh/again').action, 'hold');
 });
 
 test('runner resumes partial cleanup without the deleted task directory and retains claims until success', t => {
@@ -474,7 +452,7 @@ test('runner resumes partial cleanup without the deleted task directory and reta
   assert.equal(adviceResult(f).decisions[0].reason, 'cleanup_resume');
   assert.equal(JSON.parse(fs.readFileSync(path.join(f.root, `_plan/active/${taskId}.pointer`))).holds_claims, true);
   fs.unlinkSync(lock);
-  assert.equal(claim(f, 'orca/recover').action, 'finished');
+  assert.equal(claim(f, 'dsh/recover').action, 'finished');
   assert.ok(!fs.existsSync(path.join(f.root, `_plan/active/${taskId}.pointer`)));
 });
 
@@ -483,7 +461,7 @@ test('explicit finish disable and blocking human acceptance keep the task intact
   callback(f, 'complete', request, 'acceptance.md', ['--accepted-head', head, '--handoff']);
   config(f, { version: 1, execution: { enabled: true }, capabilities: { finish_task: { enabled: false } } });
   assert.equal(adviceResult(f).decisions[0].reason, 'finish_disabled');
-  assert.equal(claim(f, 'orca/closer').action, 'hold');
+  assert.equal(claim(f, 'dsh/closer').action, 'hold');
   config(f, { version: 1, execution: { enabled: true } });
   put(f.root, '_plan/prompts/acceptance.json', { version: 1, human_acceptance: { enabled: true, blocking: true } });
   assert.equal(adviceResult(f).decisions[0].reason, 'awaiting_human_acceptance');
@@ -498,7 +476,7 @@ test('integration moving after P4 hands off schedules a fresh P4 instead of aski
   const decision = adviceResult(f).decisions[0];
   assert.equal(decision.action, 'advance'); assert.equal(decision.reason, 'integration_advanced');
   assert.equal(decision.next_stage, 'P4'); assert.equal(decision.needs_human, false);
-  assert.equal(claim(f, 'orca/recombine').request.stage, 'P4');
+  assert.equal(claim(f, 'dsh/recombine').request.stage, 'P4');
   assert.ok(fs.existsSync(f.taskRoot));
 });
 

@@ -102,7 +102,7 @@ window.json 由 runner 在派发前预留；下例为只读判定所需的最小
 
 ## 执行平台契约
 
-内置 runner 提供 session 领取与 command 外部启动桥，并由共享 core 执行锁内重判。用法见 [执行与恢复](execution.md)；核心仅支持 DSH / session 与非 Orca 命令桥。runner 实现以下公共契约；接入方仍负责真实平台会话、模型确认及按 dispatch_id 查询：
+内置 runner 提供 session 领取与 command 外部启动桥，并由共享 core 执行锁内重判。用法见 [执行与恢复](execution.md)；核心仅支持 DSH / session 与直接 DSH 命令桥。runner 实现以下公共契约；接入方仍负责真实平台会话、模型确认及按 dispatch_id 查询：
 
 1. 验证实际会话/模型/调度能力及已有授权。已授权 worktree 任务包含本地自动收尾；扩展开关不授权派生代理、发消息或远程发布；平台不支持的动作报告不可用，不伪装已执行。
 2. 单控制者串行消费建议。在共同 Git 目录的 axns-devflow.lock 下重新读取任务、阶段、窗口、依赖、HEAD 与配置并判定，确认 dispatch_id 仍相同，再以排他创建 window.json 预留。单任务非 Git 项目由 runner 的 _plan/autopilot/.lock 提供同等互斥。需要多控制者时必须共用互斥和预算，不能各自按 slots 开窗。
@@ -165,7 +165,7 @@ recovery_required 不是用户介入请求。控制会话先检查失败证据�
 
 [项目执行中心](execution-center.md)只读取已登记事实。检查点不携带临时持权，自动缓存与防循环记录都不是业务验收依据。
 
-任务记录目录可选用 `execution-plan.json` 作为清单事实源，短工单文件仍保存具体输入、写入范围、完成条件和预算。清单项状态由 `plan` 只读视图根据当前窗口、真实回执、证据和依赖派生；`progress_percent` 只按已完成清单项数计算。窗口运行态记录 `unit_id` 与 `window_index`，回执记录相同字段，便于 Orca/DSH 将根会话、子代理、清单项和轮次关联起来。 清单存在时，`init`、`prepare`、`claim`、`yield` 还会拒绝未完成依赖，防止报表状态与真实执行顺序分离。
+任务记录目录可选用 `execution-plan.json` 作为清单事实源，短工单文件仍保存具体输入、写入范围、完成条件和预算。清单项状态由 `plan` 只读视图根据当前窗口、真实回执、证据和依赖派生；`progress_percent` 只按已完成清单项数计算。窗口运行态记录 `unit_id` 与 `window_index`，回执记录相同字段，便于将根会话、子代理、清单项和轮次关联起来。 清单存在时，`init`、`prepare`、`claim`、`yield` 还会拒绝未完成依赖，防止报表状态与真实执行顺序分离。
 
 清单不会改变单任务单写入者规则。新窗口必须沿用 task-id/worktree，使用新的 owner/dispatch/session 完成 takeover；计划或短工单摘要变化时先重新核实，不得用旧快照静默推进。清单项完成不等于阶段完成，只有阶段门禁通过才允许 `complete`。必需清单缺失或损坏时在 `decide` 中返回 `hold`（`execution_plan_missing` / `execution_plan_corrupt`）、只读恢复草案与 `dispatch_allowed: false`，但保留 `brief`、`progress`、`view` 及安全退出回调。交付层验收项、证据匹配、人工决定与展示视图共用同一事实源，进度百分比分母仅为当前范围内不重复的叶级验收项；清单或交付范围未知时显示「进度暂不可计算」而非 0% 或 100%。
 业务验收不能使用历史让渡回执补录；当前窗口、短单、接管会话、断言、环境、提交及证据文件摘要须可复核。暂停、交付依赖未完成或必需清单不可用时，调度返回等待且不分配新派发编号。安全失败交权独立保留。

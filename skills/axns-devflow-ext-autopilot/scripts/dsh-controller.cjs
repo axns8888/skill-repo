@@ -6,7 +6,7 @@ const core = require('./lib/core.cjs'), controller = require('./controller.cjs')
 function assertDirect(project) {
   const ctx = core.context(project), first = ctx.cfg.execution.command?.args?.[0];
   if (!first || fs.realpathSync(first) !== fs.realpathSync(path.resolve(__dirname, 'adapters/dsh-bridge.cjs')))
-    throw Error('dsh-controller 只接受直接DSH适配器；请先配置 adapters/dsh-bridge.cjs，避免误用 Orca');
+    throw Error('dsh-controller 只接受直接DSH适配器；请先配置 adapters/dsh-bridge.cjs');
 }
 function step(project, id, allowLaunch = true) { assertDirect(project); return controller.step(project, id, allowLaunch); }
 function run(opts, emit) { assertDirect(opts.project); return controller.run(opts, emit); }

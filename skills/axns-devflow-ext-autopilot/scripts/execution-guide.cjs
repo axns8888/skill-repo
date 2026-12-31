@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 'use strict';
-// Offline DSH/Orca comparison only; not a workflow-wide default or platform availability probe. Never launches agents.
+// Offline DSH execution reference only; not a platform availability probe. Never launches agents.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { createRequire } = require('node:module');
 const catalog = require('./lib/model-config.cjs'), scenes = require('./lib/dsh-scenes.cjs');
 function recommend(needs) {
-  if (needs.platform) return { mode: 'orca', reason: '需要 Orca 工作区、终端或平台管理能力。' };
-  if (needs.channels && needs.effort) return { mode: 'orca', reason: '当前 DSH 产品子级后端没有统一的逐任务推理强度参数；精确控制时优先现有 Orca 路径，并核实执行端实际支持值。' };
+  if (needs.platform) return { mode: 'dsh', reason: 'DSH 原生任务清单与控制台按 task-id 关联原计划；需要平台能力时先核实实际入口与授权。' };
+  if (needs.channels && needs.effort) return { mode: 'dsh', reason: '当前 DSH 产品子级后端没有统一的逐任务推理强度参数；精确控制须使用支持该参数的已验证适配，不得伪造生效。' };
   if (needs.channels) return { mode: 'dsh', reason: '可以采用 DSH 官方 Codex / Claude Code 后端；需要安装、验证渠道，并明确接受原生推理强度设置。' };
   return { mode: 'dsh', reason: 'DSH 原生模型路由和短任务协作已覆盖这些需求；自动根会话接续使用直接进程监督器。' };
 }
@@ -31,11 +31,10 @@ function report(opts) {
     root_route: compiled.models[compiled.catalog_default.tier], children: child,
     optional_backends: { codex: packageInfo(opts.dshBin, '@deepseek-ai/dsh-subagent-codex'),
       claude: packageInfo(opts.dshBin, '@deepseek-ai/dsh-subagent-claude-code') }, evidence,
-    project_examples: Object.fromEntries(['dsh', 'orca'].map(mode => [mode, { version: 1, model_config_file: file,
+    project_examples: { dsh: { version: 1, model_config_file: file,
       execution: { enabled: true, adapter: 'command', require_units: true, command: { file: process.execPath,
-        args: [path.resolve(__dirname, 'adapters/' + (mode === 'dsh' ? 'dsh' : 'orca') + '-bridge.cjs'),
-          ...(mode === 'orca' ? ['--binding', 'codex=Codex', '--binding', 'claude=Claude Code'] : []),
-          '--dsh-bin', opts.dshBin ?? '<本机DSH的lib/bin.js>'] } } }])) };
+        args: [path.resolve(__dirname, 'adapters/dsh-bridge.cjs'),
+          '--dsh-bin', opts.dshBin ?? '<本机DSH的lib/bin.js>'] } } } } };
 }
 function render(data) {
   const template = fs.readFileSync(path.resolve(__dirname, '../references/execution-guide.html'), 'utf8');

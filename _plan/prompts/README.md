@@ -8,7 +8,7 @@
 | [project.md](project.md) | 项目当前开发基线；初始化后按真实情况填写 |
 | [../project/](../project/README.md) | 项目维护的技能使用、工具协作和补充约定；不替代本基线 |
 | [acceptance.json](acceptance.json) | 独立人工验收开关，默认关闭；语义见 [配置说明](../guides/acceptance.md) |
-| [执行接入](../guides/execution-setup.md) | 能力分工、默认关闭的 session/Orca 示例、结果收取及替代路径；DSH 可选 |
+| [执行接入](../guides/execution-setup.md) | 能力分工、默认关闭的 session 示例、结果收取及替代路径；DSH 可选 |
 | [task-types.json](task-types.json) | 新任务命名的类型表；复用项目已有编码，默认 A 新增、M 修改、F 修复、R 复核，避免按模块增码 |
 | [window/P0-open.md](window/P0-open.md) | 窗口协议入口；P1 登记、P2 执行、P3 复核、P4 验收、P5 升级 |
 | [stages.md](stages.md) | 使用 $axns-devflow 的可复制阶段指令 |

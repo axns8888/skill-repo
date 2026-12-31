@@ -1,5 +1,4 @@
 'use strict';
-process.env.AXNS_ORCA_BRIDGE_OPT_IN = '1';
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const { spawnSync, spawn } = require('node:child_process');
@@ -13,7 +12,7 @@ const put = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true
 const id = '20261120-dsh-chain';
 function fixture(t, mode = 'normal', team = { enabled: false }) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-chain-quote' space-")), root = path.join(temp, 'project');
-  const state = path.join(temp, 'platform.json'), mock = path.join(temp, 'orca.cjs'), fake = path.join(temp, 'dsh.cjs');
+  const state = path.join(temp, 'platform.json'), mock = path.join(temp, 'platform.cjs'), fake = path.join(temp, 'dsh.cjs');
   put(state, { cwd: root, launches: 0, mode });
   put(path.join(temp, 'node_modules/yaml/index.js'), 'exports.parse=JSON.parse;');
   put(mock, `const fs=require('fs'),cp=require('child_process'),args=process.argv.slice(3),file=process.argv[2],s=JSON.parse(fs.readFileSync(file,'utf8'));
@@ -100,10 +99,9 @@ async function runChain(f) {
   return events;
 }
 
-test('direct DSH starts two isolated root processes and hands off without any Orca calls', async t => {
+test('direct DSH starts two isolated root processes and hands off', async t => {
   const f = fixture(t); const events = await runChain(f);
   assert.equal(get(f.state).launches, 2);
-  assert.equal(fs.existsSync(path.join(f.runtimeDir, 'orca')), false);
   const receipts = fs.readdirSync(path.join(f.runtimeDir, 'receipts')).map(n => get(path.join(f.runtimeDir, 'receipts', n)));
   assert.deepEqual(receipts.map(r => r.outcome).sort(), ['complete', 'yield']);
   assert.notEqual(receipts[0].session_id, receipts[1].session_id);
@@ -129,27 +127,12 @@ test('direct DSH cannot release ownership after a process exits without a quiesc
   const f = fixture(t, 'no-final'); controller.step(f.root, id);
   const w = get(f.windowFile); await stopped(f, w.dispatch_id);
   assert.equal(controller.step(f.root, id).result.reason, 'worker_stopped_without_result');
-  const orca = require(path.resolve(__dirname, '../skills/axns-devflow-ext-orca-bridge/scripts/adapters/orca-bridge.cjs'));
-  const opts = native.options(f.config.execution.command.args.slice(1));
-  let refusal;
-  try { refusal = orca.handle({ version: 1, operation: 'start', request: w.request }, { dshBin: opts.dshBin }); }
-  catch (error) { refusal = { state: 'unknown', reason: error.message }; }
-  assert.equal(refusal.state, 'unknown');
-  assert.match(refusal.reason, /禁止跨平台|控制锁|本地控制进程/);
-  assert.equal(fs.existsSync(path.join(f.runtimeDir, 'orca', w.dispatch_id + '.json')), false);
   assert.equal(get(f.windowFile).dispatch_id, w.dispatch_id);
   assert.equal(get(f.state).launches, 1);
 });
 test('direct DSH refuses a non-DSH root route and validates explicit entry arguments', () => {
   assert.equal(native.unsupported({ route: { executor: 'codex' } }, { dshBin: __filename }), 'direct_dsh_requires_dsh_root_route');
   assert.throws(() => native.options(['--dsh-bin', __filename, '--dsh-profile', '../bad']), /profile/);
-});
-
-test('the pure DSH controller refuses a project still configured to invoke Orca', t => {
-  const f = fixture(t); f.config.execution.command.args[0] = path.resolve(__dirname, '../skills/axns-devflow-ext-orca-bridge/scripts/adapters/orca-bridge.cjs');
-  put(path.join(f.root, '_plan/prompts/autopilot.json'), f.config);
-  assert.throws(() => legacyDirect.assertDirect(f.root), /避免误用 Orca/);
-  assert.equal(get(f.state).launches, 0);
 });
 
 

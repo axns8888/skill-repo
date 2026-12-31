@@ -10,11 +10,10 @@ function snapshot(ctx, d, decision) {
   const file = runtime.file(ctx, id, 'loop-guard.json');
   const facts = [];
   if (/^[a-f0-9]{64}$/.test(dispatch)) {
-    for (const platform of ['dsh', 'orca']) {
-      const journal = runtime.read(runtime.file(ctx, id, `${platform}/${dispatch}.json`));
-      if (!journal) continue;
-      const processInfo = runtime.read(runtime.file(ctx, id, `${platform}/${dispatch}.dsh/process.json`));
-      facts.push([platform, journal.request_sha256, journal.session_id, processInfo]);
+    const journal = runtime.read(runtime.file(ctx, id, `dsh/${dispatch}.json`));
+    if (journal) {
+      const processInfo = runtime.read(runtime.file(ctx, id, `dsh/${dispatch}.dsh/process.json`));
+      facts.push(['dsh', journal.request_sha256, journal.session_id, processInfo]);
     }
   }
   const version = digest([id, decision.action, decision.reason, decision.progress?.source_version,

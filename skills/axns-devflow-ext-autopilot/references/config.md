@@ -6,7 +6,7 @@
 
 ## 按能力选择执行示例
 
-宿主初始化分发默认关闭的 session/Orca 配置示例及 [接入说明](../../axns-devflow/references/execution-setup.md)。示例只含现有 Schema 字段；协调者、新会话提供者、控制器与结果收取责任写入项目协作表，不往本 JSON 增加未知字段。DSH 非必选；Orca 模板不默认附加 DSH 入口，也不覆盖已有模型/渠道。使用前合并到 AGENTS.md 实际引用并核实运行条件。
+宿主初始化分发默认关闭的 session/command 配置示例及 [接入说明](../../axns-devflow/references/execution-setup.md)。示例只含现有 Schema 字段；协调者、新会话提供者、控制器与结果收取责任写入项目协作表，不往本 JSON 增加未知字段。DSH 非必选；示例不覆盖已有模型/渠道。使用前合并到 AGENTS.md 实际引用并核实运行条件。
 
 项目级多层排列索引使用独立的 `_plan/project-tree.json`，不要写入严格校验的执行配置。格式见[项目执行中心](execution-center.md)。
 
@@ -113,7 +113,7 @@
 人工验收不属于 autopilot 能力配置。唯一入口是主检出目录 `_plan/prompts/acceptance.json`：默认 `{ "version": 1, "human_acceptance": { "enabled": false, "blocking": false } }`。开启且非阻塞时不等待用户确认；blocking 为 true 只阻塞当前任务。阶段上限和 finish_task.enabled 仍分别控制是否建议执行 P4、机械结案，不被人工开关改变。
 
 
-DSH 原生子智能体可选择 `team: {"enabled": true, "mode": "subagent"}`，省略 mode 的旧配置仍使用实验性 Team；显式 mode=team 同义。subagent 模式不支持 max_members；该字段只用于实验性 Team。模式写入不可变请求并核对 effective_team，新增模式声明参数为 claim --team-mode。原生调度无需 Orca，详见 [DSH 原生调度](dsh-native.md)。
+DSH 原生子智能体可选择 `team: {"enabled": true, "mode": "subagent"}`，省略 mode 的旧配置仍使用实验性 Team；显式 mode=team 同义。subagent 模式不支持 max_members；该字段只用于实验性 Team。模式写入不可变请求并核对 effective_team，新增模式声明参数为 claim --team-mode。详见 [DSH 原生调度](dsh-native.md)。
 
 
 ## 纯 DSH 直接执行与成员场景

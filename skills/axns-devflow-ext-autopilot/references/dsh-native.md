@@ -8,7 +8,7 @@
 
 `team.enabled=false` 明确关闭委派；`team.enabled=true` 且省略 mode 保持既有实验性 Team 行为，mode=team 为其显式写法。配置整项覆盖，新派发保存不可变快照。文件中的模型选择不切换已经运行的主会话；当前工具未启用时，先用 DSH 自己的配置/新会话加载能力，不假装仅编辑文件即可改变已有会话。可用 `models:preview -- --preset dsh_native --scenario implementation` 检查路由。
 
-本机已核对 DSH 0.2.2-rc.1：普通原生 `subagent` 每次启动独立 activation，spawn 使用空对话；`send_message` 可引导活跃成员或恢复旧成员；`list_agents` 支持 children/descendants；`interrupt_agent` 只确认接受中断。实验性 Team 使用 spawn_teammate、共享任务板及另一组工具，不与普通 subagent 混用。新主进程可由 DSH 自身 CLI/headless 入口启动，亦可使用随附 dsh-session.cjs；不要求 Orca 工作区/终端登记。
+本机已核对 DSH 0.2.2-rc.1：普通原生 `subagent` 每次启动独立 activation，spawn 使用空对话；`send_message` 可引导活跃成员或恢复旧成员；`list_agents` 支持 children/descendants；`interrupt_agent` 只确认接受中断。实验性 Team 使用 spawn_teammate、共享任务板及另一组工具，不与普通 subagent 混用。新主进程可由 DSH 自身 CLI/headless 入口启动，亦可使用随附 dsh-session.cjs。
 
 ## 配置页中的 Team 与原生 worktree
 
@@ -69,9 +69,9 @@ source 允许 platform_current_context、request_estimate、local_estimate、unk
 }
 ```
 
-以上字段合并到项目现有 autopilot 配置，沿用任务/工单；不要复制成本项目以外的新计划。若此前 command 指向 Orca 桥，切换到 session 后不再运行该桥。仅修改模型预设不改变 execution.adapter，不会迁移现有持权执行者。未启用 autopilot 的普通任务可直接遵守宿主原生协作与手动交接规则，不为使用 DSH 子智能体强制启用扩展。
+以上字段合并到项目现有 autopilot 配置，沿用任务/工单；不要复制成本项目以外的新计划。仅修改模型预设不改变 execution.adapter，不会迁移现有持权执行者。未启用 autopilot 的普通任务可直接遵守宿主原生协作与手动交接规则，不为使用 DSH 子智能体强制启用扩展。
 
-DSH 主执行者沿用 runner 的 session 接入（execution.adapter=session）；主会话用实际身份 claim/takeover，只有主执行者持 runner 执行权并提交阶段/短工单回调。成员只在分配范围工作，不能共享领取令牌、重复领取原任务或替父级提交 yield/complete。原生工具本身负责成员会话，不需要为每个成员再登记 Orca 窗口。
+DSH 主执行者沿用 runner 的 session 接入（execution.adapter=session）；主会话用实际身份 claim/takeover，只有主执行者持 runner 执行权并提交阶段/短工单回调。成员只在分配范围工作，不能共享领取令牌、重复领取原任务或替父级提交 yield/complete。原生工具本身负责成员会话。
 
 结束一个成员任务不等于整个阶段完成。准备转移主执行权时，保存有效证据与未完成清单，列出后代及目录诊断，停止/等待仍运行的成员和后台工具并再次核实。该版本 interrupt_agent 不等待停稳，也不停止目标后代；send_message 返回接受消息不等于已执行。列表省略一次性外部子级，不能仅凭空列表认定全部停止。无法确认时保留持权和阻断证据，不抢占、不重复派发。
 

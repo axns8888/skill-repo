@@ -334,5 +334,5 @@ async function start(opts) {
   origin = 'http://127.0.0.1:' + server.address().port;
   return { server, origin, token, file };
 }
-if (require.main === module) { const opts = options(process.argv.slice(2)); start(opts).then(({ origin, token, file }) => console.log(JSON.stringify({ page: origin, origin, ...(opts.headless ? { token } : {}), file, execution: 'Orca由项目单独配置；编辑器不启动任务', stop: 'Ctrl+C' }, null, 2))).catch(error => { console.error(error.message); process.exitCode = 1; }); }
+if (require.main === module) { const opts = options(process.argv.slice(2)); start(opts).then(({ origin, token, file }) => console.log(JSON.stringify({ page: origin, origin, ...(opts.headless ? { token } : {}), file, execution: '执行由项目单独配置；编辑器不启动任务', stop: 'Ctrl+C' }, null, 2))).catch(error => { console.error(error.message); process.exitCode = 1; }); }
 module.exports = { options, start, save, load, autopilotStatus, saveProjectSettings, saveWorkspace };

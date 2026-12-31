@@ -1,5 +1,5 @@
 'use strict';
-// One-shot DSH sessions hosted directly or by Orca command terminals. A journaled start is never repeated.
+// One-shot DSH sessions hosted directly. A journaled start is never repeated.
 const fs = require('node:fs'), path = require('node:path');
 const os = require('node:os');
 const { createHash } = require('node:crypto');
@@ -7,20 +7,16 @@ const core = require('./core.cjs'), runtime = require('./runtime.cjs');
 const dsh = require('../dsh-session.cjs');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 function journalFile(ctx, id, dispatch) {
-  const files = ['dsh', 'orca'].map(platform => core.safe(ctx.root, '_plan/autopilot/' + id + '/' + platform + '/' + dispatch + '.json'));
-  const found = files.filter(file => fs.existsSync(file));
-  if (found.length > 1) throw Error('同一派发存在多个执行平台记录，保留持权并停止自动推进');
-  return found[0] ?? files[0];
+  return core.safe(ctx.root, '_plan/autopilot/' + id + '/dsh/' + dispatch + '.json');
 }
-function paths(ctx, request, platform = 'orca') {
-  if (!['dsh', 'orca'].includes(platform)) throw Error('无效DSH承载平台');
-  const base = core.safe(ctx.root, '_plan/autopilot/' + request.task_id + '/' + platform);
+function paths(ctx, request) {
+  const base = core.safe(ctx.root, '_plan/autopilot/' + request.task_id + '/dsh');
   const directory = core.safe(base, request.dispatch_id + '.dsh');
   return { directory, manifest: core.safe(directory, 'manifest.json'), process: core.safe(directory, 'process.json') };
 }
 function prepare(ctx, request, opts, requestFile, journal) {
   if (!opts.dshBin) throw Error('需要 --dsh-bin 指定本机DSH入口');
-  const files = paths(ctx, request, opts.platform ?? 'orca'); fs.mkdirSync(files.directory, { recursive: true });
+  const files = paths(ctx, request); fs.mkdirSync(files.directory, { recursive: true });
   const launch = { project: request.cwd, 'dsh-bin': fs.realpathSync(opts.dshBin), profile: opts.dshProfile ?? 'headless' };
   const rows = dsh.dump(launch), telemetry = { dshBin: launch['dsh-bin'], directory: path.join(files.directory, 'context'),
     canDelegate: !!request.team?.enabled, canStartNewSession: true, rootProcessFile: files.process };

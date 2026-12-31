@@ -11,14 +11,10 @@ const { acquire } = require('./lib/process-lock.cjs');
 function configuration(ctx) {
   runtime.writable(ctx);
   const execution = ctx.cfg.execution;
-  const bridges = ['dsh-bridge.cjs'].map(name => path.resolve(__dirname, 'adapters', name));
-  if (process.env.AXNS_ORCA_BRIDGE_OPT_IN === '1') {
-    const orca = path.resolve(__dirname, '../../axns-devflow-ext-orca-bridge/scripts/adapters/orca-bridge.cjs');
-    if (require('node:fs').existsSync(orca)) bridges.push(orca);
-  }
+  const bridges = [path.resolve(__dirname, 'adapters/dsh-bridge.cjs')];
   if (execution.adapter !== 'command' || !execution.require_units ||
       !execution.command?.args.length || !bridges.some(bridge => fs.realpathSync(execution.command.args[0]) === fs.realpathSync(bridge)))
-    throw Error('控制器需要 execution.adapter=command、require_units=true 及随附 dsh-bridge.cjs；Orca 需单独启用附加项');
+    throw Error('控制器需要 execution.adapter=command、require_units=true 及随附 dsh-bridge.cjs');
 }
 function compact(value) {
   return { action: value.action, ...(value.reason ? { reason: value.reason } : {}),

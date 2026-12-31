@@ -523,7 +523,7 @@ function updateProjectFields() {
 }
 const isLegacyPreset = id => id==='dsh_native'||id==='dsh_team';
 function presetDisplayName(id,preset){
-  const old={mixed:['混合智能体团队','按场景混用模型'],project_balanced:['dsh&Orca','按任务角色分配模型']};
+  const old={mixed:['混合智能体团队','按场景混用模型'],project_balanced:['按任务角色分配模型']};
   return old[id]?.includes(preset.label)?({mixed:'按场景使用模型',project_balanced:'按任务使用模型'}[id]):preset.label;
 }
 function routeSummary(preset){

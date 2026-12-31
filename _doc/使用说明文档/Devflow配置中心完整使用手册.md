@@ -176,6 +176,6 @@ Team 属于 DSH 根会话能力。采用当前工作流时，通过每台机器�
 
 ## 附录：历史迁移与客户端接入
 
-历史 `dsh_native` / `dsh_team` 协作方案及 `dsh.child_preset` 可在旧表中继续存在。常规页面已没有「自动执行入口 / 命令桥」表单、「DSH 协作」页签或旧方案选择入口；如果当前仍用历史方案，页面保留值并提示迁移。历史 Orca 适配只在迁移检查时辨认，不是本工作流的推荐路径。迁移需要保全原配置及任务证据、检查引用和工作流差异、备份、评审变更草案并单独确认。模板更新只处理所选模型表差异，不能代替完整迁移。详见 [axns-devflow-migrate 迁移手册](../../skills/axns-devflow-migrate/references/migration-playbook.md)。
+历史 `dsh_native` / `dsh_team` 协作方案及 `dsh.child_preset` 可在旧表中继续存在。常规页面已没有「自动执行入口 / 命令桥」表单、「DSH 协作」页签或旧方案选择入口；如果当前仍用历史方案，页面保留值并提示迁移。历史执行适配不再使用。迁移需要保全原配置及任务证据、检查引用和工作流差异、备份、评审变更草案并单独确认。模板更新只处理所选模型表差异，不能代替完整迁移。详见 [axns-devflow-migrate 迁移手册](../../skills/axns-devflow-migrate/references/migration-playbook.md)。
 
 客户端开发者需要核对配置契约、接入边界和客户端实现时参阅 [Devflow配置中心客户端开发接入说明.md](./Devflow配置中心客户端开发接入说明.md)。现行行为可对照 [页面与配置保存测试](../../tests/model-page.test.cjs) 和 [模板测试](../../tests/model-template.test.cjs)。

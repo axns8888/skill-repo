@@ -37,8 +37,7 @@ const checks = computed(() => {
     ['自驱调度',a.declared?'项目已声明':'尚未声明','SetUp'],
     ['配置校验',a.configValid?'已通过':a.configPath?'需检查':'未登记','CircleCheck'],
     ['自动派发',a.executionEnabled?'已开启':'已关闭或不可用','Position'],
-    ['浏览器执行',browser.value?.mode==='workflow'?'固定工作流 · '+(browser.value.workflow||'待填写'):browser.value?.mode==='subagent'?'指定子智能体':'当前会话','Monitor'],
-    ['Orca 桥接',a.orcaAddonEnabled?'已显式开启，需附加项':'默认禁用','Link']
+    ['浏览器执行',browser.value?.mode==='workflow'?'固定工作流 · '+(browser.value.workflow||'待填写'):browser.value?.mode==='subagent'?'指定子智能体':'当前会话','Monitor']
   ];
 });
 async function copy(text: string) {try {await navigator.clipboard.writeText(text); ElMessage.success('路径已复制');}catch {ElMessage.warning('无法写入剪贴板，请选中路径手动复制');}}

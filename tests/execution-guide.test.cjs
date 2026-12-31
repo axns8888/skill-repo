@@ -4,8 +4,8 @@ const guide = require('../skills/axns-devflow-ext-autopilot/scripts/execution-gu
 test('architecture advice explains native effort and platform tradeoffs', () => {
   assert.equal(guide.recommend({ platform: false, channels: false, effort: true }).mode, 'dsh');
   assert.equal(guide.recommend({ platform: false, channels: true, effort: false }).mode, 'dsh');
-  assert.equal(guide.recommend({ platform: false, channels: true, effort: true }).mode, 'orca');
-  assert.equal(guide.recommend({ platform: true }).mode, 'orca');
+  assert.equal(guide.recommend({ platform: false, channels: true, effort: true }) .mode, 'dsh');
+  assert.equal(guide.recommend({ platform: true }) .mode, 'dsh');
 });
 test('offline report safely embeds configuration and uses the production decision function', () => {
   const data = { dangerous: '</script><script>injected()</script>', generated_at: new Date().toISOString() };

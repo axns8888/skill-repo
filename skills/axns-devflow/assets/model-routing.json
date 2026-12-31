@@ -277,7 +277,7 @@
     },
     "dsh_team": {
       "label": "DSH 团队执行",
-      "description": "DSH 开启原生团队，最多3人（含leader）。可用于独立入口或自动桥；不新增委派授权。",
+      "description": "DSH 开启原生团队，最多3人（含leader）。可用于独立入口；不新增委派授权。",
       "default": {
         "tier": "deepseek_main",
         "team": {

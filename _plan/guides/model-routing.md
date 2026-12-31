@@ -1,6 +1,6 @@
 # 项目模型配置
 
-Devflow 保留 Orca 作为主要执行承载层。模型表决定场景使用的渠道、模型及推理强度；项目执行配置决定通过 Orca 或可选直接 DSH 入口启动。编辑模型表不自动开启执行。
+模型表决定场景使用的渠道、模型及推理强度；项目执行配置决定直接 DSH 入口启动。编辑模型表不自动开启执行。
 
 ## 配置页面
 
@@ -72,6 +72,6 @@ node <axns-devflow>/scripts/project-models.cjs init --project-root <项目> --fr
 
 Autopilot 已启用时，显式 model_config_file 优先；没有显式引用且没有旧式内联 models/tiers 时自动使用唯一的项目模型表。旧式内联配置继续沿用，须显式迁移，不混合来源。创建模型表不会修改扩展启用项或开启自动执行。
 
-按项目所选路径使用通用 scripts/controller.cjs；选择 Orca 时配置 scripts/adapters/orca-bridge.cjs。Codex、Claude Code 使用结构化会话，DSH 由 Orca 命令终端承载独立进程；选择 DeepSeek 场景不切换整个项目执行层。直接 DSH 保留可选，同一任务只有一条持权派发链。
+按项目所选路径使用通用 scripts/controller.cjs；Codex、Claude Code 使用结构化会话，DSH 直接承载独立进程；选择 DeepSeek 场景不切换整个项目执行层。同一任务只有一条持权派发链。
 
 页面保存校验活动预设、模型状态和团队路由，与命令行共用文件锁，并检查修订值。其他窗口改过文件时拒绝覆盖，可导出草稿再重新加载。保存只影响后续派发；已领取任务的不可变快照保留。

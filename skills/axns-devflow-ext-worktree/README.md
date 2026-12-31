@@ -75,11 +75,11 @@ node "<扩展技能目录>/scripts/worktree.cjs" doctor --project "<项目目录
 
 登记清单、完整命令、范围语法、组合验收和恢复方式见 [协议](references/protocol.md)。范围和共享持权检查已经实现，不是仅告警模式。脚本不安装 hook 或替代项目检查；AI 运行真实验证后通过 commit / finish 自动收尾。中断后用相同 task-id 和 accepted-head 重试 finish；已完成任务幂等返回，不重复删除。跨窗口协调仅覆盖同一台机器、同一 Git 仓库的 worktree，独立 clone 或其他成员机器需要另行协调。
 
-`doctor` 展示 Git 实际清单、锁原因、prunable 登记、任务身份/元数据异常，以及协调锁的进程信息。它不取锁、不改登记，输出不是事务快照；诊断结果不能替代执行前 `check`。新 worktree 的依赖安装、环境准备和缓存清理由项目基线约定。设计来源和适用边界见 [Orca 对照记录](references/orca-comparison.md)。
+`doctor` 展示 Git 实际清单、锁原因、prunable 登记、任务身份/元数据异常，以及协调锁的进程信息。它不取锁、不改登记，输出不是事务快照；诊断结果不能替代执行前 `check`。新 worktree 的依赖安装、环境准备和缓存清理由项目基线约定。
 
 ## 编程器与 IDE 协作
 
-DSH/Orca 的原生自动化和清单继续使用；启用本扩展后由本扩展统一登记工作区及共享修改权，Orca 和 PyCharm 打开已登记目录。平台自身的 worktree 创建功能不同时为同一任务再建工作区。跨平台执行权交接与清单分工见 [工具协作](../axns-devflow/references/tool-integration.md)。
+DSH 的原生自动化和清单继续使用；启用本扩展后由本扩展统一登记工作区及共享修改权，DSH 和 PyCharm 打开已登记目录。平台自身的 worktree 创建功能不同时为同一任务再建工作区。跨平台执行权交接与清单分工见 [工具协作](../axns-devflow/references/tool-integration.md)。
 
 默认自动收尾仅覆盖本任务的本地资源。已显式关闭的 autopilot 能力继续生效；要启用跨会话闭环，配置 `advance.max_stage: P4`、`finish_task.enabled: true` 和 `execution.enabled: true`。P4 窗口回调交接后，下一轮主目录的 claim/tick 执行收尾。
 

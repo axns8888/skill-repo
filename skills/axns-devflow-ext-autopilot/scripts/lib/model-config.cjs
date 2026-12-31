@@ -143,8 +143,7 @@ function children(doc) {
 }
 
 function paths(model, team) {
-  return { orca_structured: ['codex', 'claude'].includes(model.executor) && !team,
-    dsh_standalone: model.executor === 'dsh', dsh_direct: model.executor === 'dsh', dsh_automatic_handoff: model.executor === 'dsh', dsh_entry_required: model.executor === 'dsh' };
+  return { dsh_standalone: model.executor === 'dsh', dsh_direct: model.executor === 'dsh', dsh_automatic_handoff: model.executor === 'dsh', dsh_entry_required: model.executor === 'dsh' };
 }
 function preview(doc, presetId, scenario) {
   const compiled = compile(doc, presetId);

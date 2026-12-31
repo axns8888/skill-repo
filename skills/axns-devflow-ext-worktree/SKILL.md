@@ -38,4 +38,4 @@ worktree 按**独立开发任务**创建，不按会话、阶段或 Todo 条目�
 - 清理前保留并合入任务证据；finish 自动快进合入最终候选，先写可恢复归档，再删除本任务干净 worktree 和精确匹配的已合入本地分支；完成后释放持权。不强制移除 dirty worktree。异常时保留现场和持权，不自动抢锁、prune、放宽 scope 或擅自改集成分支；Git 自身的 worktree 锁与本扩展协调锁分别核实。
 - 冲突、验证失败、依赖等待、基线前移和清理失败先自行排查、修复并复验；次数或超时只是诊断信号，不自动要求用户介入。只有无法安全恢复、缺少必要权限/秘密，或存在需要用户选择的重大方案分歧时才按 P5 升级；保留证据，暂停受影响任务，其他独立任务继续。
 
-使用 DSH/Orca 与 PyCharm 时，平台和 IDE 打开已登记的同一任务目录，不为同一任务再创建嵌套 worktree；原生任务清单通过 task-id 关联项目计划。未启用本扩展时沿用平台原生工作区。详见宿主 [工具协作](../axns-devflow/references/tool-integration.md)。
+使用 DSH 与 PyCharm 时，平台和 IDE 打开已登记的同一任务目录，不为同一任务再创建嵌套 worktree；原生任务清单通过 task-id 关联项目计划。未启用本扩展时沿用平台原生工作区。详见宿主 [工具协作](../axns-devflow/references/tool-integration.md)。

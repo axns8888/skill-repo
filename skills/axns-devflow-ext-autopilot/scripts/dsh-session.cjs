@@ -177,7 +177,7 @@ function dump(opts, patchFile) {
 }
 function nativeInstructions() {
   return [
-    '使用DSH原生subagent及控制工具调配已授权的独立短任务，无需额外Orca步骤。',
+    '使用DSH原生subagent及控制工具调配已授权的独立短任务。',
     '先读取原生上下文调度协议：' + path.resolve(__dirname, '../references/dsh-native.md'),
     '自动上下文观测由devflow_context工具提供；在计划大动作前提供下一输入/输出成本和实际执行状态。工具建议不代替停稳与接管证据。',
     '在新目标、大量读取、压缩提示和阶段边界，根据各会话当前上下文总量、下一动作成本及执行状态判断继续、fresh子会话或主会话交接；累计tok不代表当前上下文。未知数标未知。',

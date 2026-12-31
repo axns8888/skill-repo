@@ -142,7 +142,7 @@ test('file and CLI select native DSH mode and preserve original bytes on an unsu
   assert.equal(fs.readFileSync(f.file, 'utf8'), source); assert.equal(fs.existsSync(f.file + '.lock'), false);
   assert.throws(() => cli.options(['assign', '--scenario', 'implementation', '--model', 'deepseek_main', '--team-mode', 'subagent']), /--team on/);
 });
-test('a pure DSH session claims native mode without an Orca bridge and refuses an unconfirmed mode', t => {
+test('a native DSH session claims subagent mode and refuses an unconfirmed mode', t => {
   const f = fixture(t), personal = JSON.parse(fs.readFileSync(f.file, 'utf8'));
   personal.active_preset = 'dsh_team'; personal.presets.dsh_team.default.team = { enabled: true, mode: 'subagent' };
   fs.writeFileSync(f.file, JSON.stringify(personal));
@@ -158,7 +158,6 @@ test('a pure DSH session claims native mode without an Orca bridge and refuses a
   const value = JSON.parse(right.stdout); assert.equal(value.action, 'claimed');
   assert.deepEqual(value.request.team, { enabled: true, mode: 'subagent' });
   assert.equal(core.context(f.root).cfg.execution.adapter, 'session');
-  assert.equal(fs.existsSync(path.join(f.root, '_plan/autopilot', id, 'orca')), false);
 });
 test('the project reads a shared external file and detects edits made after observation', t => {
   const f = fixture(t), ctx = core.context(f.root);

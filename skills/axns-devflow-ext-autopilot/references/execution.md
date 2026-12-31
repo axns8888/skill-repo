@@ -24,7 +24,6 @@
 | retry | --id --owner（控制者）--dispatch（当前失败回执）--evidence（处理与授权依据）；无窗口、未超预算时恢复同一阶段 ready，保留回执与次数 |
 | finish | 可指定 --id；主目录控制者在共享锁内复查真实验收，调用 worktree finish 自动合入、归档、删除；claim/tick 也优先执行此动作 |
 | precheck | 只读，检查是否有可推进阶段或可收尾任务；不检查执行桥连通性 |
-| automation | 默认拒绝 Orca 路线；仅显式启用 `axns-devflow-ext-orca-bridge` 附加项、传 `--allow-orca` 且设置 `AXNS_ORCA_BRIDGE_OPT_IN=1` 时生成禁用状态安装计划 |
 
 退出码 0 表示命令正常完成，仍须检查 action（hold 不代表已执行）；1 表示读取、配置、身份或操作错误；2 表示阻断/需处理，也可能已持久化 fail 或 interrupt 的失败事实；3 仅用于 precheck 无可推进任务。不要把所有非零退出码理解为完全未写入。
 

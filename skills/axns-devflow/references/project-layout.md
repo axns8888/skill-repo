@@ -86,4 +86,4 @@ node "<技能目录>/scripts/init-workflow.cjs" --project-root "<项目路径>" 
 
 人工验收策略独立保存在 `_plan/prompts/acceptance.json`，初始化默认关闭；开启且非阻塞时继续自动交付，只在显式阻塞模式等待当前任务的确认。详见 [人工验收配置](acceptance.md)。
 
-DSH / Orca 原生清单与自动化、PyCharm 及跨平台交接的约定见 [工具协作](tool-integration.md)，初始化会复制到 `_plan/guides/tool-integration.md`。已有项目仍仅补缺失文件，现有项目基线需按实际采用情况增量补充。
+DSH 原生清单与自动化、PyCharm 及跨平台交接的约定见 [工具协作](tool-integration.md)，初始化会复制到 `_plan/guides/tool-integration.md`。已有项目仍仅补缺失文件，现有项目基线需按实际采用情况增量补充。

@@ -22,8 +22,7 @@ const groups = [
 ];
 const capabilities = [
   { key: 'autopilotEnabled', title: '自驱调度（Autopilot）', hint: '巡检已登记的任务，提供阶段推进建议。', confirm: '允许项目使用任务巡检与阶段推进建议？自动派发需单独开启。' },
-  { key: 'executionEnabled', title: '自动派发', hint: '开启自驱调度后，平台可在唤醒时派发已登记的任务。', confirm: '启用后，平台唤醒时可以自动派发已登记的任务。确认授权？' },
-  { key: 'orcaAddonEnabled', title: '桥接附加项（Orca）', hint: '仅记录授权，不启动桥接。核心流程默认禁止此路线。', confirm: '请确认已单独启用 axns-devflow-ext-orca-bridge 并设置 AXNS_ORCA_BRIDGE_OPT_IN=1。此处仅记录授权，不启动桥接。' }
+  { key: 'executionEnabled', title: '自动派发', hint: '开启自驱调度后，平台可在唤醒时派发已登记的任务。', confirm: '启用后，平台唤醒时可以自动派发已登记的任务。确认授权？' }
 ];
 const s = ref({});
 const baseline = ref({});
@@ -36,7 +35,6 @@ function sync() {
     worktreeEnabled: !!a.worktreeEnabled,
     autopilotEnabled: !!a.declared,
     executionEnabled: !!a.executionEnabled,
-    orcaAddonEnabled: !!a.orcaAddonEnabled,
     integrationBranch: a.integrationBranch || 'main',
     modelRouting: association ? 'project' : 'session',
     browserMode: browser.mode || 'direct',
@@ -136,7 +134,6 @@ useLocalDraft(changed, { name: '开发配置', save: () => { if (!props.busy) re
           </div>
           <small>{{ item.hint }}</small>
         </div>
-        <details><summary>桥接启用条件</summary><small>单独加载 axns-devflow-ext-orca-bridge，并设置 AXNS_ORCA_BRIDGE_OPT_IN=1。</small></details>
       </aside>
     </div>
     <div v-if="s.modelRouting === 'project'" ref="picker" class="picker">
@@ -170,7 +167,6 @@ useLocalDraft(changed, { name: '开发配置', save: () => { if (!props.busy) re
 .capability { padding: 14px 0; }
 .capability + .capability { border-top: 1px solid var(--df-line); }
 .cap-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.capabilities summary { cursor: pointer; font-size: 13px; color: var(--df-accent); }
 @container (max-width: 970px) {
   .project-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }

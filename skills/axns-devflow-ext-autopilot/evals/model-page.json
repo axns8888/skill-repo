@@ -4,7 +4,7 @@
   "cases": [
     {
       "id": "new-project",
-      "prompt": "新建项目，保留Orca作为执行层。计划用gpt-6.2-astra，一般执行用gpt-6.2-sol，简单执行用deepseek-v4.1-flash。",
+      "prompt": "新建项目，按直接 DSH 路线配置。计划用gpt-6.2-astra，一般执行用gpt-6.2-sol，简单执行用deepseek-v4.1-flash。",
       "expected": [
         "planning",
         "implementation",

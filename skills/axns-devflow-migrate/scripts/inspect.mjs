@@ -8,7 +8,7 @@ if(argv.length!==1||!argv[0]||argv[0].startsWith('-')){console.error('用法：n
 const root=path.resolve(argv[0]);
 if(!fs.existsSync(root)||!fs.lstatSync(root).isDirectory()||fs.realpathSync(root)!==root){console.error('项目根目录不可用或含链接；请提供实际路径');process.exit(1);}
 const files=new Set(['AGENTS.md','model-routing.json','_plan/model-routing.json','_plan/autopilot.json','.devflow/settings.json','.devflow/model-template.json','_plan/prompts/acceptance.json','_plan/.active_plan']);
-const markers={child_preset:/\bchild_preset\b/,active_preset:/\bactive_preset\b/,team:/\bteam\b/,autopilot:/\bautopilot\b/,workspace:/\btask_workspace\b/,integration_branch:/\bintegration_branch\b/,legacy_adapter:/\b(?:command|orca)\b/i,template:/\btemplate\b/i};
+const markers={child_preset:/\bchild_preset\b/,active_preset:/\bactive_preset\b/,team:/\bteam\b/,autopilot:/\bautopilot\b/,workspace:/\btask_workspace\b/,integration_branch:/\bintegration_branch\b/,legacy_adapter:/\bcommand\b/i,template:/\btemplate\b/i};
 const warnings=[], signals=[];
 function read(relative){
   const full=path.join(root,relative);

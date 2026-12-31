@@ -24,7 +24,7 @@ metadata:
 
 仅采用流程或整理任务记录时，不以统一规范为由改造已有业务。新系统及已授权的业务变更仍须满足适用工程要求。跨工具关联、执行权交接和启用条件见 [工具协作](references/tool-integration.md)。
 
-执行工具按 [能力分工与配置](references/execution-setup.md) 核实新根会话、持续调度与结果收取能力。流程不绑定当前聊天入口。自驱核心不随附 Orca 桥；该路线需用户明确指定并单独启用桥接附加项，见 [接续条件](references/context-handoff.md)。可选工具缺失只阻塞依赖它的工单。
+执行工具按 [能力分工与配置](references/execution-setup.md) 核实新根会话、持续调度与结果收取能力。流程不绑定当前聊天入口。自驱核心仅提供 DSH / session 路线与直接 DSH 桥，见 [接续条件](references/context-handoff.md)。可选工具缺失只阻塞依赖它的工单。
 
 ## 自动同步入口
 
@@ -71,7 +71,7 @@ node scripts/lib/scene-guide.cjs handoff --resume --registered
 | 当前需要 | 资料 |
 | --- | --- |
 | 使用端更新技能后同步已有项目 | [项目增量升级提示词](prompts/project-upgrade.md) |
-| DSH / Orca 原生自动化、任务清单及 PyCharm 协作 | [工具协作](references/tool-integration.md) |
+| DSH 原生自动化、任务清单及 PyCharm 协作 | [工具协作](references/tool-integration.md) |
 | 人工验收开关、阻塞范围及独立状态 | [人工验收配置](references/acceptance.md) |
 | 阶段划分、计划变更、角色交接与结案 | [工作流](references/workflow.md) |
 | 成功标准、真实证据、失败归因与交验判断 | [证据与质量门禁](references/quality-gates.md) |
@@ -83,7 +83,7 @@ node scripts/lib/scene-guide.cjs handoff --resume --registered
 | 记录计划、复杂度、证据、复核和确认 | [任务记录模板](assets/task-records.md) |
 | DSH 浏览器控制、虚拟浏览器视觉验收与本机回归 | 按需加载 `axns-devflow-ext-browser-control`（若该专用技能已安装） |
 
-使用 DSH/Orca 原生自动化或任务清单、在 PyCharm 接手、或跨工具交接时，按工具协作资料核实入口与执行权；原生清单组织当前步骤，项目计划与证据保留唯一入口。
+使用 DSH 原生自动化或任务清单、在 PyCharm 接手、或跨工具交接时，按工具协作资料核实入口与执行权；原生清单组织当前步骤，项目计划与证据保留唯一入口。
 
 只加载当前阶段需要的资料。完整最低目录骨架适用于已采用的流程初始化；已有骨架保留，具体任务模板按规模裁剪，不预造空任务文件。同一会话可在结案或完成执行权交接后接续下一任务，每次重读任务身份、目录和授权；一轮执行不混用多个任务。
 

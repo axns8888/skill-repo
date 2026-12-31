@@ -17,7 +17,7 @@
     "skills:check": "node scripts/skills-local.cjs check",
     "validate": "node scripts/skills-local.cjs verify && npm test",
     "release:check": "node scripts/skills-local.cjs verify --release && npm test",
-    "execution:guide": "node skills/axns-devflow-ext-autopilot/scripts/execution-guide.cjs --models model-routing.json --out _doc/DSH与Orca执行方式评估.html",
+    "execution:guide": "node skills/axns-devflow-ext-autopilot/scripts/execution-guide.cjs --models model-routing.json --out _doc/DSH执行方式评估.html",
     "models:page": "node skills/axns-devflow-ext-autopilot/scripts/model-page.cjs",
     "models:project": "node skills/axns-devflow/scripts/project-models.cjs"
   }

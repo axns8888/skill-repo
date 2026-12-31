@@ -1,5 +1,4 @@
 'use strict';
-process.env.AXNS_ORCA_BRIDGE_OPT_IN = '1';
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const project = require('../skills/axns-devflow/scripts/lib/model-project.cjs');
@@ -184,11 +183,11 @@ test('new execution settings use bounded units while an existing project retains
   const root=fixture(t);
   function settings(){const state=page.autopilotStatus(root);return {agentsRevision:state.agentsRevision,configRevision:state.configRevision,
     worktreeEnabled:false,autopilotEnabled:true,executionEnabled:false,adapter:'command',integrationBranch:'',
-    commandFile:process.execPath,commandArgs:['<orca-addon>/scripts/adapters/orca-bridge.cjs'],projectSettingsRevision:'missing'};}
+    commandFile:process.execPath,commandArgs:['<dsh-bridge>/scripts/adapters/dsh-bridge.cjs'],projectSettingsRevision:'missing'};}
   page.saveProjectSettings(root,settings());
   const file=path.join(root,'_plan/autopilot.json'),config=JSON.parse(fs.readFileSync(file,'utf8'));
   assert.equal(config.execution.require_units,true);assert.equal(config.execution.enabled,false);
-  assert.deepEqual(config.execution.command.args,['<orca-addon>/scripts/adapters/orca-bridge.cjs']);
+  assert.deepEqual(config.execution.command.args,['<dsh-bridge>/scripts/adapters/dsh-bridge.cjs']);
   config.execution.require_units=false;config.capabilities={finish_task:{enabled:false}};
   fs.writeFileSync(file,JSON.stringify(config));
   page.saveProjectSettings(root,settings());
@@ -368,7 +367,7 @@ test('project diagnostics are the default read-only table and historical collabo
   const copy=page.run("globalThis.source={label:'example',default:{tier:'d',team:{enabled:true,mode:'team'}},scenarios:{a:{tier:'c',team:{enabled:false}},b:{team:{enabled:false,worktree:true}}}};modelPlanCopy(source)");
   assert.deepEqual(JSON.parse(JSON.stringify(copy)),{label:'example',default:{tier:'d'},scenarios:{a:{tier:'c'}}});
   assert.equal(page.run('source.default.team.mode'), 'team');
-  assert.equal(page.run("presetDisplayName('project_balanced',{label:'dsh&Orca'})"),'按任务使用模型');
+  assert.equal(page.run("presetDisplayName('project_balanced',{label:'按任务角色分配模型'})"),'按任务使用模型');
   assert.equal(page.run("presetDisplayName('mixed',{label:'按场景混用模型'})"),'按场景使用模型');
   assert.ok(html.includes('axns-devflow-migrate'));
   assert.throws(()=>page.run("guardRaw=()=>{};routingAssociated=()=>true;choosePreset('dsh_team')"),/迁移技能/);
