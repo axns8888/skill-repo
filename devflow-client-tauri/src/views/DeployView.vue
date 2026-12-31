@@ -62,6 +62,8 @@ function refreshGuard() {
   }
 }
 const preview = ref<Preview>(), receipt = ref<Receipt>(), dispatchConfirmed = ref(false);
+const activeStep = ref<'project' | 'source' | 'apply' | 'verify'>('project');
+const stepReady = computed(() => ({ project: Boolean(disk.value && current.value && !pendingPath.value), source: Boolean(plan.value && options.value?.branch.trim()), apply: Boolean(canPreview.value), verify: Boolean(receipt.value || verification.value) }));
 const rollbackId = ref('');
 const review = ref<HTMLElement>();
 const repairWriting=ref(false), repairPending=ref(false);
@@ -111,6 +113,7 @@ function invalidate() {
   rollbackId.value = error.value = '';
 }
 watch([options, candidate], invalidate, { deep: true, flush: 'sync' });
+watch(receipt, value => { if (value && !error.value && !blocked.value) activeStep.value = 'verify'; });
 watch([source, plan, project, editing, () => store.conflict, () => store.projectOrigin, () => store.versionId], () => {
   sourceGeneration++;
   invalidate();
@@ -216,6 +219,7 @@ function resetProject(path: string) {
   directoryError.value = historyError.value = '';
   project.value = candidate.value = path;
   current.value = disk.value = options.value = undefined;
+  activeStep.value = 'project';
   verification.value = null;
   verifyKey.value++;
 }
@@ -446,233 +450,253 @@ function confirmChanges() {
     </header>
     <el-alert v-if="!desktop" type="info" title="请在桌面客户端选择本机目录，读取、写入或回滚项目。" :closable="false" />
     <template v-else>
-      <section class="df-panel block">
+<section v-if="project && !pendingPath && current" class="df-panel step-summary" aria-label="接入步骤状态">
         <div class="line between">
-          <h2><label for="local-project">本机项目目录</label></h2>
-          <span class="scope">绑定范围：{{ scopeLabel }}</span>
-        </div>
-        <form class="path df-actions" @submit.prevent="choose(false)">
-          <el-input id="local-project" v-model="candidate" :disabled="locked" clearable placeholder="输入本机绝对路径，例如 D:\Projects\demo" />
-          <el-button :disabled="locked" :icon="FolderOpened" @click="choose(true)">选择目录</el-button>
-          <el-button :type="pendingPath ? 'primary' : 'default'" native-type="submit" :icon="Refresh" :disabled="locked || !candidate.trim()">
-            {{ pendingPath || !project ? '读取目录' : '重新读取' }}
-          </el-button>
-        </form>
-        <div class="line between">
-          <p v-if="bound">已绑定：<code>{{ bound }}</code></p>
-          <p v-else>未绑定。绑定后，打开此页或切回该范围时会自动读取项目。</p>
-          <div class="df-actions">
-            <el-button v-if="disk && !pendingPath && !isBound" :disabled="locked" type="primary" plain @click="bindDirectory()">
-              {{ bound ? '改绑当前目录' : '绑定当前目录' }}
-            </el-button>
-            <el-button v-if="bound || bindingIssue" :disabled="locked" text @click="bindDirectory(true)">解除绑定</el-button>
-          </div>
-        </div>
-        <p v-if="bindingIssue" class="risk" role="alert">{{ bindingIssue }}</p>
-        <p v-if="directoryError" class="danger" role="alert">{{ directoryError }}</p>
-        <p v-if="bound && project && !isBound && !pendingPath" class="risk">本次操作针对输入框中的目录，与已绑定目录不同。</p>
-        <p v-if="pendingPath">请先读取输入的目录。选择、读取和解除绑定均不修改项目文件。</p>
-        <p v-else-if="!project && !busy">选择项目根目录，查看已有模型和路由；也可以用草稿或已存方案接入新项目。</p>
-        <div v-else-if="disk && current" class="project-summary">
-          <div class="line between">
-            <div class="line">
-              <h2>项目现状</h2>
-              <el-tag :type="routeState.tone" effect="light">{{ routeState.text }}</el-tag>
-              <span>{{ current.initialized ? '已初始化' : '未初始化' }}</span>
-            </div>
-            <div class="df-actions">
-              <RouterLink v-if="isBound" to="/delivery">交付评估</RouterLink>
-              <template v-if="disk.config">
-                <el-button :disabled="locked || editing" type="primary" plain @click="importDraft()">同步到草稿</el-button>
-                <el-button :disabled="locked || editing" @click="importDraft(true)">同步并另存为方案</el-button>
-              </template>
-            </div>
-          </div>
-          <div v-if="disk.config" class="line">
-            <strong>当前方案：{{ disk.config.presets[disk.config.active_preset]?.label || disk.config.active_preset }}</strong>
-            <code>{{ disk.config.active_preset }}</code>
-            <span>{{ Object.keys(disk.config.models).length }} 个模型，{{ Object.keys(disk.config.scenarios).length }} 个场景</span>
-            <span>{{ describeEnvironment(disk.environment) }}</span>
-          </div>
-          <strong v-else>项目尚无模型表，写入时将新增。</strong>
-          <p>{{ disk.config ? '模型文件' : '拟新增文件' }}：<code>{{ disk.modelFile || '未指定' }}</code></p>
-          <p v-if="editing" class="risk" role="alert">还有未保存的编辑内容，请先在源码编辑器（JSON）或原页面保存或撤销，再同步或使用草稿。</p>
-          <p v-else-if="disk.config">先同步到草稿再编辑，即可逐项合并。同步只替换客户端草稿，不写入磁盘。</p>
-        </div>
-      </section>
-
-      <section v-if="project && !pendingPath && current" class="df-panel effect-status" aria-label="生效状态">
-        <div class="line between">
-          <div class="line"><h2>生效状态</h2><el-tag :type="effect.tone" effect="dark" size="large">{{ effect.label }}</el-tag></div>
-          <span>{{ current.initialized ? '已初始化' : '未初始化' }} · {{ isBound ? '已绑定' : '未绑定' }}</span>
+          <div class="line"><h2>接入状态</h2><el-tag :type="effect.tone" effect="dark" size="large">{{ effect.label }}</el-tag></div>
+          <span>{{ current.initialized ? '已初始化' : '未初始化' }} · {{ isBound ? '已绑定' : '未绑定' }} · 分支 <code>{{ options?.branch || '未选择' }}</code></span>
         </div>
         <p>{{ effect.detail }}</p>
-        <p class="effect-note">「已初始化 / 已绑定」仅表示目录与骨架就绪；「生效」指当前配置已写入项目模型表与环境。</p>
         <div class="effect-layers">
           <span :class="writtenLayer ? 'ok' : 'wait'">{{ writtenLayer ? '✓' : '○' }} 已写入：{{ disk.modelFile || '无模型表' }}</span>
           <span :class="routeState.tone === 'success' ? 'ok' : 'wait'">{{ routeState.tone === 'success' ? '✓' : '○' }} 已加载：{{ routeState.text }}</span>
           <span class="wait">○ 已调用：需真实会话证据</span>
-        </div>
-        <div class="effect-layers">
           <span :class="dshEnvWritten ? 'ok' : 'wait'">{{ dshEnvWritten ? '✓' : '○' }} DSH 期望值：{{ dshEnvWritten ? '已写入项目环境，本机生效需到 DSH 设置检测差异并确认应用、重启 DSH' : '未随项目携带' }} <RouterLink to="/dsh">前往</RouterLink></span>
         </div>
-        <div class="line effect-facts">
-          <span>目标：<code>{{ project }}</code></span>
-          <span>集成分支：<code>{{ options?.branch || '未选择' }}</code></span>
-          <span>项目方案：<strong>{{ disk.config?.presets[disk.config.active_preset]?.label || disk.config?.active_preset || '无' }}</strong></span>
-        </div>
-        <div class="df-actions">
-          <el-button v-if="!preview" type="primary" :disabled="locked || !!blocked || repairPending || !canPreview" @click="prepare()">预览部署变更</el-button>
-          <template v-else>
-            <el-button type="primary" :disabled="locked || !!blocked || repairPending || (needsConsent && !dispatchConfirmed)" @click="confirmChanges">确认写入项目并验证</el-button>
-            <el-button :disabled="locked" @click="invalidate">取消预览</el-button>
-          </template>
-        </div>
-        <p v-if="previewReason" class="danger" role="alert">{{ previewReason }}</p>
-        <p v-else-if="preview" class="effect-note">预览已生成：{{ changed }} 处变更，点「确认写入项目并验证」后立即生效。</p>
       </section>
-
-      <template v-if="project && !pendingPath">
-        <section v-if="blocked || recovery" class="df-panel block" aria-label="原操作核对">
-          <p v-if="blocked" class="risk" role="alert">{{ blocked }}</p>
-          <p v-if="recovery" role="status">{{ recovery }}</p>
-          <div v-if="blocked" class="df-actions">
-            <el-button :disabled="locked" :icon="Refresh" @click="reconcile">重读目录并核对原记录</el-button>
-            <span>本机重启后仍需核对。只读检查，不重发、不回滚。原操作未结束或证据不足时请保持暂停。</span>
-          </div>
-        </section>
-        <RepairPanel :key="project" :project="project" :disabled="busyElsewhere || !!blocked || !guard || editing"
-          :candidate="plan?.config" @writing="repairWriting=$event" @pending="repairPending=$event"
-          @candidate="backupCandidate" @repaired="choose(false)"/>
-        <div v-if="options && current" class="df-panel columns">
-          <section class="block">
-            <div class="line between">
-              <h2>写入来源</h2>
-              <el-button v-if="source === 'draft' && store.doc && (store.dirty || store.projectOrigin)"
-                         :disabled="locked || editing" link type="primary" @click="saveDialog?.open('draft')">另存草稿</el-button>
-            </div>
-            <el-radio-group v-model="source" :disabled="locked" aria-label="方案来源">
-              <el-radio-button value="draft">当前草稿</el-radio-button>
-              <el-radio-button value="profile">已存方案</el-radio-button>
-              <el-radio-button value="file">本机文件</el-radio-button>
-            </el-radio-group>
-            <div class="source-picker">
-              <p v-if="source === 'draft' && store.projectOrigin" class="source-hint">草稿来自项目：<code>{{ store.projectOrigin.project }}</code></p>
-              <p v-else-if="source === 'draft' && store.currentProfile" class="source-hint">关联方案：{{ store.currentProfile.name }}</p>
-              <div v-else-if="source === 'profile'" class="line">
-                <el-select v-model="profileId" filterable placeholder="按方案名称或编号搜索" aria-label="已存方案" :disabled="locked">
-                  <el-option v-for="item in store.profiles" :key="item.id" :label="item.name + ' · ' + item.id" :value="item.id" />
-                </el-select>
-                <el-button :icon="Refresh" :disabled="locked" aria-label="重新读取方案" title="重新读取方案" @click="loadPlan()" />
-              </div>
-              <div v-else-if="source === 'file'" class="line">
-                <input ref="input" hidden type="file" accept=".json,application/json" @change="readFile" />
-                <el-button :icon="Upload" :disabled="locked" @click="input?.click()">选择文件</el-button>
-                <span>{{ fileName || '完整方案或纯模型表（JSON）' }}</span>
-              </div>
-            </div>
-            <p v-if="source !== 'draft' && imported?.environment" class="line source-hint">所选方案已自带：{{ describeEnvironment(imported.environment) }}。</p>
-            <p v-if="sourceError" class="danger" role="alert">{{ sourceError }} <el-button v-if="source==='draft'" link @click="sourceError=''">关闭</el-button></p>
-            <p v-else-if="!plan">{{ loading ? '正在读取…' : '请先载入方案或草稿。' }}</p>
-            <template v-else>
-              <div class="facts">
-                <strong>活动方案：{{ plan.config.presets[plan.config.active_preset]?.label || plan.config.active_preset || '未选择' }}</strong>
-                <span>{{ Object.keys(plan.config.models).length }} 个模型，{{ Object.keys(plan.config.scenarios).length }} 个场景</span>
-              </div>
-              <p>{{ plan.environment ? `${describeEnvironment(plan.environment)}。将整体覆盖项目环境。` : '仅写入模型和接入选项，保留项目原有环境。' }}</p>
-            </template>
-          </section>
-          <section class="block">
-            <div class="line between">
-              <h2>接入选项</h2>
-              <el-button v-if="!current.initialized" :disabled="locked" plain type="primary" @click="quickStart">新项目快速接入</el-button>
-            </div>
-            <div class="options">
-              <el-checkbox v-model="options.initialize" :disabled="locked">初始化并补齐模板</el-checkbox>
-              <el-checkbox v-model="options.associate" :disabled="locked">关联项目模型</el-checkbox>
-              <el-checkbox v-model="options.worktree" :disabled="locked">独立工作区</el-checkbox>
-              <el-checkbox v-model="options.autopilot" :disabled="locked || options.execution" @change="v => { if (!v) options.execution = false; }">自驱调度</el-checkbox>
-              <el-checkbox v-model="options.execution" :disabled="locked || (!options.autopilot && !options.execution)" @change="v => { if (v) options.autopilot = true; }">允许自动派发</el-checkbox>
-              <div class="branch-field"><el-select v-model="options.branch" filterable allow-create default-first-option aria-label="集成分支" :disabled="locked" placeholder="选择本地集成分支">
-                <el-option v-for="name in branches" :key="name" :label="name" :value="name" />
-              </el-select><el-button :disabled="locked" title="重新读取本地分支" @click="refreshBranches">读取</el-button></div>
-              <div v-if="!store.portableDraft" class="option-row">
-                <el-checkbox :disabled="locked" :model-value="!!attached.dsh" @change="includeLocal('dsh',!!$event)">附带本机 DSH 期望值</el-checkbox>
-              </div>
-            </div>
-            <p v-if="!options.branch.trim()" class="danger" role="alert">请填写集成分支。</p>
-            <p v-if="activeTaskBlocked || overwriteActive" class="risk" role="alert">
-              已有活动任务会阻止切换工作区或集成分支。勾选覆盖写入只更新声明，不会终止运行中的任务；请确认无在途工作区。
-              <el-checkbox v-if="activeTaskBlocked" v-model="overwriteActive" :disabled="locked">覆盖写入工作区与分支声明</el-checkbox>
-            </p>
-            <p v-if="options.execution" class="risk">允许自动派发后，调度器可实际执行任务。关闭调度前，请先关闭自动派发。</p>
-            <p v-else>只读调度与自动派发不同。启用自驱调度并关联模型后可解析路由，不会自动执行任务。</p>
-            <p v-if="!current.initialized">快速接入会勾选初始化、关联模型和自驱调度，关闭自动派发。可继续调整。</p>
-          </section>
-        </div>
-
-        <section ref="review" class="df-panel block review" tabindex="-1" aria-label="项目变更">
-          <div class="line between">
-            <h2>{{ rollbackId ? '回滚' : '项目变更' }}{{ receipt ? '结果' : '预览' }}</h2>
-            <ProjectMerge v-if="isProjectDraft && store.projectOrigin && plan && onDisk"
-              :base="store.projectOrigin.base" :draft="plan" :current="onDisk"
-              :disabled="locked || !!blocked || repairPending || editing" @merged="acceptMerge"/>
-            <el-button :type="preview ? 'default' : 'primary'" :disabled="locked || !!blocked || repairPending || !canPreview" @click="prepare()">预览部署变更</el-button>
-          </div>
-          <el-alert v-if="error" type="error" :title="error" :closable="false" />
-          <div v-if="stale" class="risk" role="alert">
-            修订冲突：项目已有修改。点「逐项合并」对照原始基线、草稿与磁盘，或先另存再重新同步。
-          </div>
-          <div v-if="error || stale" class="df-actions">
-            <el-button :disabled="locked" :icon="Refresh" @click="choose(false)">重新读取项目</el-button>
-            <el-button v-if="disk?.config" :disabled="locked || editing" @click="importDraft()">从项目重新同步</el-button>
-          </div>
-          <p v-if="rollbackId">回滚记录：<code>{{ rollbackId }}</code></p>
-          <div v-if="receipt" role="status" class="result">
-            <strong :class="{ incomplete: error || blocked }">{{ rollbackId ? '已回滚' : '已写入' }}，{{ error || blocked ? '回读异常，请先复核。' : '文件核验通过。' }}</strong>
-            <el-tag :type="routeState.tone">{{ routeState.text }}</el-tag>
-            <p>提交记录：<code>{{ receipt.record }}</code></p>
-            <p v-if="!verification || routeState.tone === 'danger'" class="risk">文件已提交，路由尚未核实或核验异常。请核对原记录与运行时验证，不可直接重发。</p>
-            <p v-if="rollbackId">草稿未随回滚更改。如需继续编辑，请从项目重新同步。</p>
-          </div>
-          <template v-if="changes">
-            <p v-if="preview">目标：<code>{{ project }}</code></p>
-            <ProjectDiffPanel :files="changes.files" :diff="preview?.diff" :rollback="!!rollbackId" />
-            <template v-if="preview">
-              <p v-for="warning in preview.warnings" :key="warning" class="risk">{{ warning }}</p>
-              <p v-if="rollbackId && changed" class="risk">恢复旧版本可能覆盖当前修改或删除新增文件。不会回滚本机全局设置。</p>
-              <el-checkbox v-if="changed && needsConsent" v-model="dispatchConfirmed" :disabled="locked">我确认允许此项目自动派发并执行任务</el-checkbox>
-              <div class="df-actions">
-                <el-button v-if="changed" :type="rollbackId ? 'danger' : 'primary'" :disabled="locked || !!blocked || repairPending || (needsConsent && !dispatchConfirmed)" @click="confirmChanges">
-                  {{ rollbackId ? '确认回滚并验证' : '确认写入项目并验证' }}
-                </el-button>
-                <el-button :disabled="locked" @click="invalidate">取消预览</el-button>
-              </div>
-            </template>
-          </template>
-          <p v-else-if="!error && !stale" role="status">
-            {{ busy ? `${busy}中…` : '预览不会写入。确认后将备份变更文件，并重新读取项目核验路由，不会自动调用模型。' }}
-          </p>
-        </section>
-        <RouteComparison v-if="disk?.config" :candidate="plan?.config" :disk="disk.config"
-          :disk-hash="disk.modelHash" :report="verification" :origin="originLabel"/>
-        <ScenePreview v-if="disk?.config" :linked="isBound" :project="project" :revision="disk.projectRevision" :config="disk.config"/>
-        <ProjectVerification :key="project" :project="project" :refresh-key="verifyKey" @state="verification = $event" />
-        <DeployHostSettings v-if="hostEnvironment" :key="verifyKey" :environment="hostEnvironment" />
+<el-tabs v-model="activeStep" class="deploy-steps">
+      <el-tab-pane name="project">
+        <template #label><span>1. 选择项目 <el-tag v-if="stepReady.project" size="small" type="success">已读取</el-tag></span></template>
         <section class="df-panel block">
           <div class="line between">
-            <h2>项目记录</h2>
-            <el-button :icon="Refresh" :disabled="locked" @click="perform('读取记录', loadHistory)">刷新记录</el-button>
+            <h2><label for="local-project">本机项目目录</label></h2>
+            <span class="scope">绑定范围：{{ scopeLabel }}</span>
           </div>
-          <p v-if="historyError" class="danger" role="alert">{{ historyError }}</p>
-          <p v-else-if="!history.length && !busy">该目录暂无部署记录。</p>
-          <div v-for="row in history" :key="row.id" class="line record">
-            <span>{{ row.kind === 'rollback' ? '回滚' : '写入' }} · {{ new Date(row.time).toLocaleString('zh-CN') }}</span>
-            <code>{{ row.id }}</code>
-            <el-button :disabled="locked || !!blocked || repairPending" @click="prepare(row.id)">预览回滚</el-button>
+          <form class="path df-actions" @submit.prevent="choose(false)">
+            <el-input id="local-project" v-model="candidate" :disabled="locked" clearable placeholder="输入本机绝对路径，例如 D:\Projects\demo" />
+            <el-button :disabled="locked" :icon="FolderOpened" @click="choose(true)">选择目录</el-button>
+            <el-button :type="pendingPath ? 'primary' : 'default'" native-type="submit" :icon="Refresh" :disabled="locked || !candidate.trim()">
+              {{ pendingPath || !project ? '读取目录' : '重新读取' }}
+            </el-button>
+          </form>
+          <div class="line between">
+            <p v-if="bound">已绑定：<code>{{ bound }}</code></p>
+            <p v-else>未绑定。绑定后，打开此页或切回该范围时会自动读取项目。</p>
+            <div class="df-actions">
+              <el-button v-if="disk && !pendingPath && !isBound" :disabled="locked" type="primary" plain @click="bindDirectory()">
+                {{ bound ? '改绑当前目录' : '绑定当前目录' }}
+              </el-button>
+              <el-button v-if="bound || bindingIssue" :disabled="locked" text @click="bindDirectory(true)">解除绑定</el-button>
+            </div>
+          </div>
+          <p v-if="bindingIssue" class="risk" role="alert">{{ bindingIssue }}</p>
+          <p v-if="directoryError" class="danger" role="alert">{{ directoryError }}</p>
+          <p v-if="bound && project && !isBound && !pendingPath" class="risk">本次操作针对输入框中的目录，与已绑定目录不同。</p>
+          <p v-if="pendingPath">请先读取输入的目录。选择、读取和解除绑定均不修改项目文件。</p>
+          <p v-else-if="!project && !busy">选择项目根目录，查看已有模型和路由；也可以用草稿或已存方案接入新项目。</p>
+          <div v-else-if="disk && current" class="project-summary">
+            <div class="line between">
+              <div class="line">
+                <h2>项目现状</h2>
+                <el-tag :type="routeState.tone" effect="light">{{ routeState.text }}</el-tag>
+                <span>{{ current.initialized ? '已初始化' : '未初始化' }}</span>
+              </div>
+              <div class="df-actions">
+                <RouterLink v-if="isBound" to="/delivery">交付评估</RouterLink>
+                <template v-if="disk.config">
+                  <el-button :disabled="locked || editing" type="primary" plain @click="importDraft()">同步到草稿</el-button>
+                  <el-button :disabled="locked || editing" @click="importDraft(true)">同步并另存为方案</el-button>
+                </template>
+              </div>
+            </div>
+            <div v-if="disk.config" class="line">
+              <strong>当前方案：{{ disk.config.presets[disk.config.active_preset]?.label || disk.config.active_preset }}</strong>
+              <code>{{ disk.config.active_preset }}</code>
+              <span>{{ Object.keys(disk.config.models).length }} 个模型，{{ Object.keys(disk.config.scenarios).length }} 个场景</span>
+              <span>{{ describeEnvironment(disk.environment) }}</span>
+            </div>
+            <strong v-else>项目尚无模型表，写入时将新增。</strong>
+            <p>{{ disk.config ? '模型文件' : '拟新增文件' }}：<code>{{ disk.modelFile || '未指定' }}</code></p>
+            <p v-if="editing" class="risk" role="alert">还有未保存的编辑内容，请先在源码编辑器（JSON）或原页面保存或撤销，再同步或使用草稿。</p>
+            <p v-else-if="disk.config">先同步到草稿再编辑，即可逐项合并。同步只替换客户端草稿，不写入磁盘。</p>
           </div>
         </section>
-      </template>
+        <div class="step-actions"><el-button type="primary" :disabled="!stepReady.project" @click="activeStep='source'">下一步：来源与选项</el-button></div>
+      </el-tab-pane>
+      <el-tab-pane name="source">
+        <template #label><span>2. 来源与选项 <el-tag v-if="stepReady.source" size="small" type="success">已就绪</el-tag></span></template>
+        <el-alert v-if="!stepReady.project" type="info" title="请先在第 1 步读取一个本机项目目录。" :closable="false" />
+        <template v-if="stepReady.project">
+          <div v-if="options && current" class="df-panel columns">
+            <section class="block">
+              <div class="line between">
+                <h2>写入来源</h2>
+                <el-button v-if="source === 'draft' && store.doc && (store.dirty || store.projectOrigin)"
+                           :disabled="locked || editing" link type="primary" @click="saveDialog?.open('draft')">另存草稿</el-button>
+              </div>
+              <el-radio-group v-model="source" :disabled="locked" aria-label="方案来源">
+                <el-radio-button value="draft">当前草稿</el-radio-button>
+                <el-radio-button value="profile">已存方案</el-radio-button>
+                <el-radio-button value="file">本机文件</el-radio-button>
+              </el-radio-group>
+              <div class="source-picker">
+                <p v-if="source === 'draft' && store.projectOrigin" class="source-hint">草稿来自项目：<code>{{ store.projectOrigin.project }}</code></p>
+                <p v-else-if="source === 'draft' && store.currentProfile" class="source-hint">关联方案：{{ store.currentProfile.name }}</p>
+                <div v-else-if="source === 'profile'" class="line">
+                  <el-select v-model="profileId" filterable placeholder="按方案名称或编号搜索" aria-label="已存方案" :disabled="locked">
+                    <el-option v-for="item in store.profiles" :key="item.id" :label="item.name + ' · ' + item.id" :value="item.id" />
+                  </el-select>
+                  <el-button :icon="Refresh" :disabled="locked" aria-label="重新读取方案" title="重新读取方案" @click="loadPlan()" />
+                </div>
+                <div v-else-if="source === 'file'" class="line">
+                  <input ref="input" hidden type="file" accept=".json,application/json" @change="readFile" />
+                  <el-button :icon="Upload" :disabled="locked" @click="input?.click()">选择文件</el-button>
+                  <span>{{ fileName || '完整方案或纯模型表（JSON）' }}</span>
+                </div>
+              </div>
+              <p v-if="source !== 'draft' && imported?.environment" class="line source-hint">所选方案已自带：{{ describeEnvironment(imported.environment) }}。</p>
+              <p v-if="sourceError" class="danger" role="alert">{{ sourceError }} <el-button v-if="source==='draft'" link @click="sourceError=''">关闭</el-button></p>
+              <p v-else-if="!plan">{{ loading ? '正在读取…' : '请先载入方案或草稿。' }}</p>
+              <template v-else>
+                <div class="facts">
+                  <strong>活动方案：{{ plan.config.presets[plan.config.active_preset]?.label || plan.config.active_preset || '未选择' }}</strong>
+                  <span>{{ Object.keys(plan.config.models).length }} 个模型，{{ Object.keys(plan.config.scenarios).length }} 个场景</span>
+                </div>
+                <p>{{ plan.environment ? `${describeEnvironment(plan.environment)}。将整体覆盖项目环境。` : '仅写入模型和接入选项，保留项目原有环境。' }}</p>
+              </template>
+            </section>
+            <section class="block">
+              <div class="line between">
+                <h2>接入选项</h2>
+                <el-button v-if="!current.initialized" :disabled="locked" plain type="primary" @click="quickStart">新项目快速接入</el-button>
+              </div>
+              <div class="options">
+                <el-checkbox v-model="options.initialize" :disabled="locked">初始化并补齐模板</el-checkbox>
+                <el-checkbox v-model="options.associate" :disabled="locked">关联项目模型</el-checkbox>
+                <el-checkbox v-model="options.worktree" :disabled="locked">独立工作区</el-checkbox>
+                <el-checkbox v-model="options.autopilot" :disabled="locked || options.execution" @change="v => { if (!v) options.execution = false; }">自驱调度</el-checkbox>
+                <el-checkbox v-model="options.execution" :disabled="locked || (!options.autopilot && !options.execution)" @change="v => { if (v) options.autopilot = true; }">允许自动派发</el-checkbox>
+                <div class="branch-field"><el-select v-model="options.branch" filterable allow-create default-first-option aria-label="集成分支" :disabled="locked" placeholder="选择本地集成分支">
+                  <el-option v-for="name in branches" :key="name" :label="name" :value="name" />
+                </el-select><el-button :disabled="locked" title="重新读取本地分支" @click="refreshBranches">读取</el-button></div>
+                <div v-if="!store.portableDraft" class="option-row">
+                  <el-checkbox :disabled="locked" :model-value="!!attached.dsh" @change="includeLocal('dsh',!!$event)">附带本机 DSH 期望值</el-checkbox>
+                </div>
+              </div>
+              <p v-if="!options.branch.trim()" class="danger" role="alert">请填写集成分支。</p>
+              <p v-if="activeTaskBlocked || overwriteActive" class="risk" role="alert">
+                已有活动任务会阻止切换工作区或集成分支。勾选覆盖写入只更新声明，不会终止运行中的任务；请确认无在途工作区。
+                <el-checkbox v-if="activeTaskBlocked" v-model="overwriteActive" :disabled="locked">覆盖写入工作区与分支声明</el-checkbox>
+              </p>
+              <p v-if="options.execution" class="risk">允许自动派发后，调度器可实际执行任务。关闭调度前，请先关闭自动派发。</p>
+              <p v-else>只读调度与自动派发不同。启用自驱调度并关联模型后可解析路由，不会自动执行任务。</p>
+              <p v-if="!current.initialized">快速接入会勾选初始化、关联模型和自驱调度，关闭自动派发。可继续调整。</p>
+            </section>
+          </div>
+          <div class="step-actions">
+            <el-button @click="activeStep='project'">上一步</el-button>
+            <el-button type="primary" :disabled="!stepReady.source" @click="activeStep='apply'">下一步：预览与写入</el-button>
+          </div>
+        </template>
+      </el-tab-pane>
+      <el-tab-pane name="apply">
+        <template #label><span>3. 预览与写入 <el-tag v-if="receipt" size="small" type="success">已写入</el-tag></span></template>
+        <el-alert v-if="!stepReady.project" type="info" title="请先完成第 1、2 步。" :closable="false" />
+        <template v-if="project && !pendingPath">
+          <section v-if="blocked || recovery" class="df-panel block" aria-label="原操作核对">
+            <p v-if="blocked" class="risk" role="alert">{{ blocked }}</p>
+            <p v-if="recovery" role="status">{{ recovery }}</p>
+            <div v-if="blocked" class="df-actions">
+              <el-button :disabled="locked" :icon="Refresh" @click="reconcile">重读目录并核对原记录</el-button>
+              <span>本机重启后仍需核对。只读检查，不重发、不回滚。原操作未结束或证据不足时请保持暂停。</span>
+            </div>
+          </section>
+          <RepairPanel :key="project" :project="project" :disabled="busyElsewhere || !!blocked || !guard || editing"
+            :candidate="plan?.config" @writing="repairWriting=$event" @pending="repairPending=$event"
+            @candidate="backupCandidate" @repaired="choose(false)"/>
+          <div class="line effect-facts step-actions-panel">
+            <span>目标：<code>{{ project }}</code></span>
+            <span>集成分支：<code>{{ options?.branch || '未选择' }}</code></span>
+            <span>项目方案：<strong>{{ disk.config?.presets[disk.config.active_preset]?.label || disk.config?.active_preset || '无' }}</strong></span>
+          </div>
+          <p v-if="previewReason && !preview" class="danger" role="alert">{{ previewReason }}</p>
+          <section ref="review" class="df-panel block review" tabindex="-1" aria-label="项目变更">
+            <div class="line between">
+              <h2>{{ rollbackId ? '回滚' : '项目变更' }}{{ receipt ? '结果' : '预览' }}</h2>
+              <ProjectMerge v-if="isProjectDraft && store.projectOrigin && plan && onDisk"
+                :base="store.projectOrigin.base" :draft="plan" :current="onDisk"
+                :disabled="locked || !!blocked || repairPending || editing" @merged="acceptMerge"/>
+              <el-button :type="preview ? 'default' : 'primary'" :disabled="locked || !!blocked || repairPending || !canPreview" @click="prepare()">预览部署变更</el-button>
+            </div>
+            <el-alert v-if="error" type="error" :title="error" :closable="false" />
+            <div v-if="stale" class="risk" role="alert">
+              修订冲突：项目已有修改。点「逐项合并」对照原始基线、草稿与磁盘，或先另存再重新同步。
+            </div>
+            <div v-if="error || stale" class="df-actions">
+              <el-button :disabled="locked" :icon="Refresh" @click="choose(false)">重新读取项目</el-button>
+              <el-button v-if="disk?.config" :disabled="locked || editing" @click="importDraft()">从项目重新同步</el-button>
+            </div>
+            <p v-if="rollbackId">回滚记录：<code>{{ rollbackId }}</code></p>
+            <div v-if="receipt" role="status" class="result">
+              <strong :class="{ incomplete: error || blocked }">{{ rollbackId ? '已回滚' : '已写入' }}，{{ error || blocked ? '回读异常，请先复核。' : '文件核验通过。' }}</strong>
+              <el-tag :type="routeState.tone">{{ routeState.text }}</el-tag>
+              <p>提交记录：<code>{{ receipt.record }}</code></p>
+              <p v-if="!verification || routeState.tone === 'danger'" class="risk">文件已提交，路由尚未核实或核验异常。请核对原记录与运行时验证，不可直接重发。</p>
+              <p v-if="rollbackId">草稿未随回滚更改。如需继续编辑，请从项目重新同步。</p>
+            </div>
+            <template v-if="changes">
+              <p v-if="preview">目标：<code>{{ project }}</code></p>
+              <ProjectDiffPanel :files="changes.files" :diff="preview?.diff" :rollback="!!rollbackId" />
+              <template v-if="preview">
+                <p v-for="warning in preview.warnings" :key="warning" class="risk">{{ warning }}</p>
+                <p v-if="rollbackId && changed" class="risk">恢复旧版本可能覆盖当前修改或删除新增文件。不会回滚本机全局设置。</p>
+                <el-checkbox v-if="changed && needsConsent" v-model="dispatchConfirmed" :disabled="locked">我确认允许此项目自动派发并执行任务</el-checkbox>
+                <div class="df-actions">
+                  <el-button v-if="changed" :type="rollbackId ? 'danger' : 'primary'" :disabled="locked || !!blocked || repairPending || (needsConsent && !dispatchConfirmed)" @click="confirmChanges">
+                    {{ rollbackId ? '确认回滚并验证' : '确认写入项目并验证' }}
+                  </el-button>
+                  <el-button :disabled="locked" @click="invalidate">取消预览</el-button>
+                </div>
+              </template>
+            </template>
+            <p v-else-if="!error && !stale" role="status">
+              {{ busy ? `${busy}中…` : '预览不会写入。确认后将备份变更文件，并重新读取项目核验路由，不会自动调用模型。' }}
+            </p>
+          </section>
+          <DeployHostSettings v-if="hostEnvironment" :key="verifyKey" :environment="hostEnvironment" />
+          <section class="df-panel block">
+            <div class="line between">
+              <h2>项目记录</h2>
+              <el-button :icon="Refresh" :disabled="locked" @click="perform('读取记录', loadHistory)">刷新记录</el-button>
+            </div>
+            <p v-if="historyError" class="danger" role="alert">{{ historyError }}</p>
+            <p v-else-if="!history.length && !busy">该目录暂无部署记录。</p>
+            <div v-for="row in history" :key="row.id" class="line record">
+              <span>{{ row.kind === 'rollback' ? '回滚' : '写入' }} · {{ new Date(row.time).toLocaleString('zh-CN') }}</span>
+              <code>{{ row.id }}</code>
+              <el-button :disabled="locked || !!blocked || repairPending" @click="prepare(row.id)">预览回滚</el-button>
+            </div>
+          </section>
+          <div class="step-actions">
+            <el-button @click="activeStep='source'">上一步</el-button>
+            <el-button type="primary" @click="activeStep='verify'">下一步：核验与对照</el-button>
+          </div>
+        </template>
+      </el-tab-pane>
+      <el-tab-pane name="verify">
+        <template #label><span>4. 核验与对照 <el-tag v-if="stepReady.verify" size="small" type="success">有数据</el-tag></span></template>
+        <el-alert v-if="!stepReady.project" type="info" title="请先完成第 1 步读取项目。" :closable="false" />
+        <template v-if="stepReady.project">
+          <RouteComparison v-if="disk?.config" :candidate="plan?.config" :disk="disk.config"
+            :disk-hash="disk.modelHash" :report="verification" :origin="originLabel"/>
+          <ScenePreview v-if="disk?.config" :linked="isBound" :project="project" :revision="disk.projectRevision" :config="disk.config"/>
+          <ProjectVerification :key="project" :project="project" :refresh-key="verifyKey" @state="verification = $event" />
+          <div class="step-actions">
+            <el-button @click="activeStep='apply'">上一步</el-button>
+            <RouterLink v-if="isBound" to="/delivery" class="el-button">前往交付评估</RouterLink>
+          </div>
+        </template>
+      </el-tab-pane>
+    </el-tabs>
       <SaveProfileDialog ref="saveDialog" />
     </template>
   </section>
@@ -722,4 +746,12 @@ code { font-size: 13px; min-width: 0; white-space: pre-wrap; user-select: text; 
   .columns .block { grid-column: 1 / -1; }
   .columns .block + .block { border-inline-start: 0; border-top: 1px solid var(--df-line); }
 }
+
+.deploy-steps { margin-top: 16px; }
+.deploy-steps :deep(.el-tabs__header) { margin-bottom: 16px; border-bottom: 1px solid var(--df-line, #e4e7ed); }
+.deploy-steps :deep(.el-tabs__item) { font-weight: 600; }
+.deploy-steps :deep(.el-tabs__item .el-tag) { margin-left: 6px; }
+.step-summary { padding: clamp(12px, 1.5vw, 18px); gap: 8px; }
+.step-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.step-actions-panel { padding: clamp(12px, 1.5vw, 18px); gap: 8px; margin-bottom: 14px; }
 </style>
