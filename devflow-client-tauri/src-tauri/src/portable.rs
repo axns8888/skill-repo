@@ -74,7 +74,81 @@ pub(crate) fn root() -> Result<Option<PathBuf>, String> {
   Ok(check_path(&dir.join("devflow-portable.json"), false, true)?.then(|| dir.to_owned()))
 }
 
+/// 首次在新主机运行时，从同一父目录下的旧版本主体目录合并用户配置与基线。
+fn migrate_legacy_user_data(root: &Path, target: &Path) -> Result<(), String> {
+  if target.join("baseline.json").is_file() && target.join("model-routing.json").is_file() { return Ok(()); }
+  let parent = root.parent().ok_or("无法定位客户端父目录")?;
+  let mut parents = vec![parent.to_path_buf()];
+  if let Some(upper) = parent.parent() { parents.push(upper.to_path_buf()); }
+  let mut candidates = Vec::new();
+  for parent in parents {
+    let Ok(entries) = fs::read_dir(&parent) else { continue };
+    for entry in entries.flatten() {
+    let path = entry.path();
+    if path == root { continue; }
+    let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
+    if !name.starts_with("DevFlow-") || !name.ends_with("-win-x64") { continue; }
+    if check_path(&path, true, true).unwrap_or(false) {
+      let time = fs::metadata(&path).map(|m| m.modified().ok()).ok().flatten();
+      candidates.push((time, path));
+    }
+    }
+  }
+  candidates.sort_by(|a, b| b.0.cmp(&a.0));
+  let Some((_, latest)) = candidates.first() else { return Ok(()); };
+  fs::create_dir_all(target).map_err(|_| "无法创建外置数据目录")?;
+  fn copy_if_newer(from: &Path, to: &Path) -> Result<(), String> {
+    if !check_path(from, false, true).unwrap_or(false) { return Ok(()); }
+    let meta = fs::metadata(from).map_err(|_| "无法读取旧配置")?;
+    if meta.len() > 1024 * 1024 { return Ok(()); }
+    if to.is_file() && fs::metadata(to).map(|m| m.modified().ok()).ok().flatten() >= meta.modified().ok() { return Ok(()); }
+    if let Some(parent) = to.parent() { fs::create_dir_all(parent).map_err(|_| "无法创建配置目录")?; }
+    fs::copy(from, to).map_err(|_| "合并旧配置失败")?;
+    Ok(())
+  }
+  for name in ["baseline.json", "model-routing.json", "catalog.json", "project-state.json", "routing-resources.json"] {
+    copy_if_newer(&latest.join("data").join(name), &target.join(name))?;
+  }
+  for (from_rel, to_rel) in [("data/templates", "templates"), ("data/deployments", "deployments"), ("data/backups", "backups"), ("version", "version")] {
+    let from_dir = latest.join(from_rel);
+    if !check_path(&from_dir, true, true).unwrap_or(false) { continue; }
+    for entry in fs::read_dir(&from_dir).map_err(|_| "无法读取旧配置目录")?.flatten() {
+      if entry.file_type().map(|t| t.is_file()).unwrap_or(false) {
+        copy_if_newer(&entry.path(), &target.join(to_rel).join(entry.file_name()))?;
+      }
+    }
+  }
+  if !check_path(&latest.join("data"), true, true).unwrap_or(false) { return Ok(()); }
+  for entry in fs::read_dir(latest.join("data")).map_err(|_| "无法读取旧数据目录")?.flatten() {
+    let name = entry.file_name();
+    let text = name.to_string_lossy();
+    if text.starts_with("project-binding-") && text.ends_with(".json") {
+      copy_if_newer(&entry.path(), &target.join(name))?;
+    }
+  }
+  Ok(())
+}
+
+/// 用户可编辑数据目录：优先取便携标记声明的同级外置目录（../<name>），否则用包内 data。
 pub(crate) fn data_path(root: &Path) -> Result<PathBuf, String> {
+  if let Ok(text) = fs::read_to_string(root.join("devflow-portable.json")) {
+    if let Ok(value) = serde_json::from_str::<Value>(&text) {
+      if let Some(dir) = value.get("userDataDir").and_then(Value::as_str) {
+        if let Some(name) = dir.strip_prefix("../") {
+          if !name.is_empty() && name.len() <= 64 && !name.contains(['/', '\\', ':']) && !name.contains("..") {
+            let target = root.parent().ok_or("无法解析外置数据目录")?.join(name);
+            for part in target.ancestors().collect::<Vec<_>>().into_iter().rev() {
+              check_path(part, true, true)?;
+            }
+            #[cfg(windows)]
+            if !local_drive(&target) { return Err("外置数据目录必须在本地磁盘".into()); }
+            migrate_legacy_user_data(root, &target)?;
+            return Ok(target);
+          }
+        }
+      }
+    }
+  }
   let data = root.join("data");
   check_path(&data, true, true)?;
   Ok(data)
@@ -89,6 +163,13 @@ fn resource(root: &Path, name: &str) -> Result<PathBuf, String> {
     check_path(&path, parts.peek().is_some(), false)?;
   }
   Ok(path)
+}
+
+pub(crate) fn script(relative: &'static str) -> Result<PathBuf, String> {
+  match root()? {
+    Some(root) => resource(&root, relative),
+    None => Ok(Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(relative)),
+  }
 }
 
 pub(crate) fn skill(relative: &'static str) -> Result<PathBuf, String> {
@@ -113,7 +194,7 @@ fn digest(v: &Value) -> bool {
   v.as_str().is_some_and(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
 }
 
-fn only(v: &Value, fields: &[&str]) -> bool {
+pub(crate) fn only(v: &Value, fields: &[&str]) -> bool {
   v.as_object().is_some_and(|obj| obj.keys().all(|k| fields.contains(&k.as_str())))
 }
 
@@ -470,6 +551,41 @@ pub(crate) async fn deploy(app: &tauri::AppHandle, payload: Value) -> Result<Val
 
 #[cfg(test)]
 mod tests {
+  #[test]
+  fn data_path_uses_external_user_data_dir_and_rejects_unsafe_names() {
+    let tmp = std::env::temp_dir().join(format!("df-external-{}", std::process::id()));
+    let root = tmp.join("DevFlow-0.2.25-win-x64");
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("devflow-portable.json"), r#"{"version":"0.2.25","userDataDir":"../DevFlowUserData","files":{}}"#).unwrap();
+    assert_eq!(data_path(&root).unwrap(), tmp.join("DevFlowUserData"));
+    fs::write(root.join("devflow-portable.json"), r#"{"version":"0.2.25","userDataDir":"../bad/name","files":{}}"#).unwrap();
+    assert_eq!(data_path(&root).unwrap(), root.join("data"));
+    fs::remove_dir_all(&tmp).unwrap();
+  }
+
+  #[test]
+  fn first_run_merges_previous_version_user_data() {
+    let tmp = std::env::temp_dir().join(format!("df-migrate-{}-{}", std::process::id(), 1));
+    let old = tmp.join("DevFlow-0.2.24-win-x64");
+    let new = tmp.join("DevFlow-0.2.25-win-x64");
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(old.join("data")).unwrap();
+    fs::create_dir_all(old.join("version")).unwrap();
+    fs::create_dir_all(&new).unwrap();
+    fs::write(old.join("data/baseline.json"), "{}").unwrap();
+    fs::write(old.join("data/model-routing.json"), "{\"version\":1}").unwrap();
+    fs::write(old.join("version/p-demo.json"), "{}").unwrap();
+    fs::write(new.join("devflow-portable.json"), r#"{"version":"0.2.25","userDataDir":"../DevFlowUserData","files":{}}"#).unwrap();
+    let dir = data_path(&new).unwrap();
+    assert_eq!(dir, tmp.join("DevFlowUserData"));
+    assert_eq!(fs::read_to_string(dir.join("model-routing.json")).unwrap(), "{\"version\":1}");
+    assert!(dir.join("version/p-demo.json").is_file());
+    fs::write(dir.join("model-routing.json"), "{\"version\":2}").unwrap();
+    let _ = data_path(&new).unwrap();
+    assert_eq!(fs::read_to_string(dir.join("model-routing.json")).unwrap(), "{\"version\":2}");
+    fs::remove_dir_all(&tmp).unwrap();
+  }
   use super::*;
   use serde_json::json;
 

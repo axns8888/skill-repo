@@ -1,8 +1,8 @@
-# DevFlow 0.2.24 · Windows x64 便携客户端
+# DevFlow 0.2.25 · Windows x64 便携客户端
 
 ## 升级与保留编辑内容
 
-压缩包名固定为 `DevFlow-win-x64.zip`（不含版本号，方便直接替换），解压到带版本号的客户端目录（例如 `DevFlow-0.2.20-win-x64`）并选择覆盖同名程序文件即可，**不需要挑选任何文件**。压缩包只含程序文件（`DevFlow.exe`、`runtime/`、`scripts/`、`skills/`、`src/`、`data/baseline.json`、`data/templates/`、`devflow-portable.json`、`使用说明.txt`），不包含个人 `data/` 配置与 `version/` 方案；首次运行时若缺少空档案会自动创建。版本可在目录名、客户端左下角和 `devflow-portable.json` 中查看。跨电脑迁移时只带 `version/` 方案文件导入，不要整份复制 `data/`。
+压缩包名固定为 `DevFlow-win-x64.zip`，解压后得到统一父目录 `DevFlow-win-x64/`，其内是带版本号的应用运行主体目录（例如 `DevFlow-0.2.25-win-x64`）；用户配置位于与主体同级的 `DevFlowUserData/`，由主体内 `devflow-portable.json` 的 `userDataDir: ../DevFlowUserData` 指向。升级时只需替换父目录下的应用主体目录，`DevFlowUserData/` 原地保留；压缩包本身不含用户文件。在其他主机首次运行时，若同一层或上一层存在旧版本应用目录 `DevFlow-*-win-x64`，客户端会自动把其中的用户配置与基线合并进 `DevFlowUserData/`，按较新保留、不覆盖已有编辑。压缩包只含程序文件（`DevFlow.exe`、`runtime/`、`scripts/`、`skills/`、`src/`、`data/baseline.json`、`data/owned-skills.json`、`data/templates/`、`devflow-portable.json`、`使用说明.txt`），不包含个人配置与方案；用户可编辑配置统一外置到客户端目录同级的 `DevFlowUserData`（工作副本、供应商档案、项目绑定与状态、部署记录、备份和 `version/` 方案），由 `devflow-portable.json` 的 `userDataDir` 指向；该目录本身直接等价于原 `data/` 目录，根下含随包同步的 `baseline.json` 与 `templates/`，以及工作副本、供应商档案、项目绑定与状态、路由资源、提示词（`prompts.json`）、部署记录和 `version/` 方案。升级到新版本目录时自动沿用同一外置目录，重新打包也会把旧版用户配置引入，不会丢失；首次运行时若缺少空档案会自动创建。版本可在目录名、客户端左下角和 `devflow-portable.json` 中查看。跨电脑迁移时只带 `version/` 方案文件导入，不要整份复制 `data/`。
 
 ## 在目标电脑使用
 

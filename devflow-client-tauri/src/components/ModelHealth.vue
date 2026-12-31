@@ -2,10 +2,11 @@
 import { useSceneReferences } from '@/lib/use-display-order.js';
 import { computed, ref, shallowRef } from 'vue';
 import { ElMessageBox } from 'element-plus';
-import { healthReport, planModelChange } from '../lib/model-health.js';
+import { healthReport, planModelChange, childPresetAudit, alignChildPreset } from '../lib/model-health.js';
 import { modelReferences } from '../lib/model-rename.js';
 import { sceneModelOptions } from '../lib/routing-resources.js';
 import { useConfigStore } from '@/stores/config';
+import { api } from '../lib/api.js';
 import { useJsonEditor } from '@/stores/editor';
 const store=useConfigStore(), editor=useJsonEditor();
 const emit=defineEmits(['applied']);
@@ -21,9 +22,11 @@ const report=computed(()=>{
 const issues=useSceneReferences(()=>store.doc,()=>report.value.issues);
 const failed=computed(()=>report.value.presets.filter(p=>!p.ready));
 const activeFailed=computed(()=>report.value.presets.filter(p=>p.active && !p.ready));
+const childIssues=computed(()=>childPresetAudit(store.doc ?? {}));
 const unusedIssues=computed(()=>report.value.issues.filter(i=>!i.active).length);
 const actions={replace:'批量改派',disable:'停用模型',delete:'删除模型'};
 const showHealth=ref(false), showPlan=ref(false), source=ref(''), target=ref(''), action=ref('replace');
+const probePlan=shallowRef(null), probeResult=shallowRef(null), probeBusy=ref(false), probeError=ref('');
 const original=shallowRef(null), entry=shallowRef(null), retire=ref([]);
 const protectedPreset=computed(()=>store.scope ? null : store.state?.projectSettings?.model_association?.preset);
 function open(id,operation,patch=null) {
@@ -31,6 +34,33 @@ function open(id,operation,patch=null) {
   source.value=id; target.value=''; retire.value=[]; action.value=operation; entry.value=patch; original.value=store.doc; showPlan.value=true;
 }
 defineExpose({open});
+async function runProbePlan() {
+  if (store.busy || probeBusy.value || !store.doc) return;
+  probeBusy.value=true; probeError.value='';
+  try { const r=await api.routeProbePlan(store.doc); probePlan.value=r.plan; probeResult.value=r.comparison; }
+  catch(e) { probeError.value=e.message; }
+  finally { probeBusy.value=false; }
+}
+async function runProbeReceipts() {
+  if (store.busy || probeBusy.value || !probePlan.value) return;
+  probeBusy.value=true; probeError.value='';
+  try { probeResult.value=await api.routeProbeReceipts(probePlan.value); }
+  catch(e) { probeError.value=e.message; }
+  finally { probeBusy.value=false; }
+}
+async function copyProbeList() {
+  if (!probePlan.value) return;
+  const lines=probePlan.value.probes.map(p=>p.mode==='no_route'
+    ? '默认对照：不传供应商/模型/强度，只回报 MARKER='+p.marker
+    : 'MARKER='+p.marker+'；provider='+p.expected.provider+'；model='+p.expected.model+'；reasoning_effort='+(p.expected.reasoning||'默认'));
+  try { await navigator.clipboard.writeText(lines.join('\n')); store.toast('探针清单已复制，可在 DSH 会话中逐项执行。','success'); }
+  catch(e) { probeError.value='无法访问剪贴板，请手动复制计划表。'; }
+}
+function alignChild() {
+  if (store.busy || !store.doc) return;
+  try { store.replaceDraft(alignChildPreset(store.doc)); store.toast('子级方案已对齐到活动方案，保存后生效。','success'); }
+  catch(e) { store.toast(e.message,'error'); }
+}
 const refs=computed(()=>original.value && modelReferences(original.value,source.value));
 const removable=computed(()=>refs.value.defaults.filter(k=>![original.value.active_preset,original.value.dsh?.child_preset,protectedPreset.value].includes(k)));
 const affected=useSceneReferences(()=>original.value,()=>refs.value?.affected.filter(row=>!retire.value.includes(row.presetId)) ?? []);
@@ -64,6 +94,9 @@ async function apply() {
     <p>按当前草稿检查当前生效方案（活动方案、子任务方案与项目关联方案）· {{report.presets.length-failed.length}} / {{report.presets.length}} 套可编译。仅检查配置，不调用供应商。</p>
     <el-checkbox v-model="includeAll" style="margin-bottom:8px">同时检查未启用预设（含历史方案继承的默认模型）</el-checkbox>
     <el-alert v-if="activeFailed.length" title="当前活动方案无法完整编译，请优先修复" :closable="false" type="error"/>
+    <el-alert v-if="childIssues.length" :title="'子级方案与活动方案存在 '+childIssues.length+' 处模型或强度差异'" :closable="false" type="warning">
+      <template #default><div v-for="(i,k) in childIssues" :key="k">{{i.message}}</div><el-button link type="primary" @click="alignChild">对齐到活动方案</el-button></template>
+    </el-alert>
     <div v-for="p in failed" :key="p.id" class="issue"><b>{{p.label}}</b><span>{{p.reason}}</span></div>
     <el-table v-if="report.issues.length" :data="issues" max-height="370">
       <el-table-column label="是否启用" width="100"><template #default="{row}"><el-tag size="small" :type="row.active ? 'warning' : 'info'">{{row.active ? '当前活动' : '未启用'}}</el-tag></template></el-table-column>
@@ -73,6 +106,27 @@ async function apply() {
       <el-table-column width="106"><template #default="{row}"><el-button link type="primary" @click="open(row.tier,'replace')">批量改派</el-button></template></el-table-column>
     </el-table>
     <el-empty v-else-if="!failed.length" description="未发现配置问题" :image-size="66"/>
+    <el-divider content-position="left">路由实测</el-divider>
+    <p>按当前草稿生成最小只读探针计划；探针在 DSH 会话内执行后，可只读读取会话回执并逐项核对。不登录、不提交表单、不修改运行中的会话。</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <el-button :disabled="probeBusy || store.busy" @click="runProbePlan">生成探针计划</el-button>
+      <el-button :disabled="!probePlan" @click="copyProbeList">复制探针清单</el-button>
+      <el-button type="primary" :disabled="!probePlan || probeBusy || store.busy" @click="runProbeReceipts">读取回执并核对</el-button>
+    </div>
+    <el-alert v-if="probeError" :title="probeError" :closable="false" type="error"/>
+    <el-alert v-if="probePlan && probePlan.summary.unauthorized" :title="'有 '+probePlan.summary.unauthorized+' 个组合不在 DSH 允许列表，已标记为未授权，不会静默回退'" :closable="false" type="warning"/>
+    <el-table v-if="probePlan" :data="probePlan.probes" max-height="240" size="small">
+      <el-table-column label="标记" prop="marker" min-width="200"/>
+      <el-table-column label="覆盖场景" min-width="110"><template #default="{row}">{{row.scenarios.length ? row.scenarios.join('、') : '默认对照'}}</template></el-table-column>
+      <el-table-column label="期望路由" min-width="180"><template #default="{row}">{{row.expected ? (row.expected.provider+' / '+row.expected.model+' / '+(row.expected.reasoning||'默认')) : '不传路由参数'}}</template></el-table-column>
+      <el-table-column label="授权" width="100"><template #default="{row}"><el-tag size="small" :type="row.authorized ? 'success' : 'danger'">{{row.authorized ? '已授权' : '未授权'}}</el-tag></template></el-table-column>
+    </el-table>
+    <p v-if="probeResult">核对结果：通过 {{probeResult.summary.pass}} / 显式 {{probePlan.summary.explicit}}；失败 {{probeResult.summary.fail}}；缺回执 {{probeResult.summary.missing}}；默认对照实测 {{probeResult.summary.defaultModel ? (probeResult.summary.defaultModel.provider+' / '+probeResult.summary.defaultModel.model) : '未观测'}}</p>
+    <el-table v-if="probeResult" :data="probeResult.rows" max-height="220" size="small">
+      <el-table-column label="标记" prop="marker" min-width="190"/>
+      <el-table-column label="状态" width="90"><template #default="{row}"><el-tag size="small" :type="row.status==='pass'?'success':(row.status==='fail'?'danger':'info')">{{row.status}}</el-tag></template></el-table-column>
+      <el-table-column label="实测路由" min-width="200"><template #default="{row}">{{row.actual ? (row.actual.provider+' / '+row.actual.model+' / '+(row.actual.reasoningEffort||'默认')) : '—'}}</template></el-table-column>
+    </el-table>
     <template #footer><el-button @click="showHealth=false">关闭</el-button></template>
   </el-dialog>
   <el-dialog v-model="showPlan" :title="actions[action]" append-to-body width="min(660px,95vw)" top="6vh" :close-on-click-modal="false">

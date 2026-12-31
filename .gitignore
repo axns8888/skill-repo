@@ -48,3 +48,6 @@ coverage/
 
 # Local DSH/Multica task requests and runtime state
 .dsh-multica/
+.dsh-local-desktop/
+.devflow/environment.json
+model-routing.json.bak-*

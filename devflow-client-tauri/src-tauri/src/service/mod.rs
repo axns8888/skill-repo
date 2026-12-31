@@ -5,5 +5,8 @@ pub mod execution_service;
 pub mod catalog_service;
 pub mod profile_service;
 pub mod project_service;
+pub mod prompt_service;
+pub mod skill_manager_service;
+pub mod route_probe_service;
 pub mod routing_resources;
 pub mod template_service;

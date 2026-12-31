@@ -1,8 +1,10 @@
 <script setup>
 import { computed } from 'vue';
 import { inspect, STAGES, setActivePreset, updateDsh, updateMeta } from '../lib/config-engine.js';
+import { childPresetAudit, alignChildPreset } from '../lib/model-health.js';
 const props = defineProps({ doc: Object, mutate: Function, notify: Function });
 const report = computed(() => { try { return inspect(props.doc); } catch (e) { return { error: e.message, presets: [], scenarios: [], models: [], ready: false }; } });
+const childIssues = computed(() => childPresetAudit(props.doc));
 const stageRows = computed(() => STAGES.map(stage => {
   const scene = props.doc.stage_scenarios?.[stage];
   const sel = scene ? report.value.scenarios.find(s => s.id === scene)?.selection : null;
@@ -10,6 +12,10 @@ const stageRows = computed(() => STAGES.map(stage => {
 }));
 function applyActive(event) {
   try { props.mutate(doc => setActivePreset(doc, event.target.value)); props.notify('活动方案已切换为 ' + event.target.value, 'ok'); }
+  catch (e) { props.notify(e.message, 'error'); }
+}
+function alignChild() {
+  try { props.mutate(doc => alignChildPreset(doc)); props.notify('子级方案已对齐到活动方案', 'ok'); }
   catch (e) { props.notify(e.message, 'error'); }
 }
 function setNote(index, value) {
@@ -50,7 +56,9 @@ function toggleDshScenario(id, checked) {
     <div class="panel">
       <div class="panel-head"><h2>DSH 协同配置</h2><span class="note">仅影响纯 DSH 普通 subagent 会话</span></div>
       <div class="panel-body">
-        <div class="field"><span>子级方案</span><select :value="doc.dsh?.child_preset ?? ''" @change="mutate(d => updateDsh(d, { child_preset: $event.target.value }))"><option v-for="p in report.presets" :key="p.id" :value="p.id">{{ p.label }}</option></select></div>
+        <div class="field"><span>子级方案</span><select :value="doc.dsh?.child_preset ?? ''" @change="mutate(d => updateDsh(d, { child_preset: $event.target.value }))"><option v-for="p in report.presets" :key="p.id" :value="p.id">{{ p.label }}{{ p.ready ? '' : ' · 不可用' }}</option></select></div>
+        <div v-if="childIssues.length" class="status error">子级方案与活动方案存在 {{ childIssues.length }} 处差异：{{ childIssues.map(i => i.message).join('；') }}</div>
+        <div v-if="doc.dsh?.child_preset && doc.dsh.child_preset !== doc.active_preset" class="field"><button @click="alignChild">对齐到活动方案</button></div>
         <div class="field top"><span>子级场景</span><div class="checks"><label v-for="s in report.scenarios" :key="s.id"><input type="checkbox" :checked="(doc.dsh?.scenarios ?? []).includes(s.id)" @change="toggleDshScenario(s.id, $event.target.checked)">{{ s.id }}</label></div></div>
         <div class="field top"><span>原生强度模型</span><div class="checks"><label v-for="m in report.models.filter(m => ['codex','claude'].includes(m.executor))" :key="m.id"><input type="checkbox" :checked="(doc.dsh?.native_reasoning_models ?? []).includes(m.id)" @change="mutate(d => { const cur=d.dsh?.native_reasoning_models??[]; const next=$event.target.checked?[...new Set([...cur,m.id])]:cur.filter(x=>x!==m.id); return updateDsh(d,{ native_reasoning_models: next }); })">{{ m.id }}</label></div></div>
       </div>

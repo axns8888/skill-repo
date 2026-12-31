@@ -2,10 +2,9 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $root
-$tool = Join-Path $env:USERPROFILE '.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin'
-$env:RUSTC = Join-Path $tool 'rustc.exe'
-$env:RUSTDOC = Join-Path $tool 'rustdoc.exe'
-if (-not (Test-Path -LiteralPath $env:RUSTC)) { throw '找不到 rustup MSVC 工具链' }
+
+$sysroot = (& rustc --print sysroot).Trim()
+if ($sysroot -notmatch 'FlyEnv-Data') { throw 'Rust 环境未指向 FlyEnv：' + $sysroot }
 npm run build
 if ($LASTEXITCODE -ne 0) { throw '前端构建失败' }
 & cargo test --manifest-path src-tauri/Cargo.toml

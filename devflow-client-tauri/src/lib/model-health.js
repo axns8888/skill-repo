@@ -1,6 +1,42 @@
 import { clone, validate, compile, scenarioSelection, browserRoute, has, removeModel } from './config-engine.js';
 import { modelReferences } from './model-rename.js';
 
+function effectiveRoute(doc, presetId, scene) {
+  const preset = doc.presets?.[presetId];
+  if (!preset) return null;
+  const selection = scenarioSelection(doc, preset, scene);
+  const model = doc.models?.[selection.tier];
+  return { tier: selection.tier, provider: model?.provider ?? null, model: model?.model ?? null,
+    reasoning: selection.reasoning ?? model?.reasoning ?? null };
+}
+
+export function childPresetAudit(doc) {
+  const issues = [];
+  const childId = doc.dsh?.child_preset, activeId = doc.active_preset;
+  if (!childId || !activeId || !doc.presets?.[childId] || !doc.presets?.[activeId] || childId === activeId) return issues;
+  for (const scene of doc.dsh?.scenarios ?? []) {
+    if (!doc.scenarios?.[scene]) continue;
+    let main, child;
+    try { main = effectiveRoute(doc, activeId, scene); child = effectiveRoute(doc, childId, scene); }
+    catch { continue; }
+    if (!main || !child) continue;
+    const label = doc.scenarios[scene].label || scene;
+    if (main.tier !== child.tier || main.provider !== child.provider || main.model !== child.model)
+      issues.push({ preset: childId, tier: child.tier, scene, code: 'child_model_mismatch', active: true,
+        message: `子级方案与活动方案的「${label}」模型不同（${main.provider}/${main.model} → ${child.provider}/${child.model}）` });
+    else if (main.reasoning !== child.reasoning)
+      issues.push({ preset: childId, tier: child.tier, scene, code: 'child_reasoning_mismatch', active: true,
+        message: `子级方案与活动方案的「${label}」推理强度不同（${main.reasoning} → ${child.reasoning}）` });
+  }
+  return issues;
+}
+
+export function alignChildPreset(doc) {
+  const next = clone(doc);
+  next.dsh = { ...(next.dsh ?? {}), child_preset: next.active_preset };
+  return validate(next);
+}
+
 export function healthReport(doc) {
   const issues = [];
   const child = doc.dsh?.child_preset;
@@ -37,6 +73,7 @@ export function healthReport(doc) {
     try {compile(doc,id);} catch(e) {reason=e.message;}
     return {id, label:p.label, reason, ready:!reason, active:id===doc.active_preset || id===doc.dsh?.child_preset, count:issues.length-start};
   });
+  issues.push(...childPresetAudit(doc));
   return {presets,issues};
 }
 

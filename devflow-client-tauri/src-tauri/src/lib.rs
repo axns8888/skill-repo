@@ -78,6 +78,25 @@ fn config_restore_backup(app: AppHandle, name: String) -> Result<Value, String> 
 #[tauri::command]
 fn config_live_snapshot(payload: LiveSnapshotRequest) -> Result<Value, String> { config_service::config_live_snapshot(payload.url, payload.token) }
 #[tauri::command]
+async fn skill_env_probe(action: String) -> Result<Value, String> { service::skill_manager_service::env_probe(&action).await }
+#[tauri::command]
+async fn skill_inventory(refresh_latest: bool) -> Result<Value, String> { service::skill_manager_service::inventory(refresh_latest).await }
+#[tauri::command]
+async fn skill_update(confirm: bool) -> Result<Value, String> { service::skill_manager_service::update(serde_json::json!({"confirm":confirm})).await }
+#[tauri::command]
+fn prompt_load(app: tauri::AppHandle) -> Result<Value, String> { service::prompt_service::prompt_load(app) }
+#[tauri::command]
+fn prompt_save(app: tauri::AppHandle, items: Value, revision: Option<String>) -> Result<Value, String> {
+  let mut payload = serde_json::Map::new();
+  payload.insert("items".into(), items);
+  if let Some(rev) = revision { payload.insert("revision".into(), serde_json::Value::String(rev)); }
+  service::prompt_service::prompt_save(app, Value::Object(payload))
+}
+#[tauri::command]
+async fn route_probe_plan(doc: Value) -> Result<Value, String> { service::route_probe_service::run(service::route_probe_service::Operation::Plan(doc)).await }
+#[tauri::command]
+async fn route_probe_receipts(plan: Value) -> Result<Value, String> { service::route_probe_service::run(service::route_probe_service::Operation::Receipts(Some(plan))).await }
+#[tauri::command]
 fn project_load(app: AppHandle) -> Result<Value, String> { project_service::project_load(app) }
 #[tauri::command]
 fn project_save(app: AppHandle, payload: ProjectSavePayload) -> Result<Value, String> { json_result(project_service::project_save(app, payload)) }
@@ -104,6 +123,8 @@ pub fn run() {
       service_info, config_load, config_save, config_import, config_export, config_validate,
       config_reset_baseline, config_restore_backup, config_live_snapshot,
       project_load, project_save, template_preview, template_apply, template_record, profile_location,
+      route_probe_plan, route_probe_receipts, prompt_load, prompt_save,
+      skill_env_probe, skill_inventory, skill_update,
       pick_project, project_deployment, bind_project_directory, bound_project_directory
     ])
     .build(context)

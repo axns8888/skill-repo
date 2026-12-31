@@ -6,6 +6,7 @@ import { homedir, hostname } from 'node:os';
 import { promisify } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { parse as parseDoc, validate as validateDoc, inspect as inspectDoc } from '../src/lib/config-engine.js';
 import { preview as previewTemplate, apply as applyTemplate } from '../src/lib/template-engine.js';
 
@@ -16,6 +17,7 @@ const templateDir = path.join(dataDir, 'templates');
 const oldHostsDir = path.join(dataDir, 'hosts');
 const profilesDir = path.join(dataDir, 'profiles');
 const working = path.join(dataDir, 'model-routing.json');
+const promptsFile = path.join(dataDir, 'prompts.json');
 const baseline = path.join(dataDir, 'baseline.json');
 const projectFile = path.join(dataDir, 'project-state.json');
 const hash = text => createHash('sha256').update(text).digest('hex');
@@ -453,7 +455,52 @@ const server = http.createServer(async (req, res) => {
       }
     }
     const payload = await body(req);
+    if (p === '/api/route-probe/plan' && req.method === 'POST') {
+      try { return send(200, await createRequire(import.meta.url)('../scripts/route-probe-bridge.cjs').run('plan', payload)); } catch (e) { return send(400, { error: e.code === 'MODULE_NOT_FOUND' ? '当前运行目录缺少路由实测模块' : (e.message || '探针计划生成失败') }); }
+    }
+    if (['/api/skills/probe', '/api/skills/inventory', '/api/skills/update'].includes(p) && req.method === 'POST') {
+      try {
+        const mgr = await import('../src/lib/skill-manager.js');
+        const owned = path.join(root, 'data', 'owned-skills.json');
+        if (p === '/api/skills/probe') return send(200, payload?.action === 'vpn' ? mgr.vpnProbe() : await mgr.networkProbe());
+        if (p === '/api/skills/inventory') return send(200, mgr.inventory(owned, path.join(os.homedir(), '.agents', 'skills'), payload?.refreshLatest === true));
+        return send(200, mgr.update(payload?.confirm, owned));
+      } catch (e) { return send(400, { error: e.message || '技能管理操作失败' }); }
+    }
+    if (p === '/api/route-probe/receipts' && req.method === 'POST') {
+      try { return send(200, await createRequire(import.meta.url)('../scripts/route-probe-bridge.cjs').run('receipts', payload)); } catch (e) { return send(400, { error: e.code === 'MODULE_NOT_FOUND' ? '当前运行目录缺少路由实测模块' : (e.message || '会话回执读取失败') }); }
+    }
     if (p === '/health') return send(200, { status: 'ok', service: 'devflow-client-tauri', revision: state().revision });
+    if (p === '/api/prompts/load' && req.method === 'POST') {
+      try {
+        const prompts = await import('../src/lib/prompts.js');
+        if (!fs.existsSync(promptsFile)) {
+          const seeded = { version: 1, items: prompts.builtinItems() };
+          seeded.revision = prompts.revision(seeded.items);
+          fs.writeFileSync(promptsFile, JSON.stringify(seeded, null, 2) + '\n');
+          return send(200, seeded);
+        }
+        const raw = JSON.parse(fs.readFileSync(promptsFile, 'utf8'));
+        const upgraded = prompts.upgradeBuiltin(raw.items ?? []);
+        if (upgraded.changed) {
+          const saved = { version: 1, revision: prompts.revision(upgraded.items), items: upgraded.items };
+          const tmp = promptsFile + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(saved, null, 2) + '\n'); fs.renameSync(tmp, promptsFile);
+          return send(200, saved);
+        }
+        return send(200, { version: 1, revision: prompts.revision(raw.items ?? []), items: raw.items ?? [] });
+      } catch { return send(400, { error: '读取提示词失败' }); }
+    }
+    if (p === '/api/prompts/save' && req.method === 'POST') {
+      try {
+        const prompts = await import('../src/lib/prompts.js');
+        const raw = fs.existsSync(promptsFile) ? JSON.parse(fs.readFileSync(promptsFile, 'utf8')) : { version: 1, items: [] };
+        const curRev = prompts.revision(raw.items ?? []);
+        if (payload?.revision && payload.revision !== curRev) return send(409, { error: 'CONFLICT: 提示词已被其他窗口修改，请重新读取' });
+        const saved = prompts.normalize(payload?.items ?? [], prompts.indexItems(raw.items ?? []));
+        const tmp = promptsFile + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(saved, null, 2) + '\n'); fs.renameSync(tmp, promptsFile);
+        return send(200, saved);
+      } catch (e) { return send(400, { error: e.message || '保存提示词失败' }); }
+    }
     if (p === '/api/execution-center' && req.method === 'GET') return send(200, await executionCenter());
     if (p === '/api/config' && req.method === 'GET') return send(200, configPayload());
     if (p === '/api/config' && req.method === 'PUT') {

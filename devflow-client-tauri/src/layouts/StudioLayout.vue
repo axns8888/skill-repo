@@ -24,7 +24,7 @@ const drawer = ref(false), collapsed = computed(() => compact.value ? !drawer.va
 function toggleRail() { if (compact.value) drawer.value = !drawer.value; else prefs.setCollapse(!prefs.isCollapse); }
 const groupPaths = [{ title: '工作空间', paths: ['/diagnostics', '/execution-center', '/project', '/deploy', '/delivery'] },
   { title: '模型编排', paths: ['/models', '/resources', '/scenes', '/stages', '/profiles'] },
-  { title: '资源与工具', paths: ['/catalog', '/dsh', '/advanced'] }];
+  { title: '资源与工具', paths: ['/catalog', '/dsh', '/skills', '/prompts', '/advanced'] }];
 const groups = groupPaths.map(group => ({ title: group.title, pages: group.paths.map(path => menuItems.findIndex(item => item.path === path)).filter(index => index >= 0) }));
 const sectionOrder = groups.map(group => ({ title:group.title,
   order:useDisplayOrder('menu:'+group.pages.map(i=>menuItems[i].path).sort().join(','),()=>group.pages.map(i=>menuItems[i]), page=>page.path)

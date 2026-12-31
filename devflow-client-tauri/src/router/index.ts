@@ -13,6 +13,8 @@ export const menuItems: MenuItem[] = [
   { path: '/catalog', title: '主机与项目', icon: 'OfficeBuilding' },
   { path: '/profiles', title: '配置方案', icon: 'Files' },
   { path: '/dsh', title: 'DSH 设置', icon: 'SetUp' },
+  { path: '/prompts', title: '提示词', icon: 'Collection' },
+  { path: '/skills', title: '技能管理', icon: 'MagicStick' },
   { path: '/advanced', title: '导入 / JSON', icon: 'Document' },
   { path: '/resources', title: '供应商与执行工具', icon: 'Connection' },
   { path: '/deploy', title: '项目接入', icon: 'Promotion' },
@@ -36,6 +38,8 @@ const router = createRouter({
       { path: 'catalog', component: () => import('@/views/CatalogView.vue'), meta: { title: '主机与项目' } },
       { path: 'profiles', component: () => import('@/views/ProfilesView.vue'), meta: { title: '配置方案' } },
       { path: 'dsh', component: () => import('@/views/DshView.vue'), meta: { title: 'DSH 设置' } },
+      { path: 'prompts', component: () => import('@/views/PromptsView.vue'), meta: { title: '提示词' } },
+      { path: 'skills', component: () => import('@/views/SkillsView.vue'), meta: { title: '技能管理' } },
       { path: 'advanced', component: () => import('@/views/AdvancedView.vue'), meta: { title: '导入 / JSON' } }
     ]
   }]
